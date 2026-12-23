@@ -4,7 +4,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/yroffin/placard/internal/domain"
 )
@@ -16,63 +15,43 @@ type ImportResult struct {
 	Failed   int
 }
 
-// ImportReceipts reads receipt mails into the store.
+// ImportReceipts turns receipt mails into receipts.
 type ImportReceipts struct {
-	mailbox  domain.Mailbox
 	reader   domain.ReceiptReader
 	receipts domain.Receipts
 	imports  domain.Imports
 	settle   *SettleList
 	clock    domain.Clock
-	running  sync.Mutex
 }
 
-// NewImportReceipts builds the use case. mailbox may be nil: only ImportMail works then.
-func NewImportReceipts(mailbox domain.Mailbox, reader domain.ReceiptReader, receipts domain.Receipts,
+// NewImportReceipts builds the use case.
+func NewImportReceipts(reader domain.ReceiptReader, receipts domain.Receipts,
 	imports domain.Imports, settle *SettleList, clock domain.Clock) *ImportReceipts {
-	return &ImportReceipts{mailbox: mailbox, reader: reader, receipts: receipts, imports: imports,
-		settle: settle, clock: clock}
-}
-
-// HasMailbox tells whether a scan is possible.
-func (u *ImportReceipts) HasMailbox() bool { return u.mailbox != nil }
-
-// Scan imports every new receipt mail of the mailbox. One scan runs at a time.
-func (u *ImportReceipts) Scan(ctx context.Context) (ImportResult, error) {
-	var result ImportResult
-	if u.mailbox == nil {
-		return result, domain.ErrNoMailbox
-	}
-	if !u.running.TryLock() {
-		return result, domain.ErrBusy
-	}
-	defer u.running.Unlock()
-
-	settled, err := u.settledMails(ctx)
-	if err != nil {
-		return result, err
-	}
-	scanErr := u.mailbox.Each(ctx, func(id string) bool { return settled[id] }, func(mail domain.Mail) error {
-		return u.importOne(ctx, mail, &result)
-	})
-	// Receipts read before a failure are kept: the list must reflect them.
-	if err := u.settle.Run(ctx); err != nil {
-		return result, err
-	}
-	return result, scanErr
+	return &ImportReceipts{reader: reader, receipts: receipts, imports: imports, settle: settle, clock: clock}
 }
 
 // ImportMails imports mails given as files. Mails already imported are counted as known.
 func (u *ImportReceipts) ImportMails(ctx context.Context, mails []domain.Mail) (ImportResult, error) {
 	var result ImportResult
-	u.running.Lock()
-	defer u.running.Unlock()
 	for _, mail := range mails {
-		if err := u.importOne(ctx, mail, &result); err != nil {
+		outcome, err := u.read(ctx, mail)
+		if err != nil {
 			return result, err
 		}
+		created, err := u.save(ctx, outcome)
+		switch {
+		case err != nil:
+			return result, err
+		case outcome.trace.Status == domain.ImportFailed:
+			result.Failed++
+		case created:
+			result.Imported++
+		default:
+			result.Known++
+		}
 	}
-	return result, u.settle.Run(ctx)
+	_, err := u.settle.Run(ctx)
+	return result, err
 }
 
 func (u *ImportReceipts) settledMails(ctx context.Context) (map[string]bool, error) {
@@ -87,28 +66,38 @@ func (u *ImportReceipts) settledMails(ctx context.Context) (map[string]bool, err
 	return settled, nil
 }
 
-// importOne never stops on an unreadable mail: it records the failure. It only
-// returns the errors of the store.
-func (u *ImportReceipts) importOne(ctx context.Context, mail domain.Mail, result *ImportResult) error {
-	trace := domain.MailImport{MessageID: mail.MessageID, ReaderVersion: u.reader.Version(), At: u.clock.Now()}
+// readOutcome is what came out of a mail: a receipt, or the reason why there is none.
+type readOutcome struct {
+	trace   domain.MailImport
+	receipt domain.Receipt
+	pdf     []byte
+}
+
+// read never fails on an unreadable mail: the trace tells it.
+func (u *ImportReceipts) read(ctx context.Context, mail domain.Mail) (readOutcome, error) {
+	out := readOutcome{trace: domain.MailImport{MessageID: mail.MessageID, ReaderVersion: u.reader.Version(), At: u.clock.Now()}}
 	receipt, pdf, err := u.reader.Read(ctx, mail)
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return out, ctx.Err()
 		}
-		result.Failed++
-		trace.Status, trace.Error = domain.ImportFailed, err.Error()
-		return u.imports.Record(ctx, trace)
+		out.trace.Status, out.trace.Error = domain.ImportFailed, err.Error()
+		return out, nil
 	}
-	created, err := u.receipts.Save(ctx, receipt, pdf)
-	if err != nil {
-		return fmt.Errorf("save receipt %s: %w", receipt.Number, err)
+	out.receipt, out.pdf = receipt, pdf
+	out.trace.Status, out.trace.ReceiptNumber = domain.ImportDone, receipt.Number
+	return out, nil
+}
+
+// save writes the receipt, if any, then the trace of the mail. It returns false when the
+// receipt was already there.
+func (u *ImportReceipts) save(ctx context.Context, outcome readOutcome) (bool, error) {
+	created := false
+	if outcome.trace.Status == domain.ImportDone {
+		var err error
+		if created, err = u.receipts.Save(ctx, outcome.receipt, outcome.pdf); err != nil {
+			return false, fmt.Errorf("save receipt %s: %w", outcome.receipt.Number, err)
+		}
 	}
-	if created {
-		result.Imported++
-	} else {
-		result.Known++
-	}
-	trace.Status, trace.ReceiptNumber = domain.ImportDone, receipt.Number
-	return u.imports.Record(ctx, trace)
+	return created, u.imports.Record(ctx, outcome.trace)
 }

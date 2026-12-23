@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Scan } from './api/client'
 import { department, duration, plural, t } from './i18n'
 
 describe('texts', () => {
@@ -23,5 +24,20 @@ describe('texts', () => {
   it('tells price changes', () => {
     expect(t.item.priceChange(200, 212, '2026-03-01')).toContain('+6 % depuis le 1 mars 2026')
     expect(t.item.priceChange(200, 200, '2026-03-01')).toContain('stable')
+  })
+  it('tells how a collection went', () => {
+    const scan: Scan = {
+      id: 'x', origin: 'app', status: 'done', startedAt: '2026-12-23T22:15:00Z', ms: 900, error: '',
+      steps: [{ name: 'read', state: 'running', ms: 0 }],
+      found: 41, new: 40, read: 11, unreadable: 1, imported: 0, known: 0, removed: 0,
+    }
+    expect(t.scans.date(scan.startedAt)).toBe('23 décembre à 23:15')
+    expect(t.scans.outcome({ ...scan, status: 'incomplete' })).toBe(', aucun nouveau ticket, 1 illisible')
+    expect(t.scans.outcome({ ...scan, status: 'failed', unreadable: 0 })).toBe('')
+    expect(t.scans.detail('read', scan)).toBe('12 sur 40')
+    expect(t.scans.detail('search', scan)).toBe('41 tickets trouvés, 40 nouveaux')
+    expect([900, 1000, 59_000, 120_000, 125_000].map(t.scans.duration)).toEqual([
+      'moins d’une seconde', '1 seconde', '59 secondes', '2 minutes', '2 minutes 5 secondes',
+    ])
   })
 })

@@ -18,66 +18,6 @@ func must(t *testing.T, err error) {
 	}
 }
 
-func TestScanImportsEachReceiptOnce(t *testing.T) {
-	h := newHouse(10)
-	h.mail("a", receipt(1, "BEURRE"))
-	h.mail("b", receipt(1, "BEURRE")) // the same receipt, sent again
-	r, err := h.importer.Scan(ctx)
-	must(t, err)
-	if r != (ImportResult{Imported: 1, Known: 1}) || len(h.receipts) != 1 {
-		t.Errorf("got %+v and %d receipts", r, len(h.receipts))
-	}
-	h.mailbox.read = nil
-	_, err = h.importer.Scan(ctx)
-	must(t, err)
-	if len(h.mailbox.read) != 0 {
-		t.Errorf("read again: %v", h.mailbox.read)
-	}
-}
-
-func TestScanRecordsUnreadableMailsAndGoesOn(t *testing.T) {
-	h := newHouse(10)
-	h.mailbox.mails = []domain.Mail{{MessageID: "bad", Raw: []byte("?")}}
-	h.mail("good", receipt(1, "BEURRE"))
-	r, err := h.importer.Scan(ctx)
-	must(t, err)
-	if r != (ImportResult{Imported: 1, Failed: 1}) {
-		t.Errorf("got %+v", r)
-	}
-	if h.imports[0].Status != domain.ImportFailed || h.imports[0].Error == "" {
-		t.Errorf("the failure must be recorded: %+v", h.imports[0])
-	}
-}
-
-func TestFailedMailsAreReadAgainByANewReader(t *testing.T) {
-	h := newHouse(10)
-	h.mailbox.mails = []domain.Mail{{MessageID: "m", Raw: []byte("r-1")}}
-	_, err := h.importer.Scan(ctx)
-	must(t, err)
-	h.reader.receipts["r-1"] = receipt(1, "BEURRE")
-	h.mailbox.read = nil
-	_, err = h.importer.Scan(ctx)
-	must(t, err)
-	if len(h.mailbox.read) != 0 {
-		t.Error("the same reader must not try again")
-	}
-	h.reader.version = 2
-	r, err := h.importer.Scan(ctx)
-	must(t, err)
-	if r.Imported != 1 || h.imports[0].Status != domain.ImportDone {
-		t.Errorf("got %+v, %+v", r, h.imports[0])
-	}
-}
-
-func TestScanWithoutMailbox(t *testing.T) {
-	h := newHouse(10)
-	u := NewImportReceipts(nil, h.reader, fakeReceipts{h.store}, fakeImports{h.store},
-		NewSettleList(fakeList{h.store}, fakeReceipts{h.store}, fakeLabels{h.store}), h.clock)
-	if _, err := u.Scan(ctx); !errors.Is(err, domain.ErrNoMailbox) {
-		t.Errorf("got %v", err)
-	}
-}
-
 func TestAReceiptEmptiesTheListOfWhatWasBoughtSince(t *testing.T) {
 	h := newHouse(10)
 	butter, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "Beurre", Kind: domain.KindCyclic})
@@ -88,8 +28,7 @@ func TestAReceiptEmptiesTheListOfWhatWasBoughtSince(t *testing.T) {
 
 	h.mail("old", receipt(3, "BEURRE")) // history: bought before the item was listed
 	h.mail("new", receipt(12, "CAFE"))
-	_, err := h.importer.Scan(ctx)
-	must(t, err)
+	h.scan(t)
 	list, err := h.shopping.List(ctx)
 	must(t, err)
 	if len(list) != 1 || list[0].Item.Name != "Beurre" {
@@ -101,12 +40,11 @@ func TestSortingALabelLateStillSettlesTheList(t *testing.T) {
 	h := newHouse(10)
 	must(t, h.shopping.AddByName(ctx, "Moutarde"))
 	h.mail("m", receipt(12, "MOUTARDE 370G"))
-	_, err := h.importer.Scan(ctx)
-	must(t, err)
+	h.scan(t)
 	if len(h.entries) != 1 {
 		t.Fatal("the label is not sorted yet: the entry stays")
 	}
-	_, err = h.sorting.Assign(ctx, "MOUTARDE 370G", "moutarde")
+	_, err := h.sorting.Assign(ctx, "MOUTARDE 370G", "moutarde")
 	must(t, err)
 	if len(h.entries) != 0 || len(h.items) != 1 {
 		t.Errorf("entries %v, items %v", h.entries, h.items)

@@ -1,12 +1,12 @@
-# Rebuilds and restarts the Go server on each change: used by `make dev` (ADR 0009).
+# Rebuilds and restarts the Go server on each change: used by `make dev` (ADR 0009, ADR 0011).
 root = "."
 tmp_dir = "bin"
-# Never .env: the demo refuses to start next to a real sign-in provider.
+# The Makefile reads .env, to add its own defaults.
 env_files = []
 
 [build]
 cmd = "go build -o bin/placard ."
-entrypoint = ["bin/placard", "serve", "--dir", "demo_data", "--http", "127.0.0.1:8090"]
+entrypoint = ["bin/placard", "serve", "--dir", "dev_data", "--http", "127.0.0.1:8090"]
 include_dir = ["internal", "migrations", "web"]
 include_file = ["main.go"]
 # Vite looks after the web app: here, only web/embed.go counts.
@@ -20,7 +20,7 @@ send_interrupt = true
 kill_delay = "5s"
 
 [screen]
-# Keep the demo password on screen.
+# Keep the errors of the previous build on screen.
 clear_on_rebuild = false
 
 [misc]

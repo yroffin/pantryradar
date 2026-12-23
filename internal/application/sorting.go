@@ -65,7 +65,8 @@ func (u *Sorting) Assign(ctx context.Context, label, itemName string) (domain.It
 	if err := u.labels.Assign(ctx, label, item.ID); err != nil {
 		return domain.Item{}, err
 	}
-	return item, u.settle.Run(ctx)
+	_, err = u.settle.Run(ctx)
+	return item, err
 }
 
 // Ignore sets a label aside: a carrier bag, a one-off gift...

@@ -2,6 +2,7 @@ package pocketbase
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -110,5 +111,40 @@ func TestItemsLabelsListAndSignals(t *testing.T) {
 	must(t, err)
 	if len(traces) != 1 || traces[0].Status != domain.ImportDone || traces[0].Error != "" {
 		t.Errorf("got %+v", traces)
+	}
+}
+
+func TestScans(t *testing.T) {
+	scans := Scans{App: newApp(t)}
+	start := time.Date(2026, 12, 23, 22, 15, 0, 0, time.UTC)
+	run := domain.NewScanRun(domain.ScanFromSchedule, start)
+	run.Steps[domain.StepOpen] = domain.StepProgress{State: domain.StepDone, Duration: 1500 * time.Millisecond}
+	first, err := scans.Save(ctx, run)
+	must(t, err)
+	first.Counts = domain.ScanCounts{Found: 7, New: 6, Read: 5, Unreadable: 1, Imported: 3, Known: 2, Removed: 4}
+	first.Fail(domain.StepSettle, "x")
+	first.Finish(start.Add(time.Minute))
+	_, err = scans.Save(ctx, first)
+	must(t, err)
+	got, err := scans.Get(ctx, first.ID)
+	must(t, err)
+	if !got.StartedAt.Equal(first.StartedAt) || !got.EndedAt.Equal(first.EndedAt) {
+		t.Errorf("dates: %+v", got)
+	}
+	got.StartedAt, got.EndedAt = first.StartedAt, first.EndedAt
+	if got != first {
+		t.Errorf("got  %+v\nwant %+v", got, first)
+	}
+
+	second, err := scans.Save(ctx, domain.NewScanRun(domain.ScanFromApp, start)) // same date
+	must(t, err)
+	last, err := scans.List(ctx, 1)
+	must(t, err)
+	if len(last) != 1 || last[0].ID != second.ID || !last[0].EndedAt.IsZero() {
+		t.Errorf("got %+v", last)
+	}
+	must(t, scans.Prune(ctx, 1))
+	if _, err := scans.Get(ctx, first.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
 	}
 }

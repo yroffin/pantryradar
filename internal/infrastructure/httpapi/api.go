@@ -3,7 +3,6 @@
 package httpapi
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -22,8 +21,13 @@ type API struct {
 	Sorting  *application.Sorting
 	Insights *application.Insights
 	Import   *application.ImportReceipts
+	Collect  *application.Collect
 	Items    domain.Items
 	Imports  domain.Imports
+	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
+	ScanMaxDays int
+	// Ended receives the result of the collections started from the app.
+	Ended func(domain.ScanRun, error)
 	// Users is the auth collection; Allows says who belongs to the household.
 	Users  string
 	Allows func(email string) bool
@@ -57,6 +61,8 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/overview", a.overview)
 	g.GET("/imports", a.imports)
 	g.POST("/scan", a.scan)
+	g.GET("/scans", a.scans)
+	g.GET("/scans/{id}", a.scanRun)
 }
 
 type itemJSON struct {
@@ -111,7 +117,8 @@ func answer(e *core.RequestEvent, body any, err error) error {
 
 func (a API) me(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{
-		"email": e.Auth.Email(), "name": e.Auth.GetString("name"), "canScan": a.Import.HasMailbox(),
+		"email": e.Auth.Email(), "name": e.Auth.GetString("name"), "canScan": a.Collect.HasMailbox(),
+		"scanMaxDays": a.ScanMaxDays,
 	})
 }
 
@@ -299,13 +306,66 @@ func (a API) imports(e *core.RequestEvent) error {
 	return answer(e, map[string]any{"last": last, "failed": failed}, err)
 }
 
-// scanTimeout bounds a scan started from the app; the first one may read years of mail.
-const scanTimeout = 10 * time.Minute
+// shownScans is the number of collections listed on screen.
+const shownScans = 20
 
+type stepJSON struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+	Ms    int64  `json:"ms"`
+}
+
+type scanJSON struct {
+	ID         string     `json:"id"`
+	Origin     string     `json:"origin"`
+	Status     string     `json:"status"`
+	StartedAt  string     `json:"startedAt"`
+	Ms         int64      `json:"ms"`
+	Error      string     `json:"error"`
+	Steps      []stepJSON `json:"steps"`
+	Found      int        `json:"found"`
+	New        int        `json:"new"`
+	Read       int        `json:"read"`
+	Unreadable int        `json:"unreadable"`
+	Imported   int        `json:"imported"`
+	Known      int        `json:"known"`
+	Removed    int        `json:"removed"`
+}
+
+var stepNames = [domain.ScanSteps]string{"open", "search", "read", "save", "settle"}
+
+func toScan(r domain.ScanRun) scanJSON {
+	out := scanJSON{ID: r.ID, Origin: string(r.Origin), Status: string(r.Status), StartedAt: r.StartedAt.Format(time.RFC3339),
+		Error: r.Error, Found: r.Counts.Found, New: r.Counts.New, Read: r.Counts.Read, Unreadable: r.Counts.Unreadable,
+		Imported: r.Counts.Imported, Known: r.Counts.Known, Removed: r.Counts.Removed}
+	if !r.EndedAt.IsZero() {
+		out.Ms = r.EndedAt.Sub(r.StartedAt).Milliseconds()
+	}
+	for i, s := range r.Steps {
+		out.Steps = append(out.Steps, stepJSON{Name: stepNames[i], State: string(s.State), Ms: s.Duration.Milliseconds()})
+	}
+	return out
+}
+
+// scan starts a collection and answers at once: the app follows it with scanRun.
 func (a API) scan(e *core.RequestEvent) error {
-	// Leaving the page must not cut the import.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(e.Request.Context()), scanTimeout)
-	defer cancel()
-	r, err := a.Import.Scan(ctx)
-	return answer(e, map[string]int{"imported": r.Imported, "known": r.Known, "failed": r.Failed}, err)
+	run, err := a.Collect.Start(e.Request.Context(), domain.ScanFromApp, a.Ended)
+	if err != nil {
+		return answer(e, nil, err)
+	}
+	return e.JSON(http.StatusAccepted, map[string]string{"id": run.ID})
+}
+
+func (a API) scans(e *core.RequestEvent) error {
+	runs, err := a.Collect.List(e.Request.Context(), shownScans)
+	out := make([]scanJSON, 0, len(runs))
+	for _, r := range runs {
+		out = append(out, toScan(r))
+	}
+	return answer(e, out, err)
+}
+
+func (a API) scanRun(e *core.RequestEvent) error {
+	run, err := a.Collect.Get(e.Request.Context(), e.Request.PathValue("id"))
+	return answer(e, toScan(run), err)
 }

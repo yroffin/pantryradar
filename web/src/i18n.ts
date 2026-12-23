@@ -1,3 +1,5 @@
+import type { Scan, ScanStep } from './api/client'
+
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -5,6 +7,8 @@ const roundEuros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency:
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const shortDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const longDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const parisDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+const parisTime = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
 const month = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
 
 /** French plural: 0 and 1 are singular. */
@@ -32,7 +36,7 @@ export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 
 
 export const t = {
   appName: 'Placard',
-  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes' },
+  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', admin: 'Administration' },
   loading: 'Chargement',
   retry: 'Réessayer',
   offline: 'Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.',
@@ -60,15 +64,74 @@ export const t = {
     otherText: 'Il faut trois achats pour connaître le rythme d’un produit.',
     forgotten: 'Plus dans vos habitudes',
     empty: 'Le placard est vide',
-    emptyText: 'Importez vos tickets de caisse, puis rangez leurs libellés : le placard se remplit tout seul.',
-    scan: 'Chercher les tickets',
-    scanning: 'Recherche en cours',
-    scanned: (n: number) => (n === 0 ? 'Aucun nouveau ticket' : plural(n, 'ticket importé', 'tickets importés')),
-    failedMails: (n: number) => `${plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus')}`,
+    emptyText: 'Collectez vos tickets de caisse depuis Administration, puis rangez leurs libellés : le placard se remplit tout seul.',
     ranOut: 'fini',
     left: (days: number) => duration(days),
     onList: 'sur la liste',
     toBuy: 'à racheter',
+  },
+  scans: {
+    title: 'Collecte des tickets',
+    text: 'L’application lit les nouveaux tickets de votre boîte mail, sans rien y modifier.',
+    limit: (days: number) => (days === 1 ? 'Limité aux tickets du dernier jour.' : `Limité aux tickets des ${days} derniers jours.`),
+    start: 'Chercher les tickets',
+    noMailbox: 'Aucune boîte mail n’est configurée. Renseignez IMAP_USER et IMAP_PASSWORD, puis redémarrez le serveur.',
+    busy: 'Une collecte est déjà en cours. Ses tickets arriveront tout seuls.',
+    unreadableMails: (n: number) => plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus'),
+    history: 'Dernières collectes',
+    date: (iso: string) => {
+      const at = new Date(iso)
+      return `${parisDay.format(at)} à ${parisTime.format(at)}`
+    },
+    duration: (ms: number) => {
+      const seconds = Math.floor(ms / 1000)
+      if (seconds < 1) return 'moins d’une seconde'
+      if (seconds < 60) return plural(seconds, 'seconde', 'secondes')
+      const rest = seconds % 60
+      return plural(Math.floor(seconds / 60), 'minute', 'minutes') + (rest ? ` ${plural(rest, 'seconde', 'secondes')}` : '')
+    },
+    status: { running: 'En cours', done: 'Réussie', incomplete: 'Incomplète', failed: 'Échouée' },
+    origin: { app: 'depuis l’application', schedule: 'automatique' },
+    /** What the last collection brought, under the button. */
+    latest: (s: Scan) => {
+      if (s.imported > 0) return plural(s.imported, 'ticket importé', 'tickets importés')
+      return s.status === 'failed' ? 'La dernière collecte a échoué.' : 'Aucun nouveau ticket'
+    },
+    /** What follows the result in the history. */
+    outcome: (s: Scan) => {
+      if (s.status === 'running') return ''
+      const parts = []
+      if (s.imported > 0) parts.push(plural(s.imported, 'ticket importé', 'tickets importés'))
+      else if (s.status !== 'failed') parts.push('aucun nouveau ticket')
+      if (s.unreadable > 0) parts.push(plural(s.unreadable, 'illisible', 'illisibles'))
+      return parts.map((p) => `, ${p}`).join('')
+    },
+    steps: {
+      open: 'Ouvrir la boîte mail',
+      search: 'Chercher les tickets',
+      read: 'Lire les tickets',
+      save: 'Enregistrer les achats',
+      settle: 'Mettre la liste à jour',
+    },
+    state: { waiting: 'En attente', running: 'En cours', done: 'Terminée', failed: 'Échec', skipped: 'Non exécutée' },
+    /** The counts of a step, or the reason of its failure as received. */
+    detail: (name: ScanStep['name'], s: Scan) => {
+      const state = s.steps.find((step) => step.name === name)?.state
+      if (state === 'failed') return s.error
+      const read = `${plural(s.read, 'lu', 'lus')}, ${plural(s.unreadable, 'illisible', 'illisibles')}`
+      switch (name) {
+        case 'open':
+          return ''
+        case 'search':
+          return state === 'running' ? '' : `${plural(s.found, 'ticket trouvé', 'tickets trouvés')}, ${plural(s.new, 'nouveau', 'nouveaux')}`
+        case 'read':
+          return state === 'running' ? `${s.read + s.unreadable} sur ${s.new}` : read
+        case 'save':
+          return `${plural(s.imported, 'importé', 'importés')}, ${plural(s.known, 'déjà connu', 'déjà connus')}`
+        case 'settle':
+          return state === 'running' ? '' : plural(s.removed, 'produit retiré', 'produits retirés')
+      }
+    },
   },
   review: {
     title: 'Avant de commander',

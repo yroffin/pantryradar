@@ -21,24 +21,26 @@ func NewSettleList(list domain.ShoppingList, receipts domain.Receipts, labels do
 	return &SettleList{list: list, receipts: receipts, labels: labels}
 }
 
-// Run settles the list.
-func (u *SettleList) Run(ctx context.Context) error {
+// Run settles the list and returns the number of entries removed.
+func (u *SettleList) Run(ctx context.Context) (int, error) {
 	entries, err := u.list.List(ctx)
 	if err != nil || len(entries) == 0 {
-		return err
+		return 0, err
 	}
 	h, err := loadHistory(ctx, u.receipts, u.labels)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	removed := 0
 	for _, e := range entries {
 		if slices.ContainsFunc(h.byItem[e.ItemID], func(l boughtLine) bool { return e.BoughtBy(l.At) }) {
 			if err := u.list.Remove(ctx, e.ItemID); err != nil {
-				return err
+				return removed, err
 			}
+			removed++
 		}
 	}
-	return nil
+	return removed, nil
 }
 
 // ListedItem is an entry of the list with its item.

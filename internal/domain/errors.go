@@ -8,6 +8,9 @@ var ErrNotFound = errors.New("not found")
 // ErrBusy is returned when a scan is already running.
 var ErrBusy = errors.New("a scan is already running")
 
+// ErrInterrupted is the reason of a collection cut by a stop of the server.
+var ErrInterrupted = errors.New("interrupted: the server stopped")
+
 // ErrNoMailbox is returned when no mailbox is configured.
 var ErrNoMailbox = errors.New("no mailbox configured")
 

@@ -54,10 +54,37 @@ type Mail struct {
 	Raw       []byte
 }
 
+// MailRef points to a mail of a mailbox.
+type MailRef struct {
+	MessageID string
+	// UID is the number of the mail in its mailbox.
+	UID uint32
+}
+
 // Mailbox gives access to the receipt mails.
 type Mailbox interface {
-	// Each calls handle for every receipt mail whose message ID is not skipped.
-	Each(ctx context.Context, skip func(messageID string) bool, handle func(Mail) error) error
+	// Open signs in. The session must be closed, and ends with ctx.
+	Open(ctx context.Context) (MailSession, error)
+}
+
+// MailSession is an open mailbox.
+type MailSession interface {
+	// Search lists the receipt mails.
+	Search(ctx context.Context) ([]MailRef, error)
+	// Read returns false when the mail was deleted meanwhile.
+	Read(ctx context.Context, ref MailRef) (Mail, bool, error)
+	Close() error
+}
+
+// Scans keeps the history of the collections.
+type Scans interface {
+	// Save creates the collection when its ID is empty, and returns it with its ID.
+	Save(ctx context.Context, run ScanRun) (ScanRun, error)
+	Get(ctx context.Context, id string) (ScanRun, error)
+	// List returns the last collections, newest first.
+	List(ctx context.Context, limit int) ([]ScanRun, error)
+	// Prune deletes all but the last ones.
+	Prune(ctx context.Context, keep int) error
 }
 
 // ReceiptReader extracts the receipt of a mail.

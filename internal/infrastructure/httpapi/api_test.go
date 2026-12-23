@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"testing/fstest"
@@ -21,6 +23,11 @@ import (
 // run plays one request as this user ("" for nobody) against a fresh app holding one
 // receipt with the label BEURRE.
 func run(t *testing.T, email, method, url string, status int, content ...string) {
+	t.Helper()
+	runWith(t, nil, email, method, url, status, content...)
+}
+
+func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status int, content ...string) {
 	t.Helper()
 	header := map[string]string{}
 	(&tests.ApiScenario{
@@ -45,7 +52,7 @@ func run(t *testing.T, email, method, url string, status int, content ...string)
 				header["Authorization"] = token(tb, app, email)
 			}
 			app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-				api := build(se.App)
+				api := build(se.App, box)
 				api.Register(se)
 				RegisterStatic(se, fstest.MapFS{
 					"index.html":     {Data: []byte("<title>app</title>")},
@@ -76,17 +83,19 @@ func token(tb testing.TB, app core.App, email string) string {
 	return value
 }
 
-func build(app core.App) API {
+func build(app core.App, box domain.Mailbox) API {
 	receipts, items, labels := store.Receipts{App: app}, store.Items{App: app}, store.Labels{App: app}
 	signals, list, imports := store.Signals{App: app}, store.ShoppingList{App: app}, store.Imports{App: app}
 	now := clock.System{}
 	settle := application.NewSettleList(list, receipts, labels)
+	importer := application.NewImportReceipts(uticket.Reader{Location: clock.Paris}, receipts, imports, settle, now)
 	return API{
 		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
 		Shopping: application.NewShopping(items, list, signals, now),
 		Sorting:  application.NewSorting(receipts, items, labels, settle),
 		Insights: application.NewInsights(receipts, items, labels, signals, now),
-		Import:   application.NewImportReceipts(nil, uticket.Reader{Location: clock.Paris}, receipts, imports, settle, now),
+		Import:   importer,
+		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Items:    items, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
 	}
@@ -99,6 +108,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
+		{"GET", "scans"}, {"GET", "scans/x"},
 	} {
 		run(t, "", r[0], "/api/placard/"+r[1], http.StatusUnauthorized, `"status":401`)
 		run(t, "eve@example.com", r[0], "/api/placard/"+r[1], http.StatusForbidden, "not allowed")
@@ -111,10 +121,26 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
+	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
+	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
+	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+}
+
+// slowBox never answers before the test ends.
+type slowBox struct{ free chan struct{} }
+
+func (b slowBox) Open(context.Context) (domain.MailSession, error) {
+	<-b.free
+	return nil, errors.New("closed")
+}
+
+func TestScanAnswersBeforeTheMailboxDoes(t *testing.T) {
+	// The database must outlive the collection: it is left running until the process ends.
+	runWith(t, slowBox{make(chan struct{})}, ann, "POST", "/api/placard/scan", http.StatusAccepted, `"id":"`)
 }
 
 func TestCollectionsAreClosed(t *testing.T) {
-	for _, c := range []string{"receipt", "receipt_line", "item", "label", "stock_signal", "list_entry", "mail_import", "users"} {
+	for _, c := range []string{"receipt", "receipt_line", "item", "label", "stock_signal", "list_entry", "mail_import", "scan_run", "users"} {
 		run(t, ann, "GET", "/api/collections/"+c+"/records", http.StatusForbidden, `"status":403`)
 	}
 }

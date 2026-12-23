@@ -2,11 +2,12 @@ package mail
 
 import (
 	"bytes"
-	"context"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -26,9 +27,9 @@ func serve(t *testing.T) IMAP {
 	if err := account.Create("INBOX", nil); err != nil {
 		t.Fatal(err)
 	}
-	for i, from := range []string{sender, "friend@example.com", sender} {
+	for i, from := range []string{sender, "friend@example.com", sender} { // received 91, 90 and 89 days ago
 		raw := fmt.Sprintf("From: %s\r\nMessage-Id: <m%d@example.com>\r\nSubject: x\r\n\r\nbody %d\r\n", from, i, i)
-		if _, err := account.Append("INBOX", literal{bytes.NewReader([]byte(raw))}, &imap.AppendOptions{}); err != nil {
+		if _, err := account.Append("INBOX", literal{bytes.NewReader([]byte(raw))}, &imap.AppendOptions{Time: time.Now().AddDate(0, 0, i-91)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -55,37 +56,66 @@ type literal struct{ *bytes.Reader }
 
 func (l literal) Size() int64 { return l.Reader.Size() }
 
-func TestEachReadsOnlyNewMailsOfTheSender(t *testing.T) {
-	box := serve(t)
-	var got []string
-	read := func(skip func(string) bool) {
-		got = nil
-		err := box.Each(context.Background(), skip, func(m domain.Mail) error {
-			got = append(got, m.MessageID)
-			if !bytes.Contains(m.Raw, []byte("body")) || !bytes.Contains(m.Raw, []byte("Message-Id")) {
-				t.Errorf("incomplete mail: %q", m.Raw)
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
+// ids opens the mailbox, reads every mail found and returns their IDs.
+func ids(t *testing.T, box IMAP) []string {
+	t.Helper()
+	session, err := box.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	refs, err := session.Search(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, ref := range refs {
+		m, ok, err := session.Read(t.Context(), ref)
+		if err != nil || !ok {
+			t.Fatalf("read %v: %v %v", ref, ok, err)
 		}
+		if !bytes.Contains(m.Raw, []byte("body")) || !bytes.Contains(m.Raw, []byte("Message-Id")) {
+			t.Errorf("incomplete mail: %q", m.Raw)
+		}
+		out = append(out, m.MessageID)
 	}
-	read(func(string) bool { return false })
-	if !slices.Equal(got, []string{"m0@example.com", "m2@example.com"}) {
+	return out
+}
+
+func TestSearchFindsTheMailsOfTheSender(t *testing.T) {
+	box := serve(t)
+	if got := ids(t, box); !slices.Equal(got, []string{"m0@example.com", "m2@example.com"}) {
 		t.Errorf("got %v", got)
 	}
-	read(func(id string) bool { return id == "m0@example.com" })
-	if !slices.Equal(got, []string{"m2@example.com"}) {
-		t.Errorf("got %v", got)
+	box.MaxDays = 90
+	if got := ids(t, box); !slices.Equal(got, []string{"m2@example.com"}) {
+		t.Errorf("within 90 days, got %v", got)
+	}
+	box.MaxDays = 10
+	if got := ids(t, box); len(got) != 0 {
+		t.Errorf("within 10 days, got %v", got)
 	}
 }
 
-func TestEachReportsAWrongPassword(t *testing.T) {
+func TestReadADeletedMail(t *testing.T) {
+	session, err := serve(t).Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	if _, ok, err := session.Read(t.Context(), domain.MailRef{UID: 99}); ok || err != nil {
+		t.Errorf("got %v, %v", ok, err)
+	}
+}
+
+func TestAWrongPasswordIsNeverShown(t *testing.T) {
 	box := serve(t)
 	box.Password = "other"
-	err := box.Each(context.Background(), func(string) bool { return false }, func(domain.Mail) error { return nil })
-	if err == nil {
-		t.Error("must fail")
+	_, err := box.Open(t.Context())
+	if err == nil || err.Error() != "sign in to the mailbox: refused by the server (AUTHENTICATIONFAILED)" {
+		t.Errorf("got %v", err)
+	}
+	if got := box.refusal(errors.New("bad password other")); got != "bad password ***" {
+		t.Errorf("got %q", got)
 	}
 }

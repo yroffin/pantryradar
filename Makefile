@@ -18,16 +18,16 @@ demo: build ## invented data, no sign-in provider nor mailbox
 	./bin/placard demo --dir demo_data
 	DEMO=1 ALLOWED_EMAILS=demo@example.com ./bin/placard serve --dir demo_data --http 127.0.0.1:8090
 
-dev: ## demo data on http://localhost:5173, reloaded on each change (web and Go)
-	go build -o bin/placard .
-	rm -rf demo_data
-	./bin/placard demo --dir demo_data
+dev: ## real data (.env) on http://localhost:5173, reloaded on each change (web and Go)
+	@test -f .env || { echo "make dev needs .env: cp .env.example .env, then fill it in (README)"; exit 1; }
 	$(MAKE) --no-print-directory -j2 dev-server dev-front
 
-dev-server: # part of `make dev`
-	DEMO=1 ALLOWED_EMAILS=demo@example.com OIDC_CLIENT_ID= $(AIR) -c .air.toml
+dev-server: # part of `make dev`: collects on demand only, within 90 days, unless .env says otherwise
+	set -a; . ./.env; set +a; \
+	export SCAN_CRON="$${SCAN_CRON:-off}" SCAN_MAX_DAYS="$${SCAN_MAX_DAYS:-90}"; \
+	$(AIR) -c .air.toml
 
-dev-front: # part of `make dev`; keeps the demo password on screen
+dev-front: # part of `make dev`; keeps the messages of the server on screen
 	cd web && npm run dev -- --clearScreen false
 
 dev-web: ## hot reload on http://localhost:5173, next to `make run` or `make demo`

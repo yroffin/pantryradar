@@ -29,8 +29,8 @@ import (
 )
 
 const (
-	scheduledScanTimeout = 30 * time.Minute
-	discoveryTimeout     = 15 * time.Second
+	discoveryTimeout = 15 * time.Second
+	stopTimeout      = 3 * time.Second
 )
 
 func main() {
@@ -75,26 +75,47 @@ func wire(se *core.ServeEvent, s settings.Settings) error {
 	var mailbox domain.Mailbox
 	if s.HasMailbox() {
 		mailbox = mail.IMAP{Address: s.IMAPAddress, User: s.IMAPUser, Password: s.IMAPPassword,
-			Folder: s.IMAPMailbox, Sender: uticket.Sender}
+			Folder: s.IMAPMailbox, Sender: uticket.Sender, MaxDays: s.ScanMaxDays}
 	}
 	api := buildAPI(app, mailbox)
-	api.Allows = s.Allows
+	api.Allows, api.ScanMaxDays = s.Allows, s.ScanMaxDays
+	api.Ended = func(run domain.ScanRun, err error) {
+		if err != nil {
+			app.Logger().Error("receipt collection", "error", err)
+		}
+		app.Logger().Info("receipt collection", "origin", run.Origin, "status", run.Status, "reason", run.Error,
+			"imported", run.Counts.Imported, "unreadable", run.Counts.Unreadable)
+	}
+	if err := api.Collect.Recover(context.Background()); err != nil {
+		return fmt.Errorf("close the interrupted collections: %w", err)
+	}
+	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
+		// Before PocketBase closes its database.
+		ctx, cancel := context.WithTimeout(context.Background(), stopTimeout)
+		defer cancel()
+		api.Collect.Stop(ctx)
+		return e.Next()
+	})
 	api.Register(se)
 	httpapi.RegisterStatic(se, dist)
 
 	if mailbox == nil {
-		app.Logger().Warn("mail scan is off: IMAP_USER and IMAP_PASSWORD are not set")
+		app.Logger().Warn("no receipt can be collected: IMAP_USER and IMAP_PASSWORD are not set")
 		return nil
 	}
-	return app.Cron().Add("scan-receipts", s.ScanCron, func() {
-		ctx, cancel := context.WithTimeout(context.Background(), scheduledScanTimeout)
-		defer cancel()
-		result, err := api.Import.Scan(ctx)
+	return schedule(app, api, s.ScanCron)
+}
+
+// schedule registers the automatic collection. An empty cron leaves only the button of the app.
+func schedule(app core.App, api httpapi.API, cron string) error {
+	if cron == "" {
+		return nil
+	}
+	return app.Cron().Add("scan-receipts", cron, func() {
+		_, err := api.Collect.Start(context.Background(), domain.ScanFromSchedule, api.Ended)
 		if err != nil && !errors.Is(err, domain.ErrBusy) {
-			app.Logger().Error("receipt scan failed", "error", err)
-			return
+			app.Logger().Error("receipt collection not started", "error", err)
 		}
-		app.Logger().Info("receipt scan", "imported", result.Imported, "failed", result.Failed)
 	})
 }
 
@@ -104,16 +125,17 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
 	now := clock.System{}
 	settle := application.NewSettleList(list, receipts, labels)
+	importer := application.NewImportReceipts(uticket.Reader{Location: now.Location()}, receipts, imports, settle, now)
 	return httpapi.API{
 		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
 		Shopping: application.NewShopping(items, list, signals, now),
 		Sorting:  application.NewSorting(receipts, items, labels, settle),
 		Insights: application.NewInsights(receipts, items, labels, signals, now),
-		Import: application.NewImportReceipts(mailbox, uticket.Reader{Location: now.Location()},
-			receipts, imports, settle, now),
-		Items:   items,
-		Imports: imports,
-		Users:   store.UsersCollection,
+		Import:   importer,
+		Collect:  application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
+		Items:    items,
+		Imports:  imports,
+		Users:    store.UsersCollection,
 	}
 }
 

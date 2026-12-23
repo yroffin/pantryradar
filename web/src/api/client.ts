@@ -67,6 +67,31 @@ export interface Me {
   email: string
   name: string
   canScan: boolean
+  /** 0 when the age of the mails is not limited. */
+  scanMaxDays: number
+}
+
+export interface ScanStep {
+  name: 'open' | 'search' | 'read' | 'save' | 'settle'
+  state: 'waiting' | 'running' | 'done' | 'failed' | 'skipped'
+  ms: number
+}
+
+export interface Scan {
+  id: string
+  origin: 'app' | 'schedule'
+  status: 'running' | 'done' | 'incomplete' | 'failed'
+  startedAt: string
+  ms: number
+  error: string
+  steps: ScanStep[]
+  found: number
+  new: number
+  read: number
+  unreadable: number
+  imported: number
+  known: number
+  removed: number
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -98,5 +123,7 @@ export const api = {
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
   overview: () => send<Overview>('GET', 'overview'),
   imports: () => send<{ last: string; failed: { messageId: string; error: string; at: string }[] }>('GET', 'imports'),
-  scan: () => send<{ imported: number; known: number; failed: number }>('POST', 'scan'),
+  scan: () => send<{ id: string }>('POST', 'scan'),
+  scans: () => send<Scan[]>('GET', 'scans'),
+  scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),
 }

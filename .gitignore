@@ -42,6 +42,9 @@ pb_data/
 # ignore demo data
 demo_data/**
 
+# the database of make dev: real receipts
+dev_data/
+
 # ignore web build output, but keep the folder: web/embed.go needs it to compile
 web/dist/*
 !web/dist/.gitkeep

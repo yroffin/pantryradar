@@ -1,9 +1,9 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, type Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
-import { Button, ButtonLink, Failure, Icon, Loading, Problem, Screen } from '../ui/kit'
+import { ButtonLink, Failure, Icon, Loading, Screen } from '../ui/kit'
 
 export function Pantry() {
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
@@ -57,7 +57,7 @@ export function Pantry() {
           </ul>
         </section>
       )}
-      <Scan />
+      <UnreadableMails />
     </Screen>
   )
 }
@@ -97,22 +97,14 @@ function stock(s: Shelf): string {
   return s.daysLeft <= 0 ? t.pantry.ranOut : t.pantry.left(s.daysLeft)
 }
 
-function Scan() {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me, staleTime: Infinity })
+/** A change of format by the shop must show, even to who never opens Administration. */
+function UnreadableMails() {
   const imports = useQuery({ queryKey: ['imports'], queryFn: api.imports })
-  const scan = useMutation({ mutationFn: api.scan })
   const failed = imports.data?.failed.length ?? 0
-  if (!me.data?.canScan && failed === 0) return null
+  if (failed === 0) return null
   return (
-    <section className="flex flex-col items-start gap-2">
-      {me.data?.canScan && (
-        <Button tone="quiet" disabled={scan.isPending} onClick={() => scan.mutate()}>
-          {scan.isPending ? t.pantry.scanning : t.pantry.scan}
-        </Button>
-      )}
-      <p role="status" className="text-slate empty:hidden">{scan.data ? t.pantry.scanned(scan.data.imported) : ''}</p>
-      <Problem show={scan.isError} />
-      {failed > 0 && <p className="text-tomato">{t.pantry.failedMails(failed)}</p>}
-    </section>
+    <Link to="/administration" className="flex min-h-12 items-center justify-between text-tomato">
+      {t.scans.unreadableMails(failed)} <Icon name="next" size={18} />
+    </Link>
   )
 }

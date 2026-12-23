@@ -162,6 +162,124 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport) error {
 	return s.App.Save(record)
 }
 
+// Scans implements domain.Scans.
+type Scans struct{ App core.App }
+
+// stepRecord is a step as stored.
+type stepRecord struct {
+	State string `json:"state"`
+	Ms    int64  `json:"ms"`
+}
+
+// newestFirst breaks a tie of dates by the order of creation.
+const newestFirst = "-started_at,-@rowid"
+
+// Save writes the collection.
+func (s Scans) Save(_ context.Context, run domain.ScanRun) (domain.ScanRun, error) {
+	var record *core.Record
+	if run.ID == "" {
+		c, err := s.App.FindCollectionByNameOrId("scan_run")
+		if err != nil {
+			return run, err
+		}
+		record = core.NewRecord(c)
+	} else {
+		var err error
+		if record, err = s.App.FindRecordById("scan_run", run.ID); err != nil {
+			return run, notFound(err)
+		}
+	}
+	steps := make([]stepRecord, 0, len(run.Steps))
+	for _, p := range run.Steps {
+		steps = append(steps, stepRecord{State: string(p.State), Ms: p.Duration.Milliseconds()})
+	}
+	record.Set("origin", string(run.Origin))
+	record.Set("status", string(run.Status))
+	record.Set("started_at", run.StartedAt.UTC())
+	if !run.EndedAt.IsZero() {
+		record.Set("ended_at", run.EndedAt.UTC())
+	}
+	record.Set("error", run.Error)
+	record.Set("steps", steps)
+	record.Set("found", run.Counts.Found)
+	record.Set("new", run.Counts.New)
+	record.Set("read", run.Counts.Read)
+	record.Set("unreadable", run.Counts.Unreadable)
+	record.Set("imported", run.Counts.Imported)
+	record.Set("known", run.Counts.Known)
+	record.Set("removed", run.Counts.Removed)
+	if err := s.App.Save(record); err != nil {
+		return run, err
+	}
+	run.ID = record.Id
+	return run, nil
+}
+
+// Get returns one collection.
+func (s Scans) Get(_ context.Context, id string) (domain.ScanRun, error) {
+	record, err := s.App.FindRecordById("scan_run", id)
+	if err != nil {
+		return domain.ScanRun{}, notFound(err)
+	}
+	return toScanRun(record)
+}
+
+// List returns the last collections, newest first.
+func (s Scans) List(_ context.Context, limit int) ([]domain.ScanRun, error) {
+	records, err := s.App.FindRecordsByFilter("scan_run", "id != ''", newestFirst, limit, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.ScanRun, 0, len(records))
+	for _, r := range records {
+		run, err := toScanRun(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, run)
+	}
+	return out, nil
+}
+
+// Prune deletes all but the last collections.
+func (s Scans) Prune(_ context.Context, keep int) error {
+	records, err := all(s.App, "scan_run", newestFirst)
+	if err != nil {
+		return err
+	}
+	for _, r := range records[min(keep, len(records)):] {
+		if err := s.App.Delete(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func toScanRun(r *core.Record) (domain.ScanRun, error) {
+	run := domain.ScanRun{
+		ID: r.Id, Origin: domain.ScanOrigin(r.GetString("origin")), Status: domain.ScanStatus(r.GetString("status")),
+		StartedAt: at(r, "started_at"), EndedAt: at(r, "ended_at"), Error: r.GetString("error"),
+		Counts: domain.ScanCounts{Found: r.GetInt("found"), New: r.GetInt("new"), Read: r.GetInt("read"),
+			Unreadable: r.GetInt("unreadable"), Imported: r.GetInt("imported"), Known: r.GetInt("known"), Removed: r.GetInt("removed")},
+	}
+	var steps []stepRecord
+	if err := r.UnmarshalJSONField("steps", &steps); err != nil {
+		return run, fmt.Errorf("steps of the collection %s: %w", r.Id, err)
+	}
+	for i := range min(len(steps), len(run.Steps)) {
+		run.Steps[i] = domain.StepProgress{State: domain.StepState(steps[i].State),
+			Duration: time.Duration(steps[i].Ms) * time.Millisecond}
+	}
+	return run, nil
+}
+
+func notFound(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
 // Items implements domain.Items.
 type Items struct{ App core.App }
 

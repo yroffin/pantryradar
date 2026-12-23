@@ -67,7 +67,8 @@ L'admin est sur `/_/`. Si l'appli est publique, réserver ce chemin au réseau i
 reverse proxy.
 
 ### 5. Premier import
-« Chercher les tickets » sur l'écran Placard importe tout l'historique. Ranger ensuite les
+« Chercher les tickets » dans l'onglet Administration importe tout l'historique ; la collecte se
+suit étape par étape. Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 
 **À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret OIDC.
@@ -75,16 +76,19 @@ libellés, les plus achetés d'abord : les bocaux apparaissent.
 ## Développer
 
 ```sh
-make dev       # données de démo, front et serveur Go rechargés à chaque modification
+make dev       # vraies données (.env), front et serveur Go rechargés à chaque modification
 make run       # le serveur, avec .env
 make dev-web   # à côté : front avec rechargement à chaud, http://localhost:5173
 make check     # à faire passer avant chaque commit
 pre-commit install
 ```
 
-Avec `make dev`, ouvrir http://localhost:5173 avec le mot de passe affiché dans le terminal : le
-port 8090 peut montrer un ancien front. La base de démo est recréée à chaque lancement de
-`make dev`, pas à chaque rechargement.
+Avec `make dev`, ouvrir http://localhost:5173 : le port 8090 peut montrer un ancien front. Il faut
+un `.env` rempli ; une valeur qui contient des espaces s'y écrit entre guillemets. La base est dans
+`dev_data/`, conservée d'un lancement à l'autre et séparée de celle de `make run`. La collecte ne
+part que du bouton d'Administration et se limite aux mails des 90 derniers jours ; `SCAN_CRON` et
+`SCAN_MAX_DAYS` dans `.env` changent cela. Un rechargement du serveur interrompt la collecte en
+cours : la relancer reprend où elle en était.
 
 ## Structure
 
