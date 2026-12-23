@@ -6,6 +6,7 @@ require (
 	ganigeorgiev.com/pocketbase/pocketbase v0.43.3
 	github.com/emersion/go-imap/v2 v2.0.0-beta.9
 	github.com/spf13/cobra v1.10.2
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (
@@ -33,7 +34,6 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
-	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

@@ -1,6 +1,6 @@
 # ADR 0005: Google sign-in by redirect, open to a list of emails
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23). Identity provider replaced by ADR 0008: Cloudflare Access.
 
 ## Context
 PocketBase offers an "all in one" flow: a popup, and a realtime message to the page. Popups

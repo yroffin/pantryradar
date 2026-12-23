@@ -11,7 +11,7 @@ build: ## web app, then the binary that embeds it
 run: build ## with the settings of .env
 	set -a; . ./.env; set +a; ./bin/placard serve --http 127.0.0.1:8090
 
-demo: build ## invented data, no Google nor mailbox
+demo: build ## invented data, no sign-in provider nor mailbox
 	rm -rf demo_data
 	./bin/placard demo --dir demo_data
 	DEMO=1 ALLOWED_EMAILS=demo@example.com ./bin/placard serve --dir demo_data --http 127.0.0.1:8090

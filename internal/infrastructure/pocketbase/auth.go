@@ -14,16 +14,16 @@ const UsersCollection = "users"
 // request anyway (httpapi).
 const sessionSeconds = 30 * 24 * 3600
 
-// ConfigureAuth applies the settings to the users collection: Google only, or a
-// password in demo mode. It runs at every start, so the settings always win over what
-// was changed in the admin UI.
-func ConfigureAuth(app core.App, s settings.Settings) error {
+// ConfigureAuth applies the settings to the users collection: our OpenID provider only,
+// or a password in demo mode (issuer is then ignored). It runs at every start, so the
+// settings always win over what was changed in the admin UI.
+func ConfigureAuth(app core.App, s settings.Settings, issuer Issuer) error {
 	users, err := app.FindCollectionByNameOrId(UsersCollection)
 	if err != nil {
 		return err
 	}
 	users.ListRule, users.ViewRule, users.UpdateRule, users.DeleteRule = nil, nil, nil, nil
-	// Records are only created by the first Google sign-in, after GuardSignIn.
+	// Records are only created by the first sign-in, after GuardSignIn.
 	users.CreateRule = types.Pointer(`@request.context = "oauth2"`)
 	users.PasswordAuth.Enabled = s.Demo
 	users.OTP.Enabled = false
@@ -35,14 +35,17 @@ func ConfigureAuth(app core.App, s settings.Settings) error {
 	users.OAuth2.Providers = nil
 	if !s.Demo {
 		users.OAuth2.Providers = []core.OAuth2ProviderConfig{{
-			Name: "google", ClientId: s.GoogleClientID, ClientSecret: s.GoogleClientSecret,
+			Name: ProviderName, ClientId: s.OIDCClientID, ClientSecret: s.OIDCClientSecret,
+			AuthURL: issuer.AuthURL, TokenURL: issuer.TokenURL,
+			// No userInfoURL: the user is read from the id_token, checked with these.
+			Extra: map[string]any{"jwksURL": issuer.JWKSURL, "issuers": []string{issuer.URL}},
 		}}
 	}
 	return app.Save(users)
 }
 
-// GuardSignIn refuses the accounts that are not in ALLOWED_EMAILS. Google says who
-// someone is, not whether they belong to the household.
+// GuardSignIn refuses the accounts that are not in ALLOWED_EMAILS. The issuer says who
+// someone is; this list is the app's own say on who belongs to the household.
 func GuardSignIn(app core.App, s settings.Settings) {
 	// Before the record is created: a stranger leaves no trace in the database.
 	app.OnRecordAuthWithOAuth2Request(UsersCollection).BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {

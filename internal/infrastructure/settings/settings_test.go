@@ -5,6 +5,8 @@ import (
 	"testing"
 )
 
+const issuer = "https://team.example.com/cdn-cgi/access/sso/oidc/id"
+
 func env(pairs ...string) func(string) string {
 	m := map[string]string{}
 	for i := 0; i < len(pairs); i += 2 {
@@ -14,13 +16,16 @@ func env(pairs ...string) func(string) string {
 }
 
 func TestLoad(t *testing.T) {
-	s, err := Load(env("ALLOWED_EMAILS", "Ann@Example.com, bob@example.com", "GOOGLE_CLIENT_ID", "id",
-		"GOOGLE_CLIENT_SECRET", "dummy", "IMAP_USER", "ann@example.com", "IMAP_PASSWORD", "aaaa bbbb"))
+	s, err := Load(env("ALLOWED_EMAILS", "Ann@Example.com, bob@example.com", "OIDC_ISSUER", issuer,
+		"OIDC_CLIENT_ID", "id", "OIDC_CLIENT_SECRET", "dummy", "IMAP_USER", "ann@example.com", "IMAP_PASSWORD", "aaaa bbbb"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !s.Allows("ann@example.com") || !s.Allows("BOB@example.com") || s.Allows("eve@example.com") || s.Allows("") {
 		t.Errorf("allowed emails: %v", s.AllowedEmails)
+	}
+	if s.OIDCIssuer != issuer || s.OIDCClientID != "id" || s.OIDCClientSecret != "dummy" {
+		t.Errorf("oidc settings: %+v", s)
 	}
 	if !s.HasMailbox() || s.IMAPPassword != "aaaabbbb" || s.IMAPAddress != "imap.gmail.com:993" {
 		t.Error("mailbox settings")
@@ -29,12 +34,14 @@ func TestLoad(t *testing.T) {
 
 func TestLoadNamesTheMissingVariable(t *testing.T) {
 	for want, get := range map[string]func(string) string{
-		"ALLOWED_EMAILS":       env(),
-		"GOOGLE_CLIENT_ID":     env("ALLOWED_EMAILS", "a@example.com", "GOOGLE_CLIENT_ID", "CHANGE_ME"),
-		"GOOGLE_CLIENT_SECRET": env("ALLOWED_EMAILS", "a@example.com", "GOOGLE_CLIENT_ID", "id"),
-		"IMAP_PASSWORD": env("ALLOWED_EMAILS", "a@example.com", "GOOGLE_CLIENT_ID", "id",
-			"GOOGLE_CLIENT_SECRET", "dummy", "IMAP_USER", "a@example.com"),
-		"DEMO": env("ALLOWED_EMAILS", "a@example.com", "GOOGLE_CLIENT_ID", "id", "DEMO", "1"),
+		"ALLOWED_EMAILS":                         env(),
+		"OIDC_ISSUER":                            env("ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", "CHANGE_ME", "OIDC_CLIENT_ID", "id"),
+		`OIDC_ISSUER: "http://team.example.com"`: env("ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", "http://team.example.com"),
+		"OIDC_CLIENT_ID":                         env("ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", issuer),
+		"OIDC_CLIENT_SECRET":                     env("ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", issuer, "OIDC_CLIENT_ID", "id"),
+		"IMAP_PASSWORD": env("ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", issuer, "OIDC_CLIENT_ID", "id",
+			"OIDC_CLIENT_SECRET", "dummy", "IMAP_USER", "a@example.com"),
+		"DEMO": env("ALLOWED_EMAILS", "a@example.com", "OIDC_CLIENT_ID", "id", "DEMO", "1"),
 	} {
 		if _, err := Load(get); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want an error naming %s, got %v", want, err)

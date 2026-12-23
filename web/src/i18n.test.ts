@@ -17,6 +17,9 @@ describe('texts', () => {
   it('writes departments in lower case', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })
+  it('does not name the identity provider on the sign-in button', () => {
+    expect(t.login.signIn).not.toMatch(/google/i)
+  })
   it('tells price changes', () => {
     expect(t.item.priceChange(200, 212, '2026-03-01')).toContain('+6 % depuis le 1 mars 2026')
     expect(t.item.priceChange(200, 200, '2026-03-01')).toContain('stable')

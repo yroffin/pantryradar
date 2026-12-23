@@ -10,16 +10,25 @@ import (
 	"github.com/yroffin/placard/internal/infrastructure/settings"
 )
 
-var google = settings.Settings{AllowedEmails: []string{"ann@example.com"}, GoogleClientID: "id", GoogleClientSecret: "dummy"}
+var household = settings.Settings{AllowedEmails: []string{"ann@example.com"},
+	OIDCIssuer: "https://team.example.com", OIDCClientID: "id", OIDCClientSecret: "dummy"}
 
-func TestConfigureAuthOpensGoogleOnly(t *testing.T) {
+var issuer = Issuer{URL: "https://team.example.com", AuthURL: "https://team.example.com/authorize",
+	TokenURL: "https://team.example.com/token", JWKSURL: "https://team.example.com/keys"}
+
+func TestConfigureAuthOpensTheIssuerOnly(t *testing.T) {
 	app := newApp(t)
-	must(t, ConfigureAuth(app, google))
-	must(t, ConfigureAuth(app, google)) // every start
+	must(t, ConfigureAuth(app, household, issuer))
+	must(t, ConfigureAuth(app, household, issuer)) // every start
 	users, err := app.FindCollectionByNameOrId(UsersCollection)
 	must(t, err)
 	if users.PasswordAuth.Enabled || users.OTP.Enabled || !users.OAuth2.Enabled || len(users.OAuth2.Providers) != 1 {
-		t.Errorf("password %v, otp %v, google %v", users.PasswordAuth.Enabled, users.OTP.Enabled, users.OAuth2.Enabled)
+		t.Fatalf("password %v, otp %v, oauth2 %v", users.PasswordAuth.Enabled, users.OTP.Enabled, users.OAuth2.Enabled)
+	}
+	p := users.OAuth2.Providers[0]
+	if p.Name != ProviderName || p.AuthURL != issuer.AuthURL || p.TokenURL != issuer.TokenURL || p.UserInfoURL != "" ||
+		p.Extra["jwksURL"] != issuer.JWKSURL {
+		t.Errorf("provider %+v", p)
 	}
 	if users.ListRule != nil || users.UpdateRule != nil {
 		t.Error("the users must not be reachable through the record API")
@@ -28,7 +37,7 @@ func TestConfigureAuthOpensGoogleOnly(t *testing.T) {
 
 func TestStrangersAreRefusedBeforeTheirRecordExists(t *testing.T) {
 	app := newApp(t)
-	GuardSignIn(app, google)
+	GuardSignIn(app, household)
 	users, err := app.FindCollectionByNameOrId(UsersCollection)
 	must(t, err)
 	signIn := func(email string) bool {

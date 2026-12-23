@@ -1,5 +1,17 @@
 # Spec: Access and configuration
 
+## Sign-in
+- Sign-in goes through one OpenID provider, Cloudflare Access (ADR 0008): the browser goes
+  there and comes back to `/auth/callback`, with a state and a PKCE verifier.
+- At start, the endpoints and keys come from `<OIDC_ISSUER>/.well-known/openid-configuration`.
+  The document must name `OIDC_ISSUER` as its issuer. Otherwise `serve` stops with a message
+  naming `OIDC_ISSUER`.
+- The user is read from the id_token: its signature is checked against the issuer's keys and
+  its `iss` must be `OIDC_ISSUER`. Its `email` is used when `email_verified` is true or
+  absent; `email_verified: false` gives no email, so the sign-in is refused.
+- An existing account is found by its email, whatever provider created it.
+- Someone not in `ALLOWED_EMAILS` is refused (403) before a user record is created.
+
 ## Access
 - Every route under `/api/placard` needs a signed-in user whose email is in `ALLOWED_EMAILS`:
   401 without a session, 403 for someone else.
@@ -11,12 +23,13 @@
 | Variable | Default | Meaning |
 |---|---|---|
 | `ALLOWED_EMAILS` | required | Emails of the household, separated by commas |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | required | OAuth client of type "Web application" |
+| `OIDC_ISSUER` | required | Issuer of the OpenID provider, an https URL, without the `/.well-known/...` part |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | required | Client of the SaaS application (OIDC) of this instance |
 | `IMAP_USER`, `IMAP_PASSWORD` | none | Mailbox and app password. Both or none: without them the scan is off |
 | `IMAP_ADDRESS` | `imap.gmail.com:993` | IMAP server, over TLS |
 | `IMAP_MAILBOX` | found by itself | Folder to read |
 | `SCAN_CRON` | `7 * * * *` | When to scan (UTC) |
-| `DEMO` | off | `1`: password sign-in with invented data. Refused together with Google |
+| `DEMO` | off | `1`: password sign-in with invented data. Refused together with `OIDC_CLIENT_ID` |
 
 - `serve` stops with a message naming the variable that is missing or wrong. `CHANGE_ME`
   counts as missing.

@@ -35,8 +35,10 @@ func run(t *testing.T, email, method, url string, status int, content ...string)
 				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}, nil); err != nil {
 				tb.Fatal(err)
 			}
-			// The production settings: closed users collection, Google only.
-			if err := store.ConfigureAuth(app, settings.Settings{GoogleClientID: "id", GoogleClientSecret: "dummy"}); err != nil {
+			// The production settings: closed users collection, our OpenID provider only.
+			if err := store.ConfigureAuth(app, settings.Settings{OIDCClientID: "id", OIDCClientSecret: "dummy"},
+				store.Issuer{URL: "https://team.example.com", AuthURL: "https://team.example.com/authorize",
+					TokenURL: "https://team.example.com/token", JWKSURL: "https://team.example.com/keys"}); err != nil {
 				tb.Fatal(err)
 			}
 			if email != "" {

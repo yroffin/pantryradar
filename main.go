@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"time"
 
@@ -27,7 +28,10 @@ import (
 	"github.com/yroffin/placard/web"
 )
 
-const scheduledScanTimeout = 30 * time.Minute
+const (
+	scheduledScanTimeout = 30 * time.Minute
+	discoveryTimeout     = 15 * time.Second
+)
 
 func main() {
 	app := pocketbase.New()
@@ -50,7 +54,17 @@ func main() {
 func wire(se *core.ServeEvent, s settings.Settings) error {
 	app := se.App
 	store.GuardSignIn(app, s)
-	if err := store.ConfigureAuth(app, s); err != nil {
+	var issuer store.Issuer
+	if !s.Demo {
+		ctx, cancel := context.WithTimeout(context.Background(), discoveryTimeout)
+		defer cancel()
+		found, err := store.DiscoverIssuer(ctx, http.DefaultClient, s.OIDCIssuer)
+		if err != nil {
+			return err
+		}
+		issuer = found
+	}
+	if err := store.ConfigureAuth(app, s, issuer); err != nil {
 		return fmt.Errorf("configure sign-in: %w", err)
 	}
 	dist, err := web.Dist()
