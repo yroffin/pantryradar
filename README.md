@@ -108,5 +108,3 @@ docs/
 4. Il met à jour `docs/specs/` avec le code. Vous relisez et commitez les deux ensemble ; la
    fiche est supprimée.
 5. Une décision d'architecture donne un ADR.
-
-La prochaine fiche est prête : `docs/changes/0002-discounts-and-returns.md`.

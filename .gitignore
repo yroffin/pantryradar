@@ -26,8 +26,14 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Secrets and personal data (ADR 0003): settings, mails, receipts, the database
 .env
+.env.*
+!.env.example
+*.eml
+*.pdf
+!**/testdata/*.eml
+pb_data/
 
 # Editor/IDE
 # .idea/
