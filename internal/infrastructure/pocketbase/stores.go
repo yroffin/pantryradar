@@ -6,9 +6,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
+	"slices"
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 
@@ -41,59 +44,117 @@ func upsert(app core.App, collection, field, value string) (*core.Record, error)
 
 func at(record *core.Record, field string) time.Time { return record.GetDateTime(field).Time() }
 
-// Receipts implements domain.Receipts.
+// Receipts implements domain.Receipts and domain.ReceiptArchive.
 type Receipts struct{ App core.App }
 
 // Save writes the receipt and its lines in one transaction.
-func (s Receipts) Save(_ context.Context, receipt domain.Receipt, pdf []byte) (bool, error) {
+func (s Receipts) Save(_ context.Context, reading domain.Reading) (bool, error) {
 	created := false
 	err := s.App.RunInTransaction(func(tx core.App) error {
-		record, err := upsert(tx, "receipt", "number", receipt.Number)
+		record, err := upsert(tx, "receipt", "number", reading.Receipt.Number)
 		if err != nil {
 			return err
 		}
 		if !record.IsNew() {
 			return nil
 		}
-		record.Set("purchased_at", receipt.PurchasedAt.UTC())
-		record.Set("store", receipt.Store)
-		record.Set("total_cents", receipt.TotalCents)
-		if len(pdf) > 0 {
-			file, err := filesystem.NewFileFromBytes(pdf, receipt.Number+".pdf")
-			if err != nil {
-				return err
-			}
-			record.Set("pdf", file)
-		}
-		if err := tx.Save(record); err != nil {
-			return err
-		}
-		lines, err := tx.FindCollectionByNameOrId("receipt_line")
-		if err != nil {
-			return err
-		}
-		for i, l := range receipt.Lines {
-			line := core.NewRecord(lines)
-			line.Set("receipt", record.Id)
-			line.Set("position", i+1)
-			line.Set("department", l.Department)
-			line.Set("label", l.Label)
-			line.Set("amount_cents", l.AmountCents)
-			line.Set("quantity", l.Quantity)
-			line.Set("weight_grams", l.WeightGrams)
-			if err := tx.Save(line); err != nil {
-				return fmt.Errorf("line %d: %w", i+1, err)
-			}
-		}
 		created = true
-		return nil
+		return write(tx, record, reading)
 	})
 	return created && err == nil, err
 }
 
-// List returns every receipt, oldest first.
-func (s Receipts) List(context.Context) ([]domain.Receipt, error) {
-	records, err := all(s.App, "receipt", "purchased_at")
+// write fills the record of a receipt and adds its lines.
+func write(tx core.App, record *core.Record, reading domain.Reading) error {
+	receipt := reading.Receipt
+	record.Set("number", receipt.Number)
+	record.Set("purchased_at", receipt.PurchasedAt.UTC())
+	record.Set("store", receipt.Store)
+	record.Set("total_cents", receipt.TotalCents)
+	record.Set("text", reading.Sources.Text)
+	record.Set("reader_version", reading.ReaderVersion)
+	if !reading.At.IsZero() {
+		record.Set("read_at", reading.At.UTC())
+	}
+	if err := attach(record, "pdf", reading.Sources.PDF, receipt.Number+".pdf"); err != nil {
+		return err
+	}
+	if err := tx.Save(record); err != nil {
+		return err
+	}
+	lines, err := tx.FindCollectionByNameOrId("receipt_line")
+	if err != nil {
+		return err
+	}
+	for i, l := range receipt.Lines {
+		line := core.NewRecord(lines)
+		line.Set("receipt", record.Id)
+		line.Set("position", i+1)
+		line.Set("department", l.Department)
+		line.Set("label", l.Label)
+		line.Set("amount_cents", l.AmountCents)
+		line.Set("quantity", l.Quantity)
+		line.Set("weight_grams", l.WeightGrams)
+		if err := tx.Save(line); err != nil {
+			return fmt.Errorf("line %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// attach sets a file field. Nothing to attach leaves the file already there.
+func attach(record *core.Record, field string, content []byte, name string) error {
+	if len(content) == 0 {
+		return nil
+	}
+	file, err := filesystem.NewFileFromBytes(content, name)
+	if err != nil {
+		return err
+	}
+	record.Set(field, file)
+	return nil
+}
+
+// stored reads a file of a record.
+func stored(app core.App, record *core.Record, field string) ([]byte, error) {
+	name := record.GetString(field)
+	if name == "" {
+		return nil, domain.ErrNotFound
+	}
+	files, err := app.NewFilesystem()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = files.Close() }()
+	reader, err := files.GetReader(record.BaseFilesPath() + "/" + name)
+	if errors.Is(err, filesystem.ErrNotFound) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = reader.Close() }()
+	return io.ReadAll(reader)
+}
+
+// List returns the receipts that count, oldest first.
+func (s Receipts) List(ctx context.Context) ([]domain.Receipt, error) {
+	archived, err := s.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Receipt, 0, len(archived))
+	for _, r := range slices.Backward(archived) {
+		if !r.Invalidated {
+			out = append(out, r.Receipt)
+		}
+	}
+	return out, nil
+}
+
+// All returns every receipt, newest first.
+func (s Receipts) All(context.Context) ([]domain.ArchivedReceipt, error) {
+	records, err := all(s.App, "receipt", "-purchased_at")
 	if err != nil {
 		return nil, err
 	}
@@ -104,25 +165,136 @@ func (s Receipts) List(context.Context) ([]domain.Receipt, error) {
 	byReceipt := map[string][]domain.Line{}
 	for _, l := range lines {
 		id := l.GetString("receipt")
-		byReceipt[id] = append(byReceipt[id], domain.Line{
-			Department:  l.GetString("department"),
-			Label:       l.GetString("label"),
-			AmountCents: l.GetInt("amount_cents"),
-			Quantity:    l.GetInt("quantity"),
-			WeightGrams: l.GetInt("weight_grams"),
-		})
+		byReceipt[id] = append(byReceipt[id], toLine(l))
 	}
-	out := make([]domain.Receipt, 0, len(records))
+	out := make([]domain.ArchivedReceipt, 0, len(records))
 	for _, r := range records {
-		out = append(out, domain.Receipt{
+		out = append(out, toArchived(r, byReceipt[r.Id]))
+	}
+	return out, nil
+}
+
+// Get returns one receipt.
+func (s Receipts) Get(_ context.Context, number string) (domain.ArchivedReceipt, error) {
+	record, err := s.App.FindFirstRecordByData("receipt", "number", number)
+	if err != nil {
+		return domain.ArchivedReceipt{}, notFound(err)
+	}
+	records, err := linesOf(s.App, record)
+	if err != nil {
+		return domain.ArchivedReceipt{}, err
+	}
+	var lines []domain.Line
+	for _, l := range records {
+		lines = append(lines, toLine(l))
+	}
+	return toArchived(record, lines), nil
+}
+
+func linesOf(app core.App, receipt *core.Record) ([]*core.Record, error) {
+	return app.FindRecordsByFilter("receipt_line", "receipt = {:id}", "position", 0, 0, dbx.Params{"id": receipt.Id})
+}
+
+func toLine(l *core.Record) domain.Line {
+	return domain.Line{
+		Department:  l.GetString("department"),
+		Label:       l.GetString("label"),
+		AmountCents: l.GetInt("amount_cents"),
+		Quantity:    l.GetInt("quantity"),
+		WeightGrams: l.GetInt("weight_grams"),
+	}
+}
+
+func toArchived(r *core.Record, lines []domain.Line) domain.ArchivedReceipt {
+	return domain.ArchivedReceipt{
+		Receipt: domain.Receipt{
 			Number:      r.GetString("number"),
 			PurchasedAt: at(r, "purchased_at"),
 			Store:       r.GetString("store"),
 			TotalCents:  r.GetInt("total_cents"),
-			Lines:       byReceipt[r.Id],
-		})
+			Lines:       lines,
+		},
+		Invalidated:   r.GetBool("invalidated"),
+		Problem:       r.GetString("problem"),
+		Text:          r.GetString("text"),
+		HasPDF:        r.GetString("pdf") != "",
+		ReaderVersion: r.GetInt("reader_version"),
+		ReadAt:        at(r, "read_at"),
 	}
-	return out, nil
+}
+
+// PDF returns the original file of a receipt.
+func (s Receipts) PDF(_ context.Context, number string) ([]byte, error) {
+	record, err := s.App.FindFirstRecordByData("receipt", "number", number)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	return stored(s.App, record, "pdf")
+}
+
+// Invalidate sets the receipt aside.
+func (s Receipts) Invalidate(_ context.Context, number string) error {
+	record, err := s.App.FindFirstRecordByData("receipt", "number", number)
+	if err != nil {
+		return notFound(err)
+	}
+	record.Set("invalidated", true)
+	record.Set("problem", "")
+	return s.App.Save(record)
+}
+
+// Replace writes a new reading over the receipt, in one transaction. Its mails follow it
+// when its number changes.
+func (s Receipts) Replace(_ context.Context, number string, reading domain.Reading) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		record, err := tx.FindFirstRecordByData("receipt", "number", number)
+		if err != nil {
+			return notFound(err)
+		}
+		if renamed := reading.Receipt.Number; renamed != number {
+			_, err := tx.FindFirstRecordByData("receipt", "number", renamed)
+			if err == nil {
+				return domain.ErrNumberTaken
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			mails, err := tx.FindRecordsByFilter("mail_import", "receipt_number = {:number}", "", 0, 0, dbx.Params{"number": number})
+			if err != nil {
+				return err
+			}
+			for _, m := range mails {
+				m.Set("receipt_number", renamed)
+				if err := tx.Save(m); err != nil {
+					return err
+				}
+			}
+		}
+		old, err := linesOf(tx, record)
+		if err != nil {
+			return err
+		}
+		for _, l := range old {
+			if err := tx.Delete(l); err != nil {
+				return err
+			}
+		}
+		record.Set("invalidated", false)
+		record.Set("problem", "")
+		return write(tx, record, reading)
+	})
+}
+
+// Refuse notes why a new reading failed.
+func (s Receipts) Refuse(_ context.Context, number, reason string, readerVersion int, when time.Time) error {
+	record, err := s.App.FindFirstRecordByData("receipt", "number", number)
+	if err != nil {
+		return notFound(err)
+	}
+	record.Set("problem", reason)
+	record.Set("reader_version", readerVersion)
+	record.Set("read_at", when.UTC())
+	return s.App.Save(record)
 }
 
 // Imports implements domain.Imports.
@@ -136,20 +308,41 @@ func (s Imports) List(context.Context) ([]domain.MailImport, error) {
 	}
 	out := make([]domain.MailImport, 0, len(records))
 	for _, r := range records {
-		out = append(out, domain.MailImport{
-			MessageID:     r.GetString("message_id"),
-			Status:        domain.ImportStatus(r.GetString("status")),
-			Error:         r.GetString("error"),
-			ReceiptNumber: r.GetString("receipt_number"),
-			ReaderVersion: r.GetInt("reader_version"),
-			At:            at(r, "at"),
-		})
+		out = append(out, toMailImport(r))
 	}
 	return out, nil
 }
 
-// Record writes the trace of a mail, replacing an older one.
-func (s Imports) Record(_ context.Context, trace domain.MailImport) error {
+// Find returns the trace of one mail.
+func (s Imports) Find(_ context.Context, messageID string) (domain.MailImport, error) {
+	record, err := s.App.FindFirstRecordByData("mail_import", "message_id", messageID)
+	if err != nil {
+		return domain.MailImport{}, notFound(err)
+	}
+	return toMailImport(record), nil
+}
+
+func toMailImport(r *core.Record) domain.MailImport {
+	trace := domain.MailImport{
+		ID:            r.Id,
+		MessageID:     r.GetString("message_id"),
+		Status:        domain.ImportStatus(r.GetString("status")),
+		Error:         r.GetString("error"),
+		ReceiptNumber: r.GetString("receipt_number"),
+		ReaderVersion: r.GetInt("reader_version"),
+		At:            at(r, "at"),
+	}
+	// The fields have the names of the sources.
+	for _, kind := range []domain.SourceKind{domain.SourcePDF, domain.SourceText, domain.SourceMail} {
+		if r.GetString(string(kind)) != "" {
+			trace.Kept = append(trace.Kept, kind)
+		}
+	}
+	return trace
+}
+
+// Record writes the trace of a mail and its sources, replacing an older one.
+func (s Imports) Record(_ context.Context, trace domain.MailImport, sources domain.Sources) error {
 	record, err := upsert(s.App, "mail_import", "message_id", trace.MessageID)
 	if err != nil {
 		return err
@@ -159,7 +352,33 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport) error {
 	record.Set("receipt_number", trace.ReceiptNumber)
 	record.Set("reader_version", trace.ReaderVersion)
 	record.Set("at", trace.At.UTC())
+	if sources.Text != "" {
+		record.Set("text", sources.Text)
+	}
+	if err := attach(record, "pdf", sources.PDF, "receipt.pdf"); err != nil {
+		return err
+	}
+	if err := attach(record, "mail", sources.Mail, "mail.eml"); err != nil {
+		return err
+	}
 	return s.App.Save(record)
+}
+
+// Source returns something the mail held.
+func (s Imports) Source(_ context.Context, id string, kind domain.SourceKind) ([]byte, error) {
+	record, err := s.App.FindRecordById("mail_import", id)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	switch kind {
+	case domain.SourcePDF, domain.SourceMail:
+		return stored(s.App, record, string(kind))
+	case domain.SourceText:
+		if text := record.GetString("text"); text != "" {
+			return []byte(text), nil
+		}
+	}
+	return nil, domain.ErrNotFound
 }
 
 // Scans implements domain.Scans.
@@ -208,6 +427,8 @@ func (s Scans) Save(_ context.Context, run domain.ScanRun) (domain.ScanRun, erro
 	record.Set("imported", run.Counts.Imported)
 	record.Set("known", run.Counts.Known)
 	record.Set("removed", run.Counts.Removed)
+	record.Set("reread", run.Counts.Reread)
+	record.Set("still_invalid", run.Counts.StillInvalid)
 	if err := s.App.Save(record); err != nil {
 		return run, err
 	}
@@ -260,7 +481,8 @@ func toScanRun(r *core.Record) (domain.ScanRun, error) {
 		ID: r.Id, Origin: domain.ScanOrigin(r.GetString("origin")), Status: domain.ScanStatus(r.GetString("status")),
 		StartedAt: at(r, "started_at"), EndedAt: at(r, "ended_at"), Error: r.GetString("error"),
 		Counts: domain.ScanCounts{Found: r.GetInt("found"), New: r.GetInt("new"), Read: r.GetInt("read"),
-			Unreadable: r.GetInt("unreadable"), Imported: r.GetInt("imported"), Known: r.GetInt("known"), Removed: r.GetInt("removed")},
+			Unreadable: r.GetInt("unreadable"), Imported: r.GetInt("imported"), Known: r.GetInt("known"), Removed: r.GetInt("removed"),
+			Reread: r.GetInt("reread"), StillInvalid: r.GetInt("still_invalid")},
 	}
 	var steps []stepRecord
 	if err := r.UnmarshalJSONField("steps", &steps); err != nil {

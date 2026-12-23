@@ -92,6 +92,52 @@ export interface Scan {
   imported: number
   known: number
   removed: number
+  reread: number
+  stillInvalid: number
+}
+
+export type SourceKind = 'pdf' | 'text' | 'mail'
+
+export interface MailTrace {
+  id: string
+  messageId: string
+  error: string
+  at: string
+  readerVersion: number
+  kept: SourceKind[]
+}
+
+export interface Receipt {
+  number: string
+  purchasedAt: string
+  store: string
+  totalCents: number
+  lineCount: number
+  pieces: number
+  invalidated: boolean
+  /** Why the last new reading failed. */
+  problem: string
+  departments: Amount[]
+}
+
+export interface ReceiptLine {
+  department: string
+  label: string
+  cents: number
+  quantity: number
+  weightGrams: number
+  /** For one piece, or one kilogram when there is a weight. */
+  unitPriceCents: number
+}
+
+export interface ReceiptDetail extends Receipt {
+  lines: ReceiptLine[]
+  text: string
+  hasPdf: boolean
+  /** 0 and '' when the reading is not known. */
+  readerVersion: number
+  readAt: string
+  mails: MailTrace[]
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -102,6 +148,14 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     if (error instanceof ClientResponseError && (error.status === 401 || error.status === 403)) pb.authStore.clear()
     throw error
   }
+}
+
+/** The routes want the session in a header, which a plain link cannot send. */
+async function file(path: string): Promise<Blob> {
+  const answer = await fetch(`/api/placard/${path}`, { headers: { Authorization: pb.authStore.token } })
+  if (answer.status === 401 || answer.status === 403) pb.authStore.clear()
+  if (!answer.ok) throw new Error(`${path}: ${answer.status}`)
+  return answer.blob()
 }
 
 const id = encodeURIComponent
@@ -122,7 +176,11 @@ export const api = {
   assign: (label: string, name: string) => send<Item>('POST', 'labels', { label, name }),
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
   overview: () => send<Overview>('GET', 'overview'),
-  imports: () => send<{ last: string; failed: { messageId: string; error: string; at: string }[] }>('GET', 'imports'),
+  imports: () => send<{ last: string; failed: MailTrace[] }>('GET', 'imports'),
+  receipts: () => send<Receipt[]>('GET', 'receipts'),
+  receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
+  invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
+  file,
   scan: () => send<{ id: string }>('POST', 'scan'),
   scans: () => send<Scan[]>('GET', 'scans'),
   scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),

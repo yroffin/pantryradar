@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -38,8 +39,8 @@ func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status
 			if err != nil {
 				tb.Fatal(err)
 			}
-			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Receipt{Number: "1", PurchasedAt: time.Now(),
-				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}, nil); err != nil {
+			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Reading{Receipt: domain.Receipt{Number: "1", PurchasedAt: time.Now(),
+				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}}); err != nil {
 				tb.Fatal(err)
 			}
 			// The production settings: closed users collection, our OpenID provider only.
@@ -61,6 +62,12 @@ func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status
 				return se.Next()
 			})
 			return app
+		},
+		// A collection writes until it opens the mailbox: the database must live until then.
+		AfterTestFunc: func(testing.TB, *tests.TestApp, *http.Response) {
+			if slow, ok := box.(slowBox); ok {
+				<-slow.opened
+			}
 		},
 	}).Test(t)
 }
@@ -88,7 +95,7 @@ func build(app core.App, box domain.Mailbox) API {
 	signals, list, imports := store.Signals{App: app}, store.ShoppingList{App: app}, store.Imports{App: app}
 	now := clock.System{}
 	settle := application.NewSettleList(list, receipts, labels)
-	importer := application.NewImportReceipts(uticket.Reader{Location: clock.Paris}, receipts, imports, settle, now)
+	importer := application.NewImportReceipts(uticket.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
 	return API{
 		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
 		Shopping: application.NewShopping(items, list, signals, now),
@@ -96,6 +103,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Insights: application.NewInsights(receipts, items, labels, signals, now),
 		Import:   importer,
 		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
+		Archive:  application.NewArchive(receipts, imports),
 		Items:    items, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
 	}
@@ -108,7 +116,8 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
-		{"GET", "scans"}, {"GET", "scans/x"},
+		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
+		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
 		run(t, "", r[0], "/api/placard/"+r[1], http.StatusUnauthorized, `"status":401`)
 		run(t, "eve@example.com", r[0], "/api/placard/"+r[1], http.StatusForbidden, "not allowed")
@@ -126,17 +135,47 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
 }
 
+func TestReceiptAnswers(t *testing.T) {
+	const at = "/api/placard/receipts"
+	run(t, ann, "GET", at, http.StatusOK, `"number":"1"`, `"totalCents":265`, `"departments":[{"name":"","cents":265}]`, `"invalidated":false`)
+	// No mail, text nor PDF: it opens all the same.
+	run(t, ann, "GET", at+"/1", http.StatusOK, `"label":"BEURRE"`, `"unitPriceCents":265`, `"hasPdf":false`, `"text":""`, `"mails":[]`, `"readAt":""`)
+	run(t, ann, "GET", at+"/1/pdf", http.StatusNotFound, `"status":404`)
+	run(t, ann, "GET", at+"/ghost", http.StatusNotFound, `"status":404`)
+	run(t, ann, "POST", at+"/1/invalidate", http.StatusNoContent)
+	run(t, ann, "POST", at+"/ghost/invalidate", http.StatusNotFound, `"status":404`)
+	for _, kind := range []string{"pdf", "text", "mail", "other"} {
+		run(t, ann, "GET", "/api/placard/imports/ghost/"+kind, http.StatusNotFound, `"status":404`)
+	}
+}
+
+func TestDownload(t *testing.T) {
+	answer := httptest.NewRecorder()
+	e := &core.RequestEvent{}
+	e.Response = answer
+	if err := download(e, []byte("%PDF"), "application/pdf", "1.pdf", nil); err != nil {
+		t.Fatal(err)
+	}
+	h := answer.Header()
+	if answer.Body.String() != "%PDF" || h.Get("Content-Disposition") != "attachment; filename=1.pdf" ||
+		h.Get("Content-Type") != "application/pdf" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Cache-Control") != "private, no-store" {
+		t.Errorf("got %q, %v", answer.Body, h)
+	}
+}
+
 // slowBox never answers before the test ends.
-type slowBox struct{ free chan struct{} }
+type slowBox struct{ opened, free chan struct{} }
 
 func (b slowBox) Open(context.Context) (domain.MailSession, error) {
+	close(b.opened)
 	<-b.free
 	return nil, errors.New("closed")
 }
 
 func TestScanAnswersBeforeTheMailboxDoes(t *testing.T) {
 	// The database must outlive the collection: it is left running until the process ends.
-	runWith(t, slowBox{make(chan struct{})}, ann, "POST", "/api/placard/scan", http.StatusAccepted, `"id":"`)
+	box := slowBox{make(chan struct{}), make(chan struct{})}
+	runWith(t, box, ann, "POST", "/api/placard/scan", http.StatusAccepted, `"id":"`)
 }
 
 func TestCollectionsAreClosed(t *testing.T) {

@@ -17,8 +17,8 @@ const (
 // ScanStatus is the result of a collection.
 type ScanStatus string
 
-// The results of a collection. It is incomplete when it reached the end with mails that
-// could not be read.
+// The results of a collection. It is incomplete when it reached the end with mails or
+// invalidated receipts that could not be read.
 const (
 	ScanRunning    ScanStatus = "running"
 	ScanDone       ScanStatus = "done"
@@ -65,6 +65,9 @@ type ScanCounts struct {
 	Read, Unreadable int
 	// Imported and Known share the mails read.
 	Imported, Known int
+	// Reread receipts were invalidated and are valid again; StillInvalid ones could not
+	// be read.
+	Reread, StillInvalid int
 	// Removed is the number of entries taken off the shopping list.
 	Removed int
 }
@@ -104,7 +107,7 @@ func (r *ScanRun) Fail(step ScanStep, reason string) {
 func (r *ScanRun) Finish(now time.Time) {
 	r.EndedAt = now
 	r.Status = ScanDone
-	if r.Counts.Unreadable > 0 {
+	if r.Counts.Unreadable > 0 || r.Counts.StillInvalid > 0 {
 		r.Status = ScanIncomplete
 	}
 	for i := range r.Steps {

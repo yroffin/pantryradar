@@ -132,7 +132,7 @@ func (c *collection) collect(ctx context.Context) {
 	}()
 	c.readMails(ctx)
 	// Receipts saved before a failure are kept: the list must reflect them.
-	if c.run.Error == "" || c.run.Counts.Imported > 0 {
+	if c.run.Error == "" || c.run.Counts.Imported > 0 || c.run.Counts.Reread > 0 {
 		_ = c.step(context.WithoutCancel(ctx), domain.StepSettle, func(ctx context.Context) error {
 			removed, err := c.importer.settle.Run(ctx)
 			c.run.Counts.Removed = removed
@@ -155,9 +155,13 @@ func (c *collection) readMails(ctx context.Context) {
 	defer func() { _ = session.Close() }()
 
 	var toRead []domain.MailRef
+	var toReread []string
 	err = c.step(ctx, domain.StepSearch, func(ctx context.Context) error {
 		settled, err := c.importer.settledMails(ctx)
 		if err != nil {
+			return err
+		}
+		if toReread, err = c.importer.toReread(ctx); err != nil {
 			return err
 		}
 		found, err := session.Search(ctx)
@@ -177,6 +181,11 @@ func (c *collection) readMails(ctx context.Context) {
 	}
 
 	c.run.Steps[domain.StepRead].State = domain.StepRunning
+	for _, number := range toReread {
+		if err := c.reread(ctx, number); err != nil {
+			return
+		}
+	}
 	for _, ref := range toRead {
 		if err := c.importMail(ctx, session, ref); err != nil {
 			return
@@ -186,6 +195,22 @@ func (c *collection) readMails(ctx context.Context) {
 		c.run.Steps[step].State = domain.StepDone
 	}
 	c.save(ctx)
+}
+
+// reread reads an invalidated receipt again. A receipt that stays invalidated is not an error.
+func (c *collection) reread(ctx context.Context, number string) error {
+	return c.step(ctx, domain.StepRead, func(ctx context.Context) error {
+		valid, err := c.importer.reread(ctx, number)
+		switch {
+		case err != nil:
+			return err
+		case valid:
+			c.run.Counts.Reread++
+		default:
+			c.run.Counts.StillInvalid++
+		}
+		return nil
+	})
 }
 
 // importMail reads one mail, then saves its receipt. An unreadable mail is not an error.
@@ -213,14 +238,16 @@ func (c *collection) importMail(ctx context.Context, session domain.MailSession,
 		return err
 	}
 	return c.step(ctx, domain.StepSave, func(ctx context.Context) error {
-		created, err := c.importer.save(ctx, outcome)
-		switch {
-		case err != nil:
+		what, err := c.importer.save(ctx, outcome)
+		if err != nil {
 			return err
-		case outcome.trace.Status == domain.ImportFailed:
-		case created:
+		}
+		switch what {
+		case savedNew:
 			c.run.Counts.Imported++
-		default:
+		case savedAgain:
+			c.run.Counts.Reread++
+		case savedKnown:
 			c.run.Counts.Known++
 		}
 		return nil

@@ -185,7 +185,9 @@ func TestRecoverClosesWhatABrutalStopLeft(t *testing.T) {
 
 type panicReader struct{ fakeReader }
 
-func (*panicReader) Read(context.Context, domain.Mail) (domain.Receipt, []byte, error) { panic("bug") }
+func (*panicReader) Read(context.Context, domain.Mail) (domain.Receipt, domain.Sources, error) {
+	panic("bug")
+}
 
 func TestABugOnAMailDoesNotStopTheApp(t *testing.T) {
 	h := newHouse(10)

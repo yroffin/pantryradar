@@ -37,7 +37,9 @@ Copilot...). CLAUDE.md only imports it.
 - Code, identifiers, collections, comments and docs are in English. Texts on screen are
   in French, all of them in web/src/i18n.ts.
 - PocketBase is the source of truth. A mail is an input, never a place to look things up.
-- A receipt is never changed after its import. A mistake is fixed in `label`, not there.
+- A receipt is never edited. It is only replaced whole, by a new reading, after someone
+  invalidated it (ADR 0012). A name is fixed in `label`, not there.
+- Whatever counts purchases uses `Receipts.List`, which leaves the invalidated ones out.
 - Rhythms, stock levels and trends are computed from receipts and signals. Never store them.
 - An import is all or nothing, happens once per receipt number, and a mail that cannot be
   read shows in `mail_import`: never guess, never skip silently.

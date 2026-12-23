@@ -45,6 +45,13 @@ export function Administration() {
         <Problem show={start.isError && !alreadyRunning(start.error)} />
         {failed > 0 && <p className="text-tomato">{t.scans.unreadableMails(failed)}</p>}
       </section>
+      <Link to="/administration/tickets" className="flex min-h-16 items-center gap-3 border-y border-mist py-2">
+        <span className="flex-1">
+          <span className="block font-semibold">{t.receipts.link}</span>
+          <span className="block text-sm text-slate">{t.receipts.linkText}</span>
+        </span>
+        <Icon name="next" size={20} />
+      </Link>
       {scans.data.length > 0 && (
         <section>
           <h2>{t.scans.history}</h2>

@@ -5,19 +5,38 @@ import (
 	"time"
 )
 
-// Receipts stores receipts. They are never changed once written.
+// Receipts stores the receipts that count.
 type Receipts interface {
 	// Save writes the receipt and its lines, all or nothing. It returns false when
 	// the receipt is already there.
-	Save(ctx context.Context, receipt Receipt, pdf []byte) (bool, error)
-	// List returns every receipt, oldest first.
+	Save(ctx context.Context, reading Reading) (bool, error)
+	// List returns the receipts, oldest first, without the invalidated ones.
 	List(ctx context.Context) ([]Receipt, error)
+}
+
+// ReceiptArchive gives the receipts as captured, invalidated ones included. A receipt is
+// never edited: it is replaced whole by a new reading.
+type ReceiptArchive interface {
+	// All returns every receipt, newest first.
+	All(ctx context.Context) ([]ArchivedReceipt, error)
+	Get(ctx context.Context, number string) (ArchivedReceipt, error)
+	PDF(ctx context.Context, number string) ([]byte, error)
+	// Invalidate also forgets the failure of a previous reading.
+	Invalidate(ctx context.Context, number string) error
+	// Replace puts a new reading in place of the receipt of this number, all or nothing,
+	// and makes it valid. It returns ErrNumberTaken when the new number is another's.
+	Replace(ctx context.Context, number string, reading Reading) error
+	// Refuse notes why a new reading failed. The receipt stays invalidated.
+	Refuse(ctx context.Context, number, reason string, readerVersion int, at time.Time) error
 }
 
 // Imports remembers the mails already read.
 type Imports interface {
 	List(ctx context.Context) ([]MailImport, error)
-	Record(ctx context.Context, trace MailImport) error
+	// Find returns the trace of a mail.
+	Find(ctx context.Context, messageID string) (MailImport, error)
+	Record(ctx context.Context, trace MailImport, sources Sources) error
+	Source(ctx context.Context, id string, kind SourceKind) ([]byte, error)
 }
 
 // Items stores the generic products.
@@ -92,7 +111,10 @@ type ReceiptReader interface {
 	// Version grows each time the reader learns something: failed mails are then
 	// read again.
 	Version() int
-	Read(ctx context.Context, mail Mail) (receipt Receipt, pdf []byte, err error)
+	// Read returns the sources it reached, even when it fails.
+	Read(ctx context.Context, mail Mail) (Receipt, Sources, error)
+	// ReadPDF reads a stored receipt again.
+	ReadPDF(ctx context.Context, pdf []byte) (Receipt, Sources, error)
 }
 
 // Clock gives the time and the location of the household.

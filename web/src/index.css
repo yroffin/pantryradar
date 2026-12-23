@@ -14,6 +14,24 @@
   --color-tomato: #c23421;
 }
 
+@theme {
+  --drop-shadow-paper: 0 1px 3px rgb(23 35 63 / 0.25);
+  --drop-shadow-current: 0 0 2px var(--color-ink);
+}
+
+/* A strip torn from the till. */
+@utility paper {
+  --tooth: 8px;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2 + 0.5px) no-repeat,
+    conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x;
+}
+
+/* What does not count. */
+@utility hatched {
+  background: repeating-linear-gradient(45deg, var(--color-mist) 0 3px, transparent 3px 6px);
+}
+
 @layer base {
   html {
     color-scheme: light;

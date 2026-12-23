@@ -10,8 +10,33 @@
 - A mail is refused when its sender is not authenticated by Gmail (ADR 0004).
 - The receipt is the attachment named `Ticket de caisse*`. Others are ignored.
 - The import of a receipt is all or nothing, and happens once per receipt number.
+- A receipt already there is not changed by another import, unless it was invalidated.
 - An unreadable mail does not stop the collection. It is recorded in `mail_import` with the reason,
   and read again only when the version of the reader grows.
+
+## Sources
+- Each mail read, successfully or not, keeps in `mail_import` its PDF, the text the parser
+  received and the mail itself. A failed reading keeps what it reached.
+- The stored mail has its headers, its texts and the receipt. Any other attachment, the card slip
+  first, keeps its headers but not its content.
+- A receipt keeps its own PDF, the text and the version of the reader it comes from, and the date
+  of that reading. They may be missing on the oldest receipts.
+- The files are given by our routes only, to the household, always as attachments.
+
+## Invalidation
+- `POST /receipts/{number}/invalidate` sets a receipt aside. It stays in the archive but counts
+  nowhere: pantry, rhythms, prices, spending, labels to sort.
+- The next collection reads it again from its stored PDF, before the new mails. The mail is not
+  needed. A new mail with the same receipt, or the import of its `.eml`, does the same.
+- Success: the receipt and its lines are replaced, all or nothing, and it counts again. When its
+  number changes, its mails follow it.
+- Failure (unreadable, no PDF stored, number of another receipt): nothing is lost, it stays
+  invalidated with the reason. It is read again by a newer reader, or once invalidated again.
+
+## Archive
+- `GET /receipts`: every receipt, newest first, with its amount per department in printed order.
+- `GET /receipts/{number}`: every stored field, its lines, its text and its mails.
+- `GET /receipts/{number}/pdf`, `GET /imports/{id}/pdf`, `/text` and `/mail`: the files.
 
 ## Collection
 - Starts on `SCAN_CRON` (every hour by default, `off` for never) and on demand (`POST /scan`,
@@ -20,10 +45,10 @@
 - Steps: open the mailbox, search, read, save, update the list. Each has a state and a duration.
   Mails are read and saved one by one: these two steps go together.
 - Counts: found and new mails, read and unreadable, imported and already known receipts, items
-  removed from the list.
-- Result: `done`; `incomplete` when it reached the end with unreadable mails; `failed` when a step
+  removed from the list, invalidated receipts read again and those that still cannot be.
+- Result: `done`; `incomplete` when it reached the end with unreadable mails or receipts; `failed` when a step
   failed. The next steps are then skipped, except the update of the list when receipts were
-  imported.
+  imported or read again.
 - A stop of the server fails the collection. What it imported is kept, and the next one goes on
   from there.
 - The last 100 collections are kept in `scan_run`. `GET /scans` gives the last 20, newest first,

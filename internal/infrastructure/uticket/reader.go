@@ -22,8 +22,11 @@ const (
 	Sender = "ticket-caisse@eticket.cooperative-u.fr"
 	// senderDomain is the domain Google must have authenticated.
 	senderDomain = "eticket.cooperative-u.fr"
-	version      = 1
-	maxPDF       = 5 << 20
+	// version 2 keeps the sources of the mails it cannot read.
+	version = 2
+	maxPDF  = 5 << 20
+	// receiptName begins the name of the attached receipt.
+	receiptName = "Ticket de caisse"
 )
 
 // Reader implements domain.ReceiptReader. It needs the pdftotext program (poppler-utils).
@@ -33,24 +36,35 @@ type Reader struct{ Location *time.Location }
 func (Reader) Version() int { return version }
 
 // Read checks who sent the mail, then reads the receipt attached to it.
-func (r Reader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, []byte, error) {
+func (r Reader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain.Sources, error) {
+	var sources domain.Sources
 	msg, err := mail.ReadMessage(bytes.NewReader(m.Raw))
 	if err != nil {
-		return domain.Receipt{}, nil, fmt.Errorf("read mail: %w", err)
+		return domain.Receipt{}, sources, fmt.Errorf("read mail: %w", err)
 	}
+	sources.Mail = withoutOtherAttachments(m.Raw)
 	if err := checkSender(msg.Header); err != nil {
-		return domain.Receipt{}, nil, err
+		return domain.Receipt{}, sources, err
 	}
 	pdf, err := findPDF(msg.Header.Get("Content-Type"), msg.Body)
 	if err != nil {
-		return domain.Receipt{}, nil, err
+		return domain.Receipt{}, sources, err
 	}
+	receipt, read, err := r.ReadPDF(ctx, pdf)
+	read.Mail = sources.Mail
+	return receipt, read, err
+}
+
+// ReadPDF reads the receipt itself.
+func (r Reader) ReadPDF(ctx context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {
+	sources := domain.Sources{PDF: pdf}
 	text, err := pdfText(ctx, pdf)
 	if err != nil {
-		return domain.Receipt{}, nil, err
+		return domain.Receipt{}, sources, err
 	}
+	sources.Text = text
 	receipt, err := Parse(text, r.Location)
-	return receipt, pdf, err
+	return receipt, sources, err
 }
 
 // checkSender trusts the verdict of Gmail only: anyone can write any From, and a forged
@@ -95,7 +109,7 @@ func findPDF(contentType string, body io.Reader) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read attachments: %w", err)
 		}
-		if !strings.HasPrefix(part.FileName(), "Ticket de caisse") {
+		if !strings.HasPrefix(part.FileName(), receiptName) {
 			continue
 		}
 		if !strings.EqualFold(part.Header.Get("Content-Transfer-Encoding"), "base64") {

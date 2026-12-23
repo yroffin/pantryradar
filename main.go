@@ -125,7 +125,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
 	now := clock.System{}
 	settle := application.NewSettleList(list, receipts, labels)
-	importer := application.NewImportReceipts(uticket.Reader{Location: now.Location()}, receipts, imports, settle, now)
+	importer := application.NewImportReceipts(uticket.Reader{Location: now.Location()}, receipts, receipts, imports, settle, now)
 	return httpapi.API{
 		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
 		Shopping: application.NewShopping(items, list, signals, now),
@@ -133,6 +133,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 		Insights: application.NewInsights(receipts, items, labels, signals, now),
 		Import:   importer,
 		Collect:  application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
+		Archive:  application.NewArchive(receipts, imports),
 		Items:    items,
 		Imports:  imports,
 		Users:    store.UsersCollection,
@@ -160,7 +161,7 @@ func importCommand(app core.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cmd.Printf("%d imported, %d already known, %d failed\n", result.Imported, result.Known, result.Failed)
+			cmd.Printf("%d imported, %d read again, %d already known, %d failed\n", result.Imported, result.Reread, result.Known, result.Failed)
 			if result.Failed == 0 {
 				return nil
 			}

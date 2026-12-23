@@ -3,6 +3,7 @@ package pocketbase
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,9 +38,9 @@ func TestReceiptsAreSavedOnce(t *testing.T) {
 	r := domain.Receipt{Number: "1", PurchasedAt: time.Date(2026, 12, 18, 17, 0, 0, 0, time.UTC), Store: "s", TotalCents: 713,
 		Lines: []domain.Line{{Department: "D", Label: "A", AmountCents: 448, Quantity: 2},
 			{Department: "D", Label: "B", AmountCents: 265, Quantity: 1, WeightGrams: 840}}}
-	created, err := store.Save(ctx, r, []byte("%PDF-1.4"))
+	created, err := store.Save(ctx, domain.Reading{Receipt: r, Sources: domain.Sources{PDF: []byte("%PDF-1.4"), Text: "raw"}, ReaderVersion: 1, At: r.PurchasedAt})
 	must(t, err)
-	again, err := store.Save(ctx, r, nil)
+	again, err := store.Save(ctx, domain.Reading{Receipt: r})
 	must(t, err)
 	if !created || again {
 		t.Errorf("created %v then %v", created, again)
@@ -54,7 +55,7 @@ func TestReceiptsAreSavedOnce(t *testing.T) {
 func TestAReceiptIsAllOrNothing(t *testing.T) {
 	store := Receipts{App: newApp(t)}
 	r := domain.Receipt{Number: "1", PurchasedAt: time.Now(), Lines: []domain.Line{{Label: "A"}, {Label: ""}}}
-	if _, err := store.Save(ctx, r, nil); err == nil {
+	if _, err := store.Save(ctx, domain.Reading{Receipt: r}); err == nil {
 		t.Fatal("a line without label must be refused")
 	}
 	all, err := store.List(ctx)
@@ -105,12 +106,98 @@ func TestItemsLabelsListAndSignals(t *testing.T) {
 	}
 
 	imports := Imports{App: app}
-	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "x", At: time.Now()}))
-	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportDone, At: time.Now()}))
+	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "x", At: time.Now()}, domain.Sources{Mail: []byte("raw mail"), PDF: []byte("%PDF-1.4"), Text: "raw"}))
+	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportDone, At: time.Now()}, domain.Sources{}))
 	traces, err := imports.List(ctx)
 	must(t, err)
 	if len(traces) != 1 || traces[0].Status != domain.ImportDone || traces[0].Error != "" {
 		t.Errorf("got %+v", traces)
+	}
+}
+
+func TestSourcesOfAMail(t *testing.T) {
+	imports := Imports{App: newApp(t)}
+	want := domain.Sources{Mail: []byte("raw mail"), PDF: []byte("%PDF-1.4\x00\xff"), Text: strings.Repeat("ligne €\n", 5000)}
+	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "x", At: time.Now()}, want))
+	trace, err := imports.Find(ctx, "m")
+	must(t, err)
+	if len(trace.Kept) != 3 {
+		t.Errorf("kept %v", trace.Kept)
+	}
+	for kind, content := range map[domain.SourceKind]string{
+		domain.SourceMail: string(want.Mail), domain.SourcePDF: string(want.PDF), domain.SourceText: want.Text,
+	} {
+		got, err := imports.Source(ctx, trace.ID, kind)
+		must(t, err)
+		if string(got) != content {
+			t.Errorf("%s: got %q", kind, got)
+		}
+	}
+	if _, err := imports.Source(ctx, trace.ID, "status"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := imports.Find(ctx, "ghost"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestInvalidatedReceipts(t *testing.T) {
+	app := newApp(t)
+	store, imports := Receipts{App: app}, Imports{App: app}
+	reading := func(number string, labels ...string) domain.Reading {
+		r := domain.Receipt{Number: number, PurchasedAt: time.Date(2026, 12, len(number), 17, 0, 0, 0, time.UTC)}
+		for _, l := range labels {
+			r.Lines = append(r.Lines, domain.Line{Label: l, Quantity: 1})
+		}
+		return domain.Reading{Receipt: r, Sources: domain.Sources{PDF: []byte("%PDF " + number), Text: number}, ReaderVersion: 1, At: r.PurchasedAt}
+	}
+	for _, r := range []domain.Reading{reading("1", "A", "B"), reading("22", "C")} {
+		_, err := store.Save(ctx, r)
+		must(t, err)
+	}
+	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportDone, ReceiptNumber: "1", At: time.Now()}, domain.Sources{}))
+	must(t, store.Invalidate(ctx, "1"))
+	must(t, store.Invalidate(ctx, "1"))
+
+	counting, err := store.List(ctx)
+	must(t, err)
+	everything, err := store.All(ctx)
+	must(t, err)
+	if len(counting) != 1 || counting[0].Number != "22" || len(everything) != 2 || everything[0].Number != "22" || !everything[1].Invalidated {
+		t.Errorf("got %+v then %+v", counting, everything)
+	}
+
+	must(t, store.Refuse(ctx, "1", "why", 1, time.Now()))
+	if err := store.Replace(ctx, "1", reading("22", "X")); !errors.Is(err, domain.ErrNumberTaken) {
+		t.Errorf("got %v", err)
+	}
+	if err := store.Replace(ctx, "1", reading("333", "X", "")); err == nil {
+		t.Error("a line without label must be refused")
+	}
+	old, err := store.Get(ctx, "1")
+	must(t, err)
+	if !old.Invalidated || old.Problem != "why" || len(old.Lines) != 2 || old.Lines[1].Label != "B" {
+		t.Errorf("a failure must lose nothing: %+v", old)
+	}
+
+	must(t, store.Replace(ctx, "1", reading("333", "X")))
+	got, err := store.Get(ctx, "333")
+	must(t, err)
+	pdf, err := store.PDF(ctx, "333")
+	must(t, err)
+	if got.Invalidated || got.Problem != "" || len(got.Lines) != 1 || got.Text != "333" || string(pdf) != "%PDF 333" {
+		t.Errorf("got %+v, %q", got, pdf)
+	}
+	if _, err := store.Get(ctx, "1"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
+	}
+	trace, err := imports.Find(ctx, "m")
+	must(t, err)
+	if trace.ReceiptNumber != "333" {
+		t.Errorf("the mail must follow its receipt: %+v", trace)
+	}
+	if err := store.Invalidate(ctx, "ghost"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
 	}
 }
 
@@ -121,7 +208,7 @@ func TestScans(t *testing.T) {
 	run.Steps[domain.StepOpen] = domain.StepProgress{State: domain.StepDone, Duration: 1500 * time.Millisecond}
 	first, err := scans.Save(ctx, run)
 	must(t, err)
-	first.Counts = domain.ScanCounts{Found: 7, New: 6, Read: 5, Unreadable: 1, Imported: 3, Known: 2, Removed: 4}
+	first.Counts = domain.ScanCounts{Found: 7, New: 6, Read: 5, Unreadable: 1, Imported: 3, Known: 2, Removed: 4, Reread: 8, StillInvalid: 9}
 	first.Fail(domain.StepSettle, "x")
 	first.Finish(start.Add(time.Minute))
 	_, err = scans.Save(ctx, first)

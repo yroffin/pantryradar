@@ -91,7 +91,7 @@ func Fill(ctx context.Context, app core.App, now time.Time, loc *time.Location) 
 		if len(r.Lines) == 0 {
 			continue
 		}
-		if _, err := receipts.Save(ctx, r, nil); err != nil {
+		if _, err := receipts.Save(ctx, domain.Reading{Receipt: r}); err != nil {
 			return "", err
 		}
 	}

@@ -14,9 +14,22 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   name, duration, labels.
 - **Ranger** (`/ranger`): one label at a time, with the names already used.
 - **Administration** (`/administration`): the button that collects the receipts, the outcome of the
-  last collection or that one is running, the number of unreadable mails, the last 20 collections.
+  last collection or that one is running, the number of unreadable mails, a link to the receipts, the
+  last 20 collections.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
-- While a collection runs, both refresh every second. When it ends, every screen is refreshed.
+- **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of
+  the first. Then:
+  - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
+    length is its total, its slices are its departments. An invalidated one is hatched and crossed
+    out. A strip opens its receipt; the arrow keys go from one to the next;
+  - the choice of a department, which highlights its slices and gives its total;
+  - the list, newest first;
+  - the unreadable mails: date, reason as received, identifier, files kept.
+- **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
+  its PDF to compare with, the PDF, its number, its readings and its mails with their files. A
+  button invalidates it, after confirmation. What is missing is told.
+- While a collection runs, Administration and Collecte refresh every second. When it
+  ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.

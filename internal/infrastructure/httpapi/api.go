@@ -22,6 +22,7 @@ type API struct {
 	Insights *application.Insights
 	Import   *application.ImportReceipts
 	Collect  *application.Collect
+	Archive  *application.Archive
 	Items    domain.Items
 	Imports  domain.Imports
 	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
@@ -63,6 +64,11 @@ func (a API) Register(se *core.ServeEvent) {
 	g.POST("/scan", a.scan)
 	g.GET("/scans", a.scans)
 	g.GET("/scans/{id}", a.scanRun)
+	g.GET("/receipts", a.receipts)
+	g.GET("/receipts/{number}", a.receipt)
+	g.GET("/receipts/{number}/pdf", a.receiptPDF)
+	g.POST("/receipts/{number}/invalidate", a.invalidateReceipt)
+	g.GET("/imports/{id}/{kind}", a.importSource)
 }
 
 type itemJSON struct {
@@ -290,17 +296,12 @@ func (a API) overview(e *core.RequestEvent) error {
 
 // imports returns the mails that could not be read: a change of format must show.
 func (a API) imports(e *core.RequestEvent) error {
-	type failure struct {
-		MessageID string `json:"messageId"`
-		Error     string `json:"error"`
-		At        string `json:"at"`
-	}
 	traces, err := a.Imports.List(e.Request.Context())
-	failed, last := []failure{}, ""
+	failed, last := []mailJSON{}, ""
 	for _, t := range traces {
 		last = t.At.Format(time.RFC3339)
 		if t.Status == domain.ImportFailed {
-			failed = append(failed, failure{MessageID: t.MessageID, Error: t.Error, At: last})
+			failed = append(failed, toMail(t))
 		}
 	}
 	return answer(e, map[string]any{"last": last, "failed": failed}, err)
@@ -316,20 +317,22 @@ type stepJSON struct {
 }
 
 type scanJSON struct {
-	ID         string     `json:"id"`
-	Origin     string     `json:"origin"`
-	Status     string     `json:"status"`
-	StartedAt  string     `json:"startedAt"`
-	Ms         int64      `json:"ms"`
-	Error      string     `json:"error"`
-	Steps      []stepJSON `json:"steps"`
-	Found      int        `json:"found"`
-	New        int        `json:"new"`
-	Read       int        `json:"read"`
-	Unreadable int        `json:"unreadable"`
-	Imported   int        `json:"imported"`
-	Known      int        `json:"known"`
-	Removed    int        `json:"removed"`
+	ID           string     `json:"id"`
+	Origin       string     `json:"origin"`
+	Status       string     `json:"status"`
+	StartedAt    string     `json:"startedAt"`
+	Ms           int64      `json:"ms"`
+	Error        string     `json:"error"`
+	Steps        []stepJSON `json:"steps"`
+	Found        int        `json:"found"`
+	New          int        `json:"new"`
+	Read         int        `json:"read"`
+	Unreadable   int        `json:"unreadable"`
+	Imported     int        `json:"imported"`
+	Known        int        `json:"known"`
+	Removed      int        `json:"removed"`
+	Reread       int        `json:"reread"`
+	StillInvalid int        `json:"stillInvalid"`
 }
 
 var stepNames = [domain.ScanSteps]string{"open", "search", "read", "save", "settle"}
@@ -337,7 +340,8 @@ var stepNames = [domain.ScanSteps]string{"open", "search", "read", "save", "sett
 func toScan(r domain.ScanRun) scanJSON {
 	out := scanJSON{ID: r.ID, Origin: string(r.Origin), Status: string(r.Status), StartedAt: r.StartedAt.Format(time.RFC3339),
 		Error: r.Error, Found: r.Counts.Found, New: r.Counts.New, Read: r.Counts.Read, Unreadable: r.Counts.Unreadable,
-		Imported: r.Counts.Imported, Known: r.Counts.Known, Removed: r.Counts.Removed}
+		Imported: r.Counts.Imported, Known: r.Counts.Known, Removed: r.Counts.Removed,
+		Reread: r.Counts.Reread, StillInvalid: r.Counts.StillInvalid}
 	if !r.EndedAt.IsZero() {
 		out.Ms = r.EndedAt.Sub(r.StartedAt).Milliseconds()
 	}

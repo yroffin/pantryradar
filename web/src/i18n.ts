@@ -1,4 +1,4 @@
-import type { Scan, ScanStep } from './api/client'
+import type { ReceiptLine, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
@@ -9,6 +9,9 @@ const shortDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long
 const longDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const parisDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
 const parisTime = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
+const parisLongDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })
+const parisMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'Europe/Paris' })
+const kilos = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3 })
 const month = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
 
 /** French plural: 0 and 1 are singular. */
@@ -95,6 +98,7 @@ export const t = {
     /** What the last collection brought, under the button. */
     latest: (s: Scan) => {
       if (s.imported > 0) return plural(s.imported, 'ticket importé', 'tickets importés')
+      if (s.reread > 0) return plural(s.reread, 'ticket relu', 'tickets relus')
       return s.status === 'failed' ? 'La dernière collecte a échoué.' : 'Aucun nouveau ticket'
     },
     /** What follows the result in the history. */
@@ -103,7 +107,9 @@ export const t = {
       const parts = []
       if (s.imported > 0) parts.push(plural(s.imported, 'ticket importé', 'tickets importés'))
       else if (s.status !== 'failed') parts.push('aucun nouveau ticket')
+      if (s.reread > 0) parts.push(plural(s.reread, 'relu', 'relus'))
       if (s.unreadable > 0) parts.push(plural(s.unreadable, 'illisible', 'illisibles'))
+      if (s.stillInvalid > 0) parts.push(`${s.stillInvalid} à revoir`)
       return parts.map((p) => `, ${p}`).join('')
     },
     steps: {
@@ -118,7 +124,11 @@ export const t = {
     detail: (name: ScanStep['name'], s: Scan) => {
       const state = s.steps.find((step) => step.name === name)?.state
       if (state === 'failed') return s.error
-      const read = `${plural(s.read, 'lu', 'lus')}, ${plural(s.unreadable, 'illisible', 'illisibles')}`
+      const again = [
+        s.reread > 0 && plural(s.reread, 'ticket invalidé relu', 'tickets invalidés relus'),
+        s.stillInvalid > 0 && plural(s.stillInvalid, 'ticket invalidé reste illisible', 'tickets invalidés restent illisibles'),
+      ].filter(Boolean).map((p) => `, ${p}`).join('')
+      const read = `${plural(s.read, 'lu', 'lus')}, ${plural(s.unreadable, 'illisible', 'illisibles')}${again}`
       switch (name) {
         case 'open':
           return ''
@@ -132,6 +142,60 @@ export const t = {
           return state === 'running' ? '' : plural(s.removed, 'produit retiré', 'produits retirés')
       }
     },
+  },
+  receipts: {
+    link: 'Tous les tickets',
+    linkText: 'Voir, contrôler et faire relire chaque ticket collecté',
+    title: (n: number, cents: number) => `${plural(n, 'ticket', 'tickets')}, ${money(cents)}`,
+    since: (iso: string) => `Depuis le ${parisLongDay.format(new Date(iso))}.`,
+    setAside: (n: number) => (n > 0 ? `${plural(n, 'ticket invalidé n’est pas compté', 'tickets invalidés ne sont pas comptés')}.` : ''),
+    rail: 'Les tickets par date, du plus ancien au plus récent',
+    month: (iso: string) => parisMonth.format(new Date(iso)),
+    strip: (r: { purchasedAt: string; totalCents: number; lineCount: number; invalidated: boolean }) =>
+      `${parisLongDay.format(new Date(r.purchasedAt))}, ${money(r.totalCents)}, ${plural(r.lineCount, 'ligne', 'lignes')}${r.invalidated ? ', invalidé' : ''}`,
+    highlight: 'Repérer un rayon',
+    noDepartment: 'Aucun',
+    spent: (name: string, cents: number) => `${department(name)} : ${money(cents)} en tout`,
+    all: 'Du plus récent au plus ancien',
+    lines: (n: number) => plural(n, 'ligne', 'lignes'),
+    invalidated: 'invalidé',
+    empty: 'Aucun ticket pour l’instant',
+    emptyText: 'Les tickets apparaîtront ici après la première collecte.',
+    collect: 'Aller à la collecte',
+    unreadable: 'Mails illisibles',
+    readOn: (iso: string, version: number) => {
+      const at = new Date(iso)
+      return `Lu le ${parisLongDay.format(at)} à ${parisTime.format(at)}, lecteur version ${version}`
+    },
+    files: { pdf: 'PDF', text: 'Texte', mail: 'Mail' } satisfies Record<SourceKind, string>,
+    nothingKept: 'Aucun fichier conservé pour ce mail.',
+    downloadFailed: 'Le téléchargement a échoué. Réessayez.',
+    one: (iso: string) => `Ticket du ${parisLongDay.format(new Date(iso))}`,
+    store: (code: string) => `Magasin ${code}`,
+    quantity: (l: ReceiptLine) =>
+      l.weightGrams > 0
+        ? `${kilos.format(l.weightGrams / 1000)} kg × ${money(l.unitPriceCents)} le kilo`
+        : `${l.quantity} × ${money(l.unitPriceCents)}`,
+    total: 'Total',
+    pieces: (lines: number, pieces: number) => `${plural(lines, 'ligne', 'lignes')}, ${plural(pieces, 'article', 'articles')}`,
+    check: 'Contrôle',
+    checkText: 'Le texte extrait du PDF, tel que l’application l’a lu.',
+    text: 'Texte extrait du PDF',
+    noText: 'Le texte n’a pas été conservé. Il le sera à la prochaine lecture de ce ticket.',
+    pdf: 'Télécharger le PDF',
+    noPdf: 'Aucun PDF n’a été conservé pour ce ticket.',
+    capture: 'Capture',
+    number: 'Numéro',
+    mails: 'Mails d’origine',
+    noMail: 'Aucun mail connu pour ce ticket.',
+    invalidate: 'Invalider ce ticket',
+    again: 'Demander une nouvelle lecture',
+    confirmText: 'Ses achats ne compteront plus jusqu’à la prochaine collecte, qui relira le ticket depuis son PDF.',
+    confirm: 'Invalider',
+    cancel: 'Annuler',
+    waiting: 'Ticket invalidé : il ne compte plus.',
+    queued: 'La prochaine collecte relira ce ticket.',
+    problem: (reason: string) => `La dernière lecture a échoué : ${reason}`,
   },
   review: {
     title: 'Avant de commander',
