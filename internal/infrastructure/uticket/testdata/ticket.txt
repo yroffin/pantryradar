@@ -1,0 +1,27 @@
+                     VILLE IMAGINAIRE
+                       Magasin 00001
+
+
+                       *** VENTE ***
+
+BOUCH.LS (UVCI)
+SAUCE POIVRE 120G MARQUE                          4,48 €     11
+            2 x        2,24 EUR
+BOUCHERIE TRADT.
+BAVETTE A GRILLER                                 25,37 €    11
+    Pesée manuelle
+     0,840 kg x      30,20    €/kg
+LAITS ET DERIVES
+BEURRE DX PLAQ.250G                               2,65 €     11
+            1 x        2,65 EUR
+CR.UHT ENT.30% 2X25CL                             2,80 €     11
+            1 x        2,80 EUR
+
+Nombre de lignes d'article 4
+                                                  -----------
+TOTAL [5] Articles                                    35,30 €
+
+CB SANS CONTACT                                       35,30 €
+
+       Date     Heure    Magasin Tpv       Util   Tick
+       18/12/26 18:11:10 00001   009       103    12345

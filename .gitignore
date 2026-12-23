@@ -32,3 +32,16 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# ignore demo data
+demo_data/**
+
+# ignore web build output, but keep the folder: web/embed.go needs it to compile
+web/dist/*
+!web/dist/.gitkeep
+
+# ignore node dependencies
+web/node_modules/
+
+# ignore the binary built by make build
+/bin/

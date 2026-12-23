@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/* Enamel kitchenware: white enamel, a cobalt rim, and the colour of what is in the jars. */
+@theme {
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-enamel: #f4f8fb;
+  --color-porcelain: #ffffff;
+  --color-cobalt: #1f3fa8;
+  --color-mist: #dbe5f3;
+  --color-ink: #17233f;
+  --color-slate: #51607f;
+  --color-butter: #f6c945;
+  --color-tomato: #c23421;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-enamel);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+  h1 {
+    font-size: 1.875rem;
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+}

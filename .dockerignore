@@ -1,0 +1,11 @@
+# Only the sources are sent to the build: never .env, demo_data/, bin/ nor the local
+# node_modules (built for glibc, the image builds on Alpine).
+*
+!go.mod
+!go.sum
+!main.go
+!internal/
+!migrations/
+!web/
+web/node_modules/
+web/dist/

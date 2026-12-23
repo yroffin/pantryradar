@@ -1,0 +1,12 @@
+services:
+  placard:
+    build: .
+    ports:
+      - "127.0.0.1:8090:8090" # localhost only: the reverse proxy adds HTTPS
+    env_file: .env
+    volumes:
+      - placard-data:/data # the whole database, to back up
+    restart: unless-stopped
+
+volumes:
+  placard-data:

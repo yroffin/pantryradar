@@ -1,0 +1,6 @@
+# Secret scan before each commit (ADR 0003). `make check` stays the quality gate.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

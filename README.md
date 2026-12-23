@@ -1,2 +1,105 @@
-# pantryradar
-Simple pantry management
+# Placard
+
+Ce qu'il reste à la maison, et ce qu'il faut racheter, d'après les tickets de caisse que
+Magasins U envoie par mail.
+
+Un seul binaire Go : PocketBase comme base de données, les règles métier, le scan des mails et
+la PWA React.
+
+## Essayer en cinq minutes
+
+Il faut Go 1.27, Node 22 et `pdftotext` (paquet `poppler-utils`).
+
+```sh
+make setup    # télécharge les dépendances et crée go.sum (à commiter)
+make demo     # données inventées, sans Google ni boîte mail
+```
+
+Ouvrir http://localhost:8090 avec le mot de passe affiché dans le terminal.
+
+Tester un vrai ticket, sans donner accès à la boîte mail :
+
+```sh
+./bin/placard import --dir demo_data mon-ticket.eml
+```
+
+## Installer pour de vrai
+
+### 1. Réglages
+```sh
+cp .env.example .env
+```
+Mettre dans `ALLOWED_EMAILS` les adresses Google du foyer.
+
+### 2. Connexion Google
+Dans la [console Google Cloud](https://console.cloud.google.com/auth/clients), créer un client
+OAuth de type « Application Web » avec ces URI de redirection :
+- `https://<votre-domaine>/auth/callback`
+- `http://localhost:8090/auth/callback` pour `make run`
+- `http://localhost:5173/auth/callback` pour `make dev-web`
+
+Reporter l'identifiant et le secret dans `.env`. Ne jamais ajouter `/api/oauth2-redirect`
+(ADR 0005).
+
+### 3. Boîte mail
+Créer un [mot de passe d'application](https://myaccount.google.com/apppasswords) (la validation
+en deux étapes doit être active), puis remplir `IMAP_USER` et `IMAP_PASSWORD`.
+
+### 4. Démarrer
+```sh
+docker compose up -d --build
+```
+L'appli écoute sur `127.0.0.1:8090` ; le reverse proxy ajoute le HTTPS. Au premier démarrage,
+créer le compte administrateur de PocketBase :
+
+```sh
+docker compose exec placard placard --dir /data superuser upsert vous@example.com <mot-de-passe>
+```
+
+L'admin est sur `/_/`. Si l'appli est publique, réserver ce chemin au réseau interne dans le
+reverse proxy.
+
+### 5. Premier import
+« Chercher les tickets » sur l'écran Placard importe tout l'historique. Ranger ensuite les
+libellés, les plus achetés d'abord : les bocaux apparaissent.
+
+**À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret Google.
+
+## Développer
+
+```sh
+make run       # le serveur, avec .env
+make dev-web   # à côté : front avec rechargement à chaud, http://localhost:5173
+make check     # à faire passer avant chaque commit
+pre-commit install
+```
+
+## Structure
+
+```
+AGENTS.md            <- règles des agents de code (source unique), CLAUDE.md l'importe
+main.go              <- assemblage
+internal/
+  domain/            <- règles : rythmes, stock, ports (sans E/S)
+  application/       <- cas d'usage
+  infrastructure/    <- PocketBase, IMAP, lecture des tickets, routes, réglages
+  architecture/      <- test qui fait respecter les couches
+migrations/          <- schéma des collections
+web/                 <- PWA React, textes dans src/i18n.ts
+docs/
+  specs/             <- ce que fait l'appli aujourd'hui
+  decisions/         <- ADR courts, jamais modifiés, seulement remplacés
+  changes/           <- une fiche par itération en cours
+```
+
+## Boucle d'itération
+
+1. Écrire la fiche dans `docs/changes/` : but, specs touchées, critères d'acceptation, hors
+   périmètre. Dix lignes suffisent.
+2. L'agent la lit et pose ses questions avant de coder.
+3. Il implémente, avec des tests tirés des critères.
+4. Il met à jour `docs/specs/` avec le code. Vous relisez et commitez les deux ensemble ; la
+   fiche est supprimée.
+5. Une décision d'architecture donne un ADR.
+
+La prochaine fiche est prête : `docs/changes/0002-discounts-and-returns.md`.

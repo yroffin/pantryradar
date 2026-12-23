@@ -1,0 +1,163 @@
+// Command placard is the composition root: it builds the adapters, gives them to the use
+// cases and starts PocketBase (ADR 0001, ADR 0002).
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"github.com/spf13/cobra"
+
+	"github.com/yroffin/placard/internal/application"
+	"github.com/yroffin/placard/internal/domain"
+	"github.com/yroffin/placard/internal/infrastructure/clock"
+	"github.com/yroffin/placard/internal/infrastructure/demo"
+	"github.com/yroffin/placard/internal/infrastructure/httpapi"
+	"github.com/yroffin/placard/internal/infrastructure/mail"
+	store "github.com/yroffin/placard/internal/infrastructure/pocketbase"
+	"github.com/yroffin/placard/internal/infrastructure/settings"
+	"github.com/yroffin/placard/internal/infrastructure/uticket"
+	_ "github.com/yroffin/placard/migrations"
+	"github.com/yroffin/placard/web"
+)
+
+const scheduledScanTimeout = 30 * time.Minute
+
+func main() {
+	app := pocketbase.New()
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		s, err := settings.Load(os.Getenv)
+		if err != nil {
+			return err
+		}
+		if err := wire(se, s); err != nil {
+			return err
+		}
+		return se.Next()
+	})
+	app.RootCmd.AddCommand(importCommand(app), demoCommand(app))
+	if err := app.Start(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func wire(se *core.ServeEvent, s settings.Settings) error {
+	app := se.App
+	store.GuardSignIn(app, s)
+	if err := store.ConfigureAuth(app, s); err != nil {
+		return fmt.Errorf("configure sign-in: %w", err)
+	}
+	dist, err := web.Dist()
+	if err != nil {
+		return err
+	}
+
+	var mailbox domain.Mailbox
+	if s.HasMailbox() {
+		mailbox = mail.IMAP{Address: s.IMAPAddress, User: s.IMAPUser, Password: s.IMAPPassword,
+			Folder: s.IMAPMailbox, Sender: uticket.Sender}
+	}
+	api := buildAPI(app, mailbox)
+	api.Allows = s.Allows
+	api.Register(se)
+	httpapi.RegisterStatic(se, dist)
+
+	if mailbox == nil {
+		app.Logger().Warn("mail scan is off: IMAP_USER and IMAP_PASSWORD are not set")
+		return nil
+	}
+	return app.Cron().Add("scan-receipts", s.ScanCron, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), scheduledScanTimeout)
+		defer cancel()
+		result, err := api.Import.Scan(ctx)
+		if err != nil && !errors.Is(err, domain.ErrBusy) {
+			app.Logger().Error("receipt scan failed", "error", err)
+			return
+		}
+		app.Logger().Info("receipt scan", "imported", result.Imported, "failed", result.Failed)
+	})
+}
+
+func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
+	receipts, imports := store.Receipts{App: app}, store.Imports{App: app}
+	items, labels := store.Items{App: app}, store.Labels{App: app}
+	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
+	now := clock.System{}
+	settle := application.NewSettleList(list, receipts, labels)
+	return httpapi.API{
+		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
+		Shopping: application.NewShopping(items, list, signals, now),
+		Sorting:  application.NewSorting(receipts, items, labels, settle),
+		Insights: application.NewInsights(receipts, items, labels, signals, now),
+		Import: application.NewImportReceipts(mailbox, uticket.Reader{Location: now.Location()},
+			receipts, imports, settle, now),
+		Items:   items,
+		Imports: imports,
+		Users:   store.UsersCollection,
+	}
+}
+
+// importCommand reads exported mails: handy to try the app on a real receipt before
+// giving it a mailbox.
+func importCommand(app core.App) *cobra.Command {
+	return &cobra.Command{
+		Use:          "import mail.eml...",
+		Short:        "Import receipts from exported mails",
+		Args:         cobra.MinimumNArgs(1),
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := app.RunAllMigrations(); err != nil {
+				return err
+			}
+			mails, err := mail.ReadFiles(args)
+			if err != nil {
+				return err
+			}
+			api := buildAPI(app, nil)
+			result, err := api.Import.ImportMails(cmd.Context(), mails)
+			if err != nil {
+				return err
+			}
+			cmd.Printf("%d imported, %d already known, %d failed\n", result.Imported, result.Known, result.Failed)
+			if result.Failed == 0 {
+				return nil
+			}
+			traces, err := api.Imports.List(cmd.Context())
+			if err != nil {
+				return err
+			}
+			for _, t := range traces {
+				if t.Status == domain.ImportFailed {
+					cmd.Printf("  %s: %s\n", t.MessageID, t.Error)
+				}
+			}
+			return errors.New("some mails could not be read")
+		},
+	}
+}
+
+func demoCommand(app core.App) *cobra.Command {
+	return &cobra.Command{
+		Use:          "demo",
+		Short:        "Fill an empty database with invented receipts",
+		Args:         cobra.NoArgs,
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := app.RunAllMigrations(); err != nil {
+				return err
+			}
+			password, err := demo.Fill(cmd.Context(), app, time.Now(), clock.Paris)
+			if err != nil {
+				return err
+			}
+			cmd.Printf("Demo account: %s\nPassword: %s\n", demo.Email, password)
+			return nil
+		},
+	}
+}

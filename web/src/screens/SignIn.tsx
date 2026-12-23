@@ -1,0 +1,60 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { finishSignIn, signInDemo, signInMethods, signInWithGoogle } from '../api/auth'
+import type { Shelf } from '../api/client'
+import { t } from '../i18n'
+import { Jar } from '../ui/Jar'
+import { Button, Failure, fieldClass, Loading, Screen } from '../ui/kit'
+
+const sample = (name: string, level: number, status: Shelf['status']): Shelf => ({
+  item: { id: name, name, kind: 'cyclic', manualDays: 0 },
+  status, level, unitDays: 0, daysLeft: 0, lastPurchase: '', purchases: 0, onList: false, review: false,
+})
+
+export function SignIn({ problem = '' }: { problem?: string }) {
+  const methods = useQuery({ queryKey: ['methods'], queryFn: signInMethods })
+  const google = useMutation({ mutationFn: signInWithGoogle })
+  const demo = useMutation({ mutationFn: signInDemo })
+  const [password, setPassword] = useState('')
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault()
+    demo.mutate(password)
+  }
+  return (
+    <Screen>
+      <div className="mt-8 flex justify-around border-b-6 border-cobalt" aria-hidden="true">
+        <Jar shelf={sample('Café', 0.75, 'ok')} size={84} />
+        <Jar shelf={sample('Beurre', 0.12, 'low')} size={84} />
+        <Jar shelf={sample('Lait', 0.5, 'ok')} size={84} />
+      </div>
+      <h1 className="text-4xl">{t.login.title}</h1>
+      <p className="text-lg text-slate">{t.login.text}</p>
+      <p role="alert" className="font-semibold text-tomato empty:hidden">{problem || (google.isError || demo.isError ? t.login.failed : '')}</p>
+      {methods.isPending && <Loading />}
+      {methods.isError && <Failure retry={() => void methods.refetch()} />}
+      {methods.data?.google && <Button disabled={google.isPending} onClick={() => google.mutate()}>{t.login.google}</Button>}
+      {methods.data?.password && (
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <input className={fieldClass} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.login.demoPassword} aria-label={t.login.demoPassword} />
+          <Button type="submit" disabled={demo.isPending}>{t.login.demo}</Button>
+        </form>
+      )}
+    </Screen>
+  )
+}
+
+export function Callback() {
+  const navigate = useNavigate()
+  const [problem, setProblem] = useState('')
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return // a code works once, and React runs effects twice in development
+    started.current = true
+    void finishSignIn(new URLSearchParams(location.search)).then((result) => {
+      if (result === 'ok') void navigate('/', { replace: true })
+      else setProblem(result === 'refused' ? t.login.refused : t.login.failed)
+    })
+  }, [navigate])
+  return problem ? <SignIn problem={problem} /> : <p role="status" className="py-24 text-center text-slate">{t.login.pending}</p>
+}

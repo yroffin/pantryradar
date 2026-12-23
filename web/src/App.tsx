@@ -1,0 +1,63 @@
+import { useSyncExternalStore } from 'react'
+import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router'
+import { pb } from './api/client'
+import { t } from './i18n'
+import { Habits } from './screens/Habits'
+import { ItemPage } from './screens/ItemPage'
+import { List } from './screens/List'
+import { Pantry } from './screens/Pantry'
+import { Review } from './screens/Review'
+import { Callback, SignIn } from './screens/SignIn'
+import { SortLabels } from './screens/SortLabels'
+import { Icon } from './ui/kit'
+
+const useSignedIn = () => useSyncExternalStore((changed) => pb.authStore.onChange(changed), () => pb.authStore.isValid)
+
+export function App() {
+  const signedIn = useSignedIn()
+  return (
+    <Routes>
+      <Route path="/auth/callback" element={<Callback />} />
+      {signedIn ? (
+        <Route element={<Tabs />}>
+          <Route index element={<Pantry />} />
+          <Route path="revue" element={<Review />} />
+          <Route path="ranger" element={<SortLabels />} />
+          <Route path="liste" element={<List />} />
+          <Route path="habitudes" element={<Habits />} />
+          <Route path="habitudes/:id" element={<ItemPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      ) : (
+        <Route path="*" element={<SignIn />} />
+      )}
+    </Routes>
+  )
+}
+
+const tabs = [
+  { to: '/', icon: 'pantry', label: t.tabs.pantry },
+  { to: '/liste', icon: 'list', label: t.tabs.list },
+  { to: '/habitudes', icon: 'habits', label: t.tabs.habits },
+] as const
+
+function Tabs() {
+  return (
+    // Clipped: a card being swiped must not widen the page.
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
+      <Outlet />
+      <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
+        <ul className="mx-auto grid max-w-lg grid-cols-3">
+          {tabs.map((tab) => (
+            <li key={tab.to}>
+              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-sm font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
+                <Icon name={tab.icon} />
+                {tab.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  )
+}

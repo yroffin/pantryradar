@@ -1,0 +1,73 @@
+Delivered-To: someone@example.com
+Authentication-Results: mx.google.com; dkim=pass
+ header.i=@eticket.cooperative-u.fr; spf=pass
+ smtp.mailfrom=bounces.eticket.cooperative-u.fr; dmarc=pass (p=REJECT
+ sp=REJECT dis=NONE) header.from=eticket.cooperative-u.fr
+Message-Id: <receipt-1@eticket.cooperative-u.fr>
+Subject: Votre ticket de caisse
+To: someone@example.com
+From: Magasins U <ticket-caisse@eticket.cooperative-u.fr>
+Date: Fri, 18 Dec 2026 17:11:14 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============0190874538763543695=="
+
+--===============0190874538763543695==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+<p>Bonjour</p>
+
+--===============0190874538763543695==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Ticket de CB_18122026-181114.pdf"
+MIME-Version: 1.0
+
+bm90IGEgcGRm
+
+--===============0190874538763543695==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+ filename="Ticket de caisse_18122026-181114.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3Vy
+Y2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUgo+PgplbmRvYmoKMiAwIG9iago8PAov
+QmFzZUZvbnQgL0hlbHZldGljYSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjEg
+L1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iagozIDAgb2JqCjw8Ci9CYXNlRm9u
+dCAvQ291cmllciAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjIgL1N1YnR5cGUg
+L1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iago0IDAgb2JqCjw8Ci9Db250ZW50cyA4IDAgUiAv
+TWVkaWFCb3ggWyAwIDAgNTAwIDM2NiBdIC9QYXJlbnQgNyAwIFIgL1Jlc291cmNlcyA8PAovRm9u
+dCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+
+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNSAwIG9i
+ago8PAovUGFnZU1vZGUgL1VzZU5vbmUgL1BhZ2VzIDcgMCBSIC9UeXBlIC9DYXRhbG9nCj4+CmVu
+ZG9iago2IDAgb2JqCjw8Ci9BdXRob3IgKGFub255bW91cykgL0NyZWF0aW9uRGF0ZSAoRDoyMDAw
+MDEwMTAwMDAwMCswMCcwMCcpIC9DcmVhdG9yIChhbm9ueW1vdXMpIC9LZXl3b3JkcyAoKSAvTW9k
+RGF0ZSAoRDoyMDAwMDEwMTAwMDAwMCswMCcwMCcpIC9Qcm9kdWNlciAoUmVwb3J0TGFiIFBERiBM
+aWJyYXJ5IC0gXChvcGVuc291cmNlXCkpIAogIC9TdWJqZWN0ICh1bnNwZWNpZmllZCkgL1RpdGxl
+ICh1bnRpdGxlZCkgL1RyYXBwZWQgL0ZhbHNlCj4+CmVuZG9iago3IDAgb2JqCjw8Ci9Db3VudCAx
+IC9LaWRzIFsgNCAwIFIgXSAvVHlwZSAvUGFnZXMKPj4KZW5kb2JqCjggMCBvYmoKPDwKL0ZpbHRl
+ciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdIC9MZW5ndGggNjg2Cj4+CnN0cmVhbQpH
+YXNhbjlsbyNCJkFANy5dTSMvVUVLKyMpWWZUVFYnZyx0N1oiNTc8ViRCVXRMQFdfZStKJk4wJVE4
+dU5KZkptOmY8WSw7XjhHN25ecWA0c0YxcVtkIy1HJzNpXDNTX1QnTzUyZCxxM3FrOSpnTm9DRkxS
+IUI+YCQjXEpcbi9yYEY6YHU8PyVvcU9vRFdQNCleImsxLDdfRTJvVD9vVkI3RzA7SFNAdVRhc2o8
+JFc+cydzTFJPKjx1dG43SyJgTSwnIW49T3VDbStGQVdeYE5EO0ZfZ3JiPlFvPU0sKGVucjlCWDRH
+XmFBYTNxTig7OEBlS0UwNihvbTNsZjlUQTpHYEVTSmFyKV9FYUs/PFFqPyhwNHMnQUJTSGRJJVFw
+RDtnXzh1SWYrOFFGKkhGcEQ+UjhsbmBvMGNDRHRvTT9YL1NdaU4ha203PEM8I20/MC91KkVrUmdN
+XmoyUkRkbFohSjVJMEMmPUYtKCM/aiUnLj89JCxJVGZMLTozLlhWUSlFVFtHVnNPaWE3Kkg5LiQ0
+M2pVcEM3ZmRiKFZBZCxRTis3IyFFbG4vImwvQiMyPEk3RixwV1o6NXBVRGVqcFImVGNjUzBNNUpV
+cFJULyhjNj0jOzNwaEsrbkUyPyZITSY6R0g4TS48OWNGJzMsQWVeR2VCSyQ5VCkrMCxOQVBMV0Bg
+SVZ1OllNMCZZRTY9aj1jYDQyLjU/J2c4TEsyJ1xsKkkkPEhdV2U+UUkiOyZ1blErQyJEaGdROUpY
+I15eJWFBZTxHKiRuKC5rIjlNbUtVMElucVglUzlTKmMtXihfazpsVjAraV5jKERiazI+TV4zIyUz
+YmdRK2NNQGdgNyo5THBxVUonXGo7ViZaXWYvNllqJFJCYWthO01bTj4zb11JX0dcRzZadDg4QWV+
+PmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDYx
+IDAwMDAwIG4gCjAwMDAwMDAxMDIgMDAwMDAgbiAKMDAwMDAwMDIwOSAwMDAwMCBuIAowMDAwMDAw
+MzE0IDAwMDAwIG4gCjAwMDAwMDA1MDcgMDAwMDAgbiAKMDAwMDAwMDU3NSAwMDAwMCBuIAowMDAw
+MDAwODM2IDAwMDAwIG4gCjAwMDAwMDA4OTUgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8MWMx
+NzgxOThmYmRmYTUxYjI1OTk1ZDg5ZDQxMDIwNDM+PDFjMTc4MTk4ZmJkZmE1MWIyNTk5NWQ4OWQ0
+MTAyMDQzPl0KJSBSZXBvcnRMYWIgZ2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9w
+ZW5zb3VyY2UpCgovSW5mbyA2IDAgUgovUm9vdCA1IDAgUgovU2l6ZSA5Cj4+CnN0YXJ0eHJlZgox
+NjcxCiUlRU9GCg==
+
+--===============0190874538763543695==--
