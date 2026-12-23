@@ -75,11 +75,16 @@ libellés, les plus achetés d'abord : les bocaux apparaissent.
 ## Développer
 
 ```sh
+make dev       # données de démo, front et serveur Go rechargés à chaque modification
 make run       # le serveur, avec .env
 make dev-web   # à côté : front avec rechargement à chaud, http://localhost:5173
 make check     # à faire passer avant chaque commit
 pre-commit install
 ```
+
+Avec `make dev`, ouvrir http://localhost:5173 avec le mot de passe affiché dans le terminal : le
+port 8090 peut montrer un ancien front. La base de démo est recréée à chaque lancement de
+`make dev`, pas à chaque rechargement.
 
 ## Structure
 
