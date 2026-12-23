@@ -12,7 +12,7 @@ Il faut Go 1.27, Node 22 et `pdftotext` (paquet `poppler-utils`).
 
 ```sh
 make setup    # télécharge les dépendances et crée go.sum (à commiter)
-make demo     # données inventées, sans Google ni boîte mail
+make demo     # données inventées, sans fournisseur de connexion ni boîte mail
 ```
 
 Ouvrir http://localhost:8090 avec le mot de passe affiché dans le terminal.
@@ -29,17 +29,24 @@ Tester un vrai ticket, sans donner accès à la boîte mail :
 ```sh
 cp .env.example .env
 ```
-Mettre dans `ALLOWED_EMAILS` les adresses Google du foyer.
+Mettre dans `ALLOWED_EMAILS` les adresses du foyer, les mêmes que dans le groupe Cloudflare.
 
-### 2. Connexion Google
-Dans la [console Google Cloud](https://console.cloud.google.com/auth/clients), créer un client
-OAuth de type « Application Web » avec ces URI de redirection :
-- `https://<votre-domaine>/auth/callback`
-- `http://localhost:8090/auth/callback` pour `make run`
-- `http://localhost:5173/auth/callback` pour `make dev-web`
+### 2. Connexion par Cloudflare Access
+La connexion passe par Cloudflare Access, qui sert de fournisseur OpenID (ADR 0008). Google
+reste la méthode de connexion côté Cloudflare. L'appli peut rester sur le réseau local.
 
-Reporter l'identifiant et le secret dans `.env`. Ne jamais ajouter `/api/oauth2-redirect`
-(ADR 0005).
+Dans Cloudflare Zero Trust :
+1. Créer un Access group avec les adresses du foyer (le même peut ouvrir d'autres applis).
+2. Créer une application SaaS, protocole OIDC, une par instance (test, prod), avec PKCE et
+   ces URL de redirection :
+   - `https://<votre-domaine>/auth/callback`
+   - `http://localhost:8090/auth/callback` pour `make run`
+   - `http://localhost:5173/auth/callback` pour `make dev-web`
+3. Lui donner une policy qui inclut le groupe.
+
+Reporter l'issuer, l'identifiant et le secret de l'application dans `.env`. Ne jamais ajouter
+`/api/oauth2-redirect` (ADR 0005). Le serveur doit pouvoir joindre Cloudflare : il lit la
+configuration de l'issuer à chaque démarrage.
 
 ### 3. Boîte mail
 Créer un [mot de passe d'application](https://myaccount.google.com/apppasswords) (la validation
@@ -63,7 +70,7 @@ reverse proxy.
 « Chercher les tickets » sur l'écran Placard importe tout l'historique. Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 
-**À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret Google.
+**À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret OIDC.
 
 ## Développer
 

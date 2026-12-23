@@ -41,7 +41,7 @@ export const t = {
   login: {
     title: 'Ce qu’il reste dans le placard',
     text: 'Vos tickets de caisse disent ce que vous achetez, et quand il faudra en racheter.',
-    google: 'Se connecter avec Google',
+    signIn: 'Se connecter',
     demoPassword: 'Mot de passe de démonstration',
     demo: 'Ouvrir la démonstration',
     failed: 'La connexion a échoué. Recommencez.',

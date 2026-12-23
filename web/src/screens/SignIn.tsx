@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { finishSignIn, signInDemo, signInMethods, signInWithGoogle } from '../api/auth'
+import { finishSignIn, signInDemo, signInMethods, signInWithProvider } from '../api/auth'
 import type { Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
@@ -14,7 +14,7 @@ const sample = (name: string, level: number, status: Shelf['status']): Shelf => 
 
 export function SignIn({ problem = '' }: { problem?: string }) {
   const methods = useQuery({ queryKey: ['methods'], queryFn: signInMethods })
-  const google = useMutation({ mutationFn: signInWithGoogle })
+  const sso = useMutation({ mutationFn: signInWithProvider })
   const demo = useMutation({ mutationFn: signInDemo })
   const [password, setPassword] = useState('')
   const submit = (event: SyntheticEvent) => {
@@ -30,10 +30,10 @@ export function SignIn({ problem = '' }: { problem?: string }) {
       </div>
       <h1 className="text-4xl">{t.login.title}</h1>
       <p className="text-lg text-slate">{t.login.text}</p>
-      <p role="alert" className="font-semibold text-tomato empty:hidden">{problem || (google.isError || demo.isError ? t.login.failed : '')}</p>
+      <p role="alert" className="font-semibold text-tomato empty:hidden">{problem || (sso.isError || demo.isError ? t.login.failed : '')}</p>
       {methods.isPending && <Loading />}
       {methods.isError && <Failure retry={() => void methods.refetch()} />}
-      {methods.data?.google && <Button disabled={google.isPending} onClick={() => google.mutate()}>{t.login.google}</Button>}
+      {methods.data?.sso && <Button disabled={sso.isPending} onClick={() => sso.mutate()}>{t.login.signIn}</Button>}
       {methods.data?.password && (
         <form onSubmit={submit} className="flex flex-col gap-3">
           <input className={fieldClass} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t.login.demoPassword} aria-label={t.login.demoPassword} />

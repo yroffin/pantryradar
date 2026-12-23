@@ -81,7 +81,7 @@ Copilot...). CLAUDE.md only imports it.
   v0.43 removed the `...WithContext` methods and `e.Context`.
 - Check the installed API (`go doc ganigeorgiev.com/pocketbase/pocketbase/core App`), do not
   rely on memory.
-- Never register `/api/oauth2-redirect` at Google (ADR 0005).
+- Never register `/api/oauth2-redirect` at the OpenID provider (ADR 0005).
 - The service worker must ignore /api/ and /_/ (`navigateFallbackDenylist`), or sign-in and
   the admin UI answer with the app's index.html.
 - `go run` turns PocketBase's dev mode on and prints every SQL query: use `make`.

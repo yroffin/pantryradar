@@ -5,21 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"net/url"
 	"slices"
 	"strings"
 )
 
 // Settings is the configuration of the app.
 type Settings struct {
-	AllowedEmails      []string
-	GoogleClientID     string
-	GoogleClientSecret string
-	IMAPAddress        string
-	IMAPUser           string
-	IMAPPassword       string
-	IMAPMailbox        string
-	ScanCron           string
-	// Demo opens a password login and is refused together with Google.
+	AllowedEmails []string
+	// OIDCIssuer is the OpenID provider (Cloudflare Access), found by its discovery document.
+	OIDCIssuer       string
+	OIDCClientID     string
+	OIDCClientSecret string
+	IMAPAddress      string
+	IMAPUser         string
+	IMAPPassword     string
+	IMAPMailbox      string
+	ScanCron         string
+	// Demo opens a password login and is refused together with OIDC.
 	Demo bool
 }
 
@@ -34,10 +37,11 @@ func Load(getenv func(string) string) (Settings, error) {
 		return fallback
 	}
 	s := Settings{
-		GoogleClientID:     get("GOOGLE_CLIENT_ID", ""),
-		GoogleClientSecret: get("GOOGLE_CLIENT_SECRET", ""),
-		IMAPAddress:        get("IMAP_ADDRESS", "imap.gmail.com:993"),
-		IMAPUser:           get("IMAP_USER", ""),
+		OIDCIssuer:       get("OIDC_ISSUER", ""),
+		OIDCClientID:     get("OIDC_CLIENT_ID", ""),
+		OIDCClientSecret: get("OIDC_CLIENT_SECRET", ""),
+		IMAPAddress:      get("IMAP_ADDRESS", "imap.gmail.com:993"),
+		IMAPUser:         get("IMAP_USER", ""),
 		// Google shows app passwords in groups of four, separated by spaces.
 		IMAPPassword: strings.ReplaceAll(get("IMAP_PASSWORD", ""), " ", ""),
 		IMAPMailbox:  get("IMAP_MAILBOX", ""),
@@ -58,16 +62,22 @@ func Load(getenv func(string) string) (Settings, error) {
 		return s, errors.New("ALLOWED_EMAILS is missing: nobody could sign in")
 	}
 	if s.Demo {
-		if s.GoogleClientID != "" {
-			return s, errors.New("DEMO=1 opens a password login: unset it, or unset GOOGLE_CLIENT_ID")
+		if s.OIDCClientID != "" {
+			return s, errors.New("DEMO=1 opens a password login: unset it, or unset OIDC_CLIENT_ID")
 		}
 		return s, nil
 	}
-	if s.GoogleClientID == "" {
-		return s, errors.New("GOOGLE_CLIENT_ID is missing")
+	if s.OIDCIssuer == "" {
+		return s, errors.New("OIDC_ISSUER is missing")
 	}
-	if s.GoogleClientSecret == "" {
-		return s, errors.New("GOOGLE_CLIENT_SECRET is missing")
+	if issuer, err := url.Parse(s.OIDCIssuer); err != nil || issuer.Scheme != "https" || issuer.Host == "" {
+		return s, fmt.Errorf("OIDC_ISSUER: %q is not an https URL", s.OIDCIssuer)
+	}
+	if s.OIDCClientID == "" {
+		return s, errors.New("OIDC_CLIENT_ID is missing")
+	}
+	if s.OIDCClientSecret == "" {
+		return s, errors.New("OIDC_CLIENT_SECRET is missing")
 	}
 	if (s.IMAPUser == "") != (s.IMAPPassword == "") {
 		return s, errors.New("IMAP_USER and IMAP_PASSWORD go together: set both or none")

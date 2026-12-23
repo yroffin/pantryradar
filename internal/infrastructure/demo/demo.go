@@ -1,5 +1,5 @@
 // Package demo fills an empty database with an invented household, to try the app
-// without Google nor mailbox.
+// without sign-in provider nor mailbox.
 package demo
 
 import (
