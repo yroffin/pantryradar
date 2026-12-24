@@ -31,6 +31,9 @@ func TestNamesReadInLabels(t *testing.T) {
 		{"EMMENTAL RAPE 29%MG 200G", "FROMAGE LS", "emmental râpé 29% 200g", "emmental", ""},
 		{"TIRAMISU X2+1 OFFERT", "ULTRA FRAIS", "tiramisu x2", "tiramisu", ""},
 		{"CHOUCROUTE EN SEAU 1KG", "TRAITEUR", "choucroute 1kg", "choucroute", ""},
+		// Sold by weight.
+		{"CLEMENTINE KG", "", "clementine", "clementine", ""},
+		{"1KG CROQ MIX CHIEN", "", "croq mix chien 1kg", "croq", ""},
 		// Nothing to name.
 		{"PLAQ.250G (T)", "DIVERS", "", "", ""},
 		{"X12 30%", "DIVERS", "", "", ""},

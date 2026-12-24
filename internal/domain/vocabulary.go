@@ -6,7 +6,8 @@ var vocabulary = merge(
 	// Packaging, sizes in words, technical words and promotions.
 	leftOut("plaq", "plaquette", "sach", "sachet", "sachets", "bq", "barq", "barquette", "bk", "brique", "bte",
 		"boite", "btl", "blle", "bouteille", "pet", "paq", "paquet", "pqt", "bocal", "bcl", "pot", "caisse",
-		"seau", "stx", "uht", "mg", "4/4", "offert", "offerts", "env", "udm", "ls", "pack", "lot"),
+		"seau", "stx", "uht", "mg", "4/4", "offert", "offerts", "env", "udm", "ls", "pack", "lot",
+		"kg"), // sold by weight; after a number, it is a quantity
 	map[string]string{
 		// Dairy.
 		"a": "à", "cr": "crème", "creme": "crème", "cremes": "crèmes", "ent": "entière", "lait ent": "lait entier",

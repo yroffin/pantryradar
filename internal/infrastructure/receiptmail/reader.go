@@ -20,8 +20,8 @@ import (
 const (
 	// ShopSender is the address of the receipts of Magasins U.
 	ShopSender = "ticket-caisse@eticket.cooperative-u.fr"
-	// version 3 reads several shops and the receipts forwarded by the household.
-	version = 3
+	// version 4 reads Carrefour Market and Express, and the weights of Carrefour.
+	version = 4
 	maxPDF  = 5 << 20
 	// shopFile begins the name of the receipt in the mails of Magasins U. The card slip
 	// ("Ticket de CB_*.pdf") is left aside on purpose: it holds payment data.

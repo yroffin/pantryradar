@@ -72,6 +72,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/scans/{id}", a.scanRun)
 	g.GET("/receipts", a.receipts)
 	g.GET("/receipts/search", a.searchReceipts)
+	g.POST("/receipts/reread", a.rereadReceipts)
 	g.GET("/receipts/{number}", a.receipt)
 	g.GET("/receipts/{number}/pdf", a.receiptPDF)
 	g.POST("/receipts/{number}/invalidate", a.invalidateReceipt)
@@ -482,6 +483,16 @@ func toScan(r domain.ScanRun) scanJSON {
 // scan starts a collection and answers at once: the app follows it with scanRun.
 func (a API) scan(e *core.RequestEvent) error {
 	run, err := a.Collect.Start(e.Request.Context(), domain.ScanFromApp, a.Ended)
+	return started(e, run, err)
+}
+
+func (a API) rereadReceipts(e *core.RequestEvent) error {
+	run, err := a.Collect.StartRereadingAll(e.Request.Context(), a.Ended)
+	return started(e, run, err)
+}
+
+// started answers with the collection that runs from now on.
+func started(e *core.RequestEvent, run domain.ScanRun, err error) error {
 	if err != nil {
 		return answer(e, nil, err)
 	}

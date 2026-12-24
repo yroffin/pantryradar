@@ -26,7 +26,7 @@ type ReceiptArchive interface {
 	// Replace puts a new reading in place of the receipt of this number, all or nothing,
 	// and makes it valid. It returns ErrNumberTaken when the new number is another's.
 	Replace(ctx context.Context, number string, reading Reading) error
-	// Refuse notes why a new reading failed. The receipt stays invalidated.
+	// Refuse notes why a new reading failed. The receipt stays as it was.
 	Refuse(ctx context.Context, number, reason string, readerVersion int, at time.Time) error
 }
 

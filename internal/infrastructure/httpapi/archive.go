@@ -20,6 +20,7 @@ type receiptJSON struct {
 	PurchasedAt string           `json:"purchasedAt"`
 	Store       string           `json:"store"`
 	Retailer    domain.Retailer  `json:"retailer"`
+	Banner      domain.Banner    `json:"banner"`
 	Channel     domain.Channel   `json:"channel"`
 	TotalCents  int              `json:"totalCents"`
 	LineCount   int              `json:"lineCount"`
@@ -51,7 +52,7 @@ type mailJSON struct {
 
 func toReceipt(r domain.ArchivedReceipt) receiptJSON {
 	out := receiptJSON{Number: r.Number, PurchasedAt: r.PurchasedAt.Format(time.RFC3339), Store: r.Store,
-		Retailer: r.Retailer, Channel: r.Channel,
+		Retailer: r.Retailer, Banner: r.Banner, Channel: r.Channel,
 		TotalCents: r.TotalCents, LineCount: len(r.Lines), Pieces: r.Pieces(), Invalidated: r.Invalidated,
 		Problem: r.Problem, Departments: []departmentJSON{}}
 	for _, d := range r.Departments() {

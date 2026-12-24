@@ -16,8 +16,19 @@ const (
 	RetailerCarrefour Retailer = "carrefour"
 )
 
-// cutWidth is the length at which a retailer cuts its labels.
-var cutWidth = map[Retailer]int{RetailerCarrefour: 20}
+// Banner is the kind of shop of a retailer, "" when there is none. It is shown, no rule uses it.
+type Banner string
+
+// The banners of Carrefour.
+const (
+	BannerContact Banner = "contact"
+	BannerMarket  Banner = "market"
+	BannerExpress Banner = "express"
+)
+
+// cutWidth is the length from which the label of a retailer may be cut. Carrefour cuts at 18 or
+// 20 characters, depending on the shop.
+var cutWidth = map[Retailer]int{RetailerCarrefour: 18}
 
 // MayCut tells whether the end of this label may be missing.
 func (r Retailer) MayCut(label string) bool {
@@ -43,6 +54,7 @@ type Receipt struct {
 	PurchasedAt time.Time
 	Store       string
 	Retailer    Retailer
+	Banner      Banner
 	Channel     Channel
 	TotalCents  int
 	Lines       []Line
@@ -132,7 +144,7 @@ type ArchivedReceipt struct {
 	Receipt
 	// Invalidated receipts count nowhere until they are read again.
 	Invalidated bool
-	// Problem is the reason why the last new reading failed.
+	// Problem is the reason why the last new reading failed. The receipt is then as it was before.
 	Problem string
 	Text    string
 	HasPDF  bool

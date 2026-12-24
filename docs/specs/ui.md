@@ -62,11 +62,15 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
     length is its total, its slices are its departments. An invalidated one is hatched and crossed
     out. A strip opens its receipt; the arrow keys go from one to the next;
   - the choice of a department, which highlights its slices and gives its total;
-  - the list, newest first, with the shop;
+  - the list, newest first, with the shop and its banner ("Carrefour Market"), and those that could not be read
+    again;
+  - "Relire tous les tickets", after confirmation, starts the collection that does it (receipts.md) and opens it.
+    It waits while a collection runs, and is replaced by the variables to set without mailbox;
   - the unreadable mails: date, source, reason as received, identifier, files kept.
 - **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
-  its PDF to compare with, the PDF, its number, its source (shop, and who sent it), its readings and its mails with their files. A
-  button invalidates it, after confirmation. What is missing is told.
+  its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
+  button invalidates it, after confirmation. What is missing is told, and so is the reason when the last
+  reading failed.
 - While a collection runs, Administration and Collecte refresh every second. When it
   ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.

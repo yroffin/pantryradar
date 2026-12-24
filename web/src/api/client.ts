@@ -44,6 +44,9 @@ export interface ListEntry {
 /** The shop of a receipt. Empty when it is not known. */
 export type Retailer = '' | 'u' | 'carrefour'
 
+/** The kind of shop of a retailer. Empty when there is none. */
+export type Banner = '' | 'contact' | 'market' | 'express'
+
 /** How a receipt came: sent by the shop, or by the household. */
 export type Channel = '' | 'shop_mail' | 'forwarded'
 
@@ -180,12 +183,13 @@ export interface Receipt {
   purchasedAt: string
   store: string
   retailer: Retailer
+  banner: Banner
   channel: Channel
   totalCents: number
   lineCount: number
   pieces: number
   invalidated: boolean
-  /** Why the last new reading failed. */
+  /** Why the last new reading failed. The receipt is as it was before. */
   problem: string
   departments: Amount[]
 }
@@ -214,6 +218,7 @@ export interface ReceiptDetail extends Receipt {
 export interface FoundPurchase extends ReceiptLine {
   number: string
   retailer: Retailer
+  banner: Banner
   purchasedAt: string
   /** Shown, but in no count nor total. */
   invalidated: boolean
@@ -284,6 +289,7 @@ export const api = {
   searchReceipts: (words: string) => send<FoundPlace[]>('GET', `receipts/search?q=${encodeURIComponent(words)}`),
   receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
+  rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
   scan: () => send<{ id: string }>('POST', 'scan'),
   scans: () => send<Scan[]>('GET', 'scans'),

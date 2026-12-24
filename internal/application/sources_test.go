@@ -94,7 +94,7 @@ func TestLabelsToSortTellTheirShops(t *testing.T) {
 	const cut = "300G BISCUITS CUILLE" // 20 characters
 	h := newHouse(20,
 		from(receipt(1, cut, "TOMATE GRAPPE FRANCE"), domain.RetailerU, domain.ChannelShopMail),
-		from(receipt(5, cut, "TUC SALE"), domain.RetailerCarrefour, domain.ChannelForwarded))
+		from(receipt(5, cut, "TUC SALE", "375G FERRERO ROCHE", "85G 3DS BUG BACON"), domain.RetailerCarrefour, domain.ChannelForwarded))
 	unsorted, err := h.sorting.Unsorted(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,10 @@ func TestLabelsToSortTellTheirShops(t *testing.T) {
 	if u := got[cut]; !slices.Equal(u.Retailers, []domain.Retailer{domain.RetailerCarrefour, domain.RetailerU}) || !slices.Equal(u.ToCheck, []string{"cuille"}) {
 		t.Errorf("got %+v", u)
 	}
-	for _, label := range []string{"TOMATE GRAPPE FRANCE", "TUC SALE"} {
+	if u := got["375G FERRERO ROCHE"]; !slices.Equal(u.ToCheck, []string{"roche"}) { // 18 characters
+		t.Errorf("got %+v", u)
+	}
+	for _, label := range []string{"TOMATE GRAPPE FRANCE", "TUC SALE", "85G 3DS BUG BACON"} { // 17 for the last
 		if u := got[label]; len(u.Retailers) != 1 || len(u.ToCheck) != 0 {
 			t.Errorf("got %+v", u)
 		}

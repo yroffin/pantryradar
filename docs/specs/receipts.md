@@ -37,11 +37,13 @@
 ## Origin
 - A receipt has a retailer (`u`, `carrefour`), given by its text, and a channel: `shop_mail` when the
   shop sent it, `forwarded` when the household did. The screens call both its source.
+- A receipt of Carrefour has a banner (`contact`, `market`, `express`), given by its first line. Those of
+  Magasins U have none. Labels and products are grouped by retailer, whatever the banner.
 - Read again, it takes the retailer of the new reading and keeps its first channel. So does a receipt
   that came both ways.
 - Each mail keeps its own channel and retailer, failures included. Without retailer, the format was not
   recognised, or the mail was refused before its PDF was read.
-- Origins are information: stock, rhythms, prices and list do not use them.
+- Origins and banners are information: stock, rhythms, prices and list do not use them.
 
 ## Invalidation
 - `POST /receipts/{number}/invalidate` sets a receipt aside. It stays in the archive but counts
@@ -53,8 +55,18 @@
 - Failure (unreadable, no PDF stored, number of another receipt): nothing is lost, it stays
   invalidated with the reason. It is read again by a newer reader, or once invalidated again.
 
+## Reading every receipt again
+- `POST /receipts/reread` starts a collection that first reads every receipt again from its stored PDF, valid
+  or invalidated, then the new mails. It answers like `POST /scan`: 202 with its id, 409 when one runs or
+  without mailbox.
+- Success: the receipt and its lines are replaced, all or nothing, and it counts, invalidated before or not.
+- Failure (unreadable, no PDF stored, number of another receipt): the receipt stays as it was, valid or not,
+  with the reason. A valid one still counts, and is not read again by itself.
+- Receipts are replaced one by one: if the mailbox does not answer or the server stops, the others still count.
+- Labels, products, families and signals do not change.
+
 ## Archive
-- `GET /receipts`: every receipt, newest first, with its origin and its amount per department in printed order.
+- `GET /receipts`: every receipt, newest first, with its origin, its banner and its amount per department in printed order.
 - `GET /receipts/{number}`: every stored field, its lines, its text and its mails.
 - `GET /receipts/{number}/pdf`, `GET /imports/{id}/pdf`, `/text` and `/mail`: the files.
 
@@ -67,7 +79,7 @@
   a department would bring everything it holds.
 - Results are grouped by place: the families, the most bought first, then the labels to sort, then the
   ignored ones. Each gives its labels, the most bought first, with their product and their purchases,
-  newest first, and each purchase its receipt and retailer.
+  newest first, and each purchase its receipt, retailer and banner.
 - Purchases on invalidated receipts are given and marked, but are in no count nor total.
 
 ## Collection
@@ -77,7 +89,7 @@
 - Steps: open the mailbox, search, read, save, update the list. Each has a state and a duration.
   Mails are read and saved one by one: these two steps go together.
 - Counts: found and new mails, read and unreadable, imported and already known receipts, items
-  removed from the list, invalidated receipts read again and those that still cannot be.
+  removed from the list, receipts read again and those that could not be.
 - Result: `done`; `incomplete` when it reached the end with unreadable mails or receipts; `failed` when a step
   failed. The next steps are then skipped, except the update of the list when receipts were
   imported or read again.
@@ -91,14 +103,15 @@
 - Each line: department, label as printed, amount, quantity (1 by default), weight.
 - The shop is recognised by the text of the PDF, by one shop only:
   - Magasins U: `*** VENTE ***` and `Nombre de lignes d'article`;
-  - Carrefour: a line `CONTACT <town>`, then `TVA Produit QTE x P.U. Montant €`.
+  - Carrefour: a line `CONTACT <town>`, `MARKET <town>` or `EXPRESS <town>`, then `TVA Produit QTE x P.U. Montant €`.
 - Refused, Magasins U: an unknown line, a sum different from the total, a wrong number of lines or
   pieces, a receipt that is not a sale.
 - Carrefour: the number starts with `carrefour-`, and there is no department. The total is the one before
-  loyalty money is taken off.
+  loyalty money is taken off. A line `0.435kg x 6.40€/kg` gives its weight to the article above.
 - Refused, Carrefour: an unknown line among the articles, no article, quantity × price different from the
-  amount, lines or payments that do not add up to the total, two different dates. Weighed products,
-  discounts and returns are not known.
+  amount, lines or payments that do not add up to the total, two different dates, a weight
+  without article, of zero, of several pieces, given twice, or whose price is more than one cent away from the
+  amount. Discounts and returns are not known.
 
 ## Labels
 - A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
@@ -117,12 +130,14 @@
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one
   form: `x12`, `250g`, `1,5l`, `2x25cl`, `x6 300g`. The label itself never changes.
-- Brands and rates (`30%`) are kept. The final `(T)`, packaging and technical words are left out.
+- Brands and rates (`30%`) are kept. The final `(T)`, packaging and technical words are left out, and so is
+  `KG` without a number.
 - A vocabulary in the code spells out abbreviations and gives accents back. Some abbreviations
   depend on the department.
 - A word it does not know is kept as printed. Followed by a dot, or with several meanings, it is told
   as to check.
-- Carrefour cuts its labels at 20 characters: the last word of one that long is told as to check.
+- Carrefour cuts its labels at 18 or 20 characters, depending on the shop: the last word of one of 18 or more
+  is told as to check.
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
 - Suggested family: that of the product; else of the same product in another quantity; else the

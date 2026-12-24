@@ -12,6 +12,7 @@ type foundPurchaseJSON struct {
 	lineJSON
 	Number      string          `json:"number"`
 	Retailer    domain.Retailer `json:"retailer"`
+	Banner      domain.Banner   `json:"banner"`
 	PurchasedAt string          `json:"purchasedAt"`
 	Invalidated bool            `json:"invalidated"`
 }
@@ -41,7 +42,7 @@ func (a API) searchReceipts(e *core.RequestEvent) error {
 		for _, l := range p.Labels {
 			label := foundLabelJSON{Label: l.Label, Product: l.Product, Count: l.Count, Cents: l.AmountCents}
 			for _, b := range l.Purchases {
-				label.Purchases = append(label.Purchases, foundPurchaseJSON{lineJSON: toLine(b.Line), Number: b.ReceiptNumber, Retailer: b.Retailer,
+				label.Purchases = append(label.Purchases, foundPurchaseJSON{lineJSON: toLine(b.Line), Number: b.ReceiptNumber, Retailer: b.Retailer, Banner: b.Banner,
 					PurchasedAt: b.At.Format(time.RFC3339), Invalidated: b.Invalidated})
 			}
 			place.Labels = append(place.Labels, label)

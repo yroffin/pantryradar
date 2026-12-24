@@ -70,6 +70,7 @@ func write(tx core.App, record *core.Record, reading domain.Reading) error {
 	record.Set("purchased_at", receipt.PurchasedAt.UTC())
 	record.Set("store", receipt.Store)
 	record.Set("retailer", string(receipt.Retailer))
+	record.Set("banner", string(receipt.Banner))
 	record.Set("channel", string(receipt.Channel))
 	record.Set("total_cents", receipt.TotalCents)
 	record.Set("text", reading.Sources.Text)
@@ -213,6 +214,7 @@ func toArchived(r *core.Record, lines []domain.Line) domain.ArchivedReceipt {
 			PurchasedAt: at(r, "purchased_at"),
 			Store:       r.GetString("store"),
 			Retailer:    domain.Retailer(r.GetString("retailer")),
+			Banner:      domain.Banner(r.GetString("banner")),
 			Channel:     domain.Channel(r.GetString("channel")),
 			TotalCents:  r.GetInt("total_cents"),
 			Lines:       lines,

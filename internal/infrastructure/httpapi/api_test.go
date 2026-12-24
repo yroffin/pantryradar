@@ -51,7 +51,7 @@ func runPrepared(t *testing.T, prepare func(testing.TB, core.App), box domain.Ma
 			if err != nil {
 				tb.Fatal(err)
 			}
-			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Reading{Receipt: domain.Receipt{Number: "1", PurchasedAt: time.Now(), Retailer: domain.RetailerCarrefour, Channel: domain.ChannelForwarded,
+			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Reading{Receipt: domain.Receipt{Number: "1", PurchasedAt: time.Now(), Retailer: domain.RetailerCarrefour, Banner: domain.BannerMarket, Channel: domain.ChannelForwarded,
 				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}}); err != nil {
 				tb.Fatal(err)
 			}
@@ -136,7 +136,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
-		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
+		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
 		run(t, "", r[0], "/api/placard/"+r[1], http.StatusUnauthorized, `"status":401`)
 		run(t, "eve@example.com", r[0], "/api/placard/"+r[1], http.StatusForbidden, "not allowed")
@@ -152,6 +152,7 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
+	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
 	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
@@ -188,9 +189,9 @@ func TestBatchAnswers(t *testing.T) {
 func TestReceiptAnswers(t *testing.T) {
 	const at = "/api/placard/receipts"
 	run(t, ann, "GET", at, http.StatusOK, `"number":"1"`, `"totalCents":265`, `"departments":[{"name":"","cents":265}]`, `"invalidated":false`,
-		`"retailer":"carrefour"`, `"channel":"forwarded"`)
+		`"retailer":"carrefour"`, `"banner":"market"`, `"channel":"forwarded"`)
 	// No mail, text nor PDF: it opens all the same.
-	run(t, ann, "GET", at+"/1", http.StatusOK, `"label":"BEURRE"`, `"unitPriceCents":265`, `"hasPdf":false`, `"text":""`, `"mails":[]`, `"readAt":""`)
+	run(t, ann, "GET", at+"/1", http.StatusOK, `"banner":"market"`, `"label":"BEURRE"`, `"unitPriceCents":265`, `"hasPdf":false`, `"text":""`, `"mails":[]`, `"readAt":""`)
 	run(t, ann, "GET", at+"/1/pdf", http.StatusNotFound, `"status":404`)
 	run(t, ann, "GET", at+"/ghost", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", at+"/1/invalidate", http.StatusNoContent)
@@ -203,7 +204,7 @@ func TestReceiptAnswers(t *testing.T) {
 func TestSearchAnswers(t *testing.T) {
 	const at = "/api/placard/receipts/search"
 	run(t, ann, "GET", at+"?q=beurre", http.StatusOK, `"place":"unsorted"`, `"itemId":""`, `"count":1`, `"cents":265`,
-		`"label":"BEURRE"`, `"number":"1"`, `"retailer":"carrefour"`, `"invalidated":false`)
+		`"label":"BEURRE"`, `"number":"1"`, `"retailer":"carrefour"`, `"banner":"market"`, `"invalidated":false`)
 	run(t, ann, "GET", at+"?q=papier", http.StatusOK, "[]")
 	run(t, ann, "GET", at, http.StatusBadRequest, `"status":400`)
 	runPrepared(t, func(tb testing.TB, app core.App) {
@@ -266,6 +267,11 @@ func TestScanAnswersBeforeTheMailboxDoes(t *testing.T) {
 	// The database must outlive the collection: it is left running until the process ends.
 	box := slowBox{make(chan struct{}), make(chan struct{})}
 	runWith(t, box, ann, "POST", "/api/placard/scan", http.StatusAccepted, `"id":"`)
+}
+
+func TestReadingEveryReceiptAgainAnswersAtOnce(t *testing.T) {
+	box := slowBox{make(chan struct{}), make(chan struct{})}
+	runWith(t, box, ann, "POST", "/api/placard/receipts/reread", http.StatusAccepted, `"id":"`)
 }
 
 func TestCollectionsAreClosed(t *testing.T) {

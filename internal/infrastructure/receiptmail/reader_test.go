@@ -228,6 +228,23 @@ func TestReadAForwardedReceiptOfMagasinsU(t *testing.T) {
 	}
 }
 
+func TestReadTheOtherShopsOfCarrefour(t *testing.T) {
+	for file, want := range map[string]domain.Receipt{
+		"market":  {Number: "carrefour-0002-20261030-3-3125", Banner: domain.BannerMarket},
+		"express": {Number: "carrefour-0003-20261203-1-56", Banner: domain.BannerExpress},
+	} {
+		pdf := pdfOf(fixture(t, "../carrefour/testdata/"+file+".txt"))
+		r, _, err := household().Read(t.Context(), domain.Mail{Raw: forwardedMail("ann@example.com", "", pdf), Sent: true})
+		if err != nil || r.Number != want.Number || r.Banner != want.Banner || r.Retailer != domain.RetailerCarrefour {
+			t.Errorf("%s: got %+v, %v", file, r, err)
+		}
+	}
+	// The mails version 3 could not read are read again.
+	if trace := (domain.MailImport{Status: domain.ImportFailed, ReaderVersion: 3}); trace.Settled(household().Version()) {
+		t.Error("the version of the reader must grow")
+	}
+}
+
 func TestReadRefusesForwardedMails(t *testing.T) {
 	text := carrefourText(t)
 	pdf := pdfOf(text)

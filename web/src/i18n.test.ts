@@ -29,7 +29,9 @@ describe('texts', () => {
     expect(t.sort.seen(2, 'OEUFS')).toBe('Acheté 2 fois, rayon Oeufs')
   })
   it('tells the source of a receipt', () => {
-    expect(t.receipts.store('carrefour', '0001')).toBe('Carrefour, magasin 0001')
+    expect(t.receipts.store({ retailer: 'carrefour', banner: 'market', store: '0001' })).toBe('Carrefour Market, magasin 0001')
+    expect(t.receipts.store({ retailer: 'u', banner: '', store: '0001' })).toBe('Magasins U, magasin 0001')
+    expect(t.receipts.source({ retailer: 'carrefour', banner: 'express', channel: 'forwarded' })).toBe('Carrefour Express. Transféré par le foyer.')
     expect(t.receipts.source({ retailer: 'u', channel: 'shop_mail' })).toBe('Magasins U. Envoyé par l’enseigne.')
     expect(t.receipts.source({ retailer: '', channel: 'forwarded' })).toBe('Enseigne inconnue. Transféré par le foyer.')
     expect(t.sort.seenAt(['carrefour', 'u'])).toBe('Carrefour et Magasins U')
@@ -61,6 +63,7 @@ describe('texts', () => {
     expect(t.scans.outcome({ ...scan, status: 'failed', unreadable: 0 })).toBe('')
     expect(t.scans.outcome({ ...scan, reread: 2, stillInvalid: 1 })).toBe(', aucun nouveau ticket, 2 relus, 1 illisible, 1 à revoir')
     expect(t.scans.detail('read', scan)).toBe('12 sur 40')
+    expect(t.scans.detail('read', { ...scan, reread: 2, stillInvalid: 1 })).toBe('12 sur 40, 2 tickets relus, 1 ticket n’a pas pu être relu')
     expect(t.scans.detail('search', scan)).toBe('41 tickets trouvés, 40 nouveaux')
     expect([900, 1000, 59_000, 120_000, 125_000].map(t.scans.duration)).toEqual([
       'moins d’une seconde', '1 seconde', '59 secondes', '2 minutes', '2 minutes 5 secondes',
