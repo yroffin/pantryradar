@@ -17,6 +17,28 @@ var ErrInterrupted = errors.New("interrupted: the server stopped")
 // ErrNoMailbox is returned when no mailbox is configured.
 var ErrNoMailbox = errors.New("no mailbox configured")
 
+// Refusal is why a label of a batch cannot be sorted.
+type Refusal string
+
+const (
+	// RefusedUnknown is a label that was never printed.
+	RefusedUnknown Refusal = "unknown"
+	// RefusedSorted is a label already sorted or ignored, or given twice.
+	RefusedSorted Refusal = "sorted"
+	// RefusedName is a name empty or too long.
+	RefusedName Refusal = "name"
+	// RefusedFamily is a new product given two families.
+	RefusedFamily Refusal = "family"
+)
+
+// LabelError tells which label of a batch is refused, and why.
+type LabelError struct {
+	Label  string
+	Reason Refusal
+}
+
+func (e LabelError) Error() string { return "label " + e.Label + ": " + string(e.Reason) }
+
 // InvalidError is an input refused by a rule of the domain.
 type InvalidError struct{ Reason string }
 

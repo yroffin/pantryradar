@@ -47,6 +47,22 @@ export interface LabelUse {
   similar: Followed[]
 }
 
+/** The names chosen for a label. */
+export interface LabelNames {
+  label: string
+  product: string
+  family: string
+}
+
+export type Refusal = 'unknown' | 'sorted' | 'name' | 'family'
+
+/** The label that made a batch refused, when the server names one. */
+export function refusalOf(error: unknown): { label: string; reason: Refusal } | null {
+  if (!(error instanceof ClientResponseError)) return null
+  const { label, reason } = error.response as { label?: string; reason?: Refusal }
+  return label && reason ? { label, reason } : null
+}
+
 /** A product already followed, with the name of its family. */
 export interface Followed {
   product: string
@@ -196,6 +212,7 @@ export const api = {
   labels: () => send<LabelUse[]>('GET', 'labels'),
   products: () => send<Followed[]>('GET', 'products'),
   assign: (label: string, product: string, family: string) => send<void>('POST', 'labels', { label, product, family }),
+  assignAll: (labels: LabelNames[]) => send<void>('POST', 'labels/batch', { labels }),
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
   ignoredLabels: () => send<string[]>('GET', 'labels/ignored'),
   forget: (labels: string[]) => send<void>('POST', 'labels/forget', { labels }),

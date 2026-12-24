@@ -13,8 +13,14 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
 - **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
   product, signals, kind, name, duration, products with their labels. "Refaire" sends the labels of a
   product, or one of them, back to Ranger, which opens on it.
-- **Ranger** (`/ranger`): one label at a time, with its product and family already filled in: one tap
-  sorts it. It tells the words to check and whether a product is created or joined. The products
+- **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
+  batch of the ten most bought at most. Each row shows the label, then the product and the family
+  suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button sorts the ticked rows, then the
+  next batch follows. An unticked row is in no more batch until the screen is left. A refresh keeps
+  the rows, ticks and corrections; only what was sorted meanwhile leaves.
+  Otherwise, by choice, or for the label "Refaire" asks for, one label at a time, with its product and
+  family already filled in: one tap sorts it. After each tap, "Annuler" sends its labels back.
+  The screen tells the words to check and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
 - **Administration** (`/administration`): the button that collects the receipts, the outcome of the

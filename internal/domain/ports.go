@@ -59,8 +59,19 @@ type Labels interface {
 	// List returns the product ID of each sorted label, "" for an ignored label.
 	List(ctx context.Context) (map[string]string, error)
 	Assign(ctx context.Context, label, productID string) error
+	// AssignAll links labels not sorted yet, and creates the products and families they need,
+	// all or nothing.
+	AssignAll(ctx context.Context, placements []Placement) error
 	// Forget undoes links, all or nothing.
 	Forget(ctx context.Context, removal Removal) error
+}
+
+// Placement is where a label goes. A product without ID is created, or shared when an earlier
+// placement created it. So is the family named by Family when the product has no ItemID.
+type Placement struct {
+	Label   string
+	Product Product
+	Family  string
 }
 
 // Removal is what goes when labels are sorted again: their links, and the products and

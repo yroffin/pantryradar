@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -30,9 +31,14 @@ func run(t *testing.T, email, method, url string, status int, content ...string)
 
 func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status int, content ...string) {
 	t.Helper()
-	header := map[string]string{}
+	runBody(t, box, "", email, method, url, status, content...)
+}
+
+func runBody(t *testing.T, box domain.Mailbox, body, email, method, url string, status int, content ...string) {
+	t.Helper()
+	header := map[string]string{"Content-Type": "application/json"}
 	(&tests.ApiScenario{
-		Name: method + " " + url + " as " + email, Method: method, URL: url, Headers: header,
+		Name: method + " " + url + " as " + email, Method: method, URL: url, Headers: header, Body: strings.NewReader(body),
 		ExpectedStatus: status, ExpectedContent: content,
 		TestAppFactory: func(tb testing.TB) *tests.TestApp {
 			app, err := tests.NewTestApp(tb.TempDir())
@@ -117,7 +123,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 	for _, r := range [][2]string{
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
-		{"GET", "labels"}, {"POST", "labels"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
+		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
@@ -139,6 +145,19 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
 	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+}
+
+func TestBatchAnswers(t *testing.T) {
+	const at = "/api/placard/labels/batch"
+	row := func(label, product string) string {
+		return `{"labels":[{"label":"` + label + `","product":"` + product + `","family":"beurre"}]}`
+	}
+	runBody(t, nil, row("BEURRE", "beurre doux"), ann, "POST", at, http.StatusNoContent)
+	runBody(t, nil, row("BEURRE", ""), ann, "POST", at, http.StatusBadRequest, `"label":"BEURRE"`, `"reason":"name"`)
+	runBody(t, nil, row("GHOST", "x"), ann, "POST", at, http.StatusNotFound, `"label":"GHOST"`, `"reason":"unknown"`)
+	twice := strings.Replace(row("BEURRE", "x"), `]}`, `,{"label":"BEURRE","product":"x","family":"x"}]}`, 1)
+	runBody(t, nil, twice, ann, "POST", at, http.StatusConflict, `"reason":"sorted"`)
+	runBody(t, nil, `{"labels":[]}`, ann, "POST", at, http.StatusBadRequest, `"status":400`)
 }
 
 func TestReceiptAnswers(t *testing.T) {

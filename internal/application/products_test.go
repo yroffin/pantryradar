@@ -199,3 +199,66 @@ func TestTheDepartmentIsThatOfTheLatestPurchase(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestABatchIsSortedAtOnce(t *testing.T) {
+	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE 250G", "BEURRE 250G (T)", "MIEL 500G"))
+	h.sort(t, "MIEL 500G", "miel 500g", "miel")
+	must(t, h.shopping.AddByName(ctx, "Œufs"))
+	must(t, h.sorting.AssignAll(ctx, []LabelNames{
+		{"LAIT 1L", "Lait 1L", "Crémerie"}, // corrected by the person
+		{"BEURRE 250G", "beurre 250g", "cremerie"},
+		{"BEURRE 250G (T)", "beurre 250g", "crémerie"},
+	}))
+	if len(h.items) != 3 || len(h.products) != 3 || len(h.labels) != 4 || h.labels["BEURRE 250G"] != h.labels["BEURRE 250G (T)"] {
+		t.Fatalf("got %v, %v, %v", h.items, h.products, h.labels)
+	}
+	// Undo: what the batch created goes, the rest stays.
+	must(t, h.sorting.Forget(ctx, []string{"LAIT 1L", "BEURRE 250G", "BEURRE 250G (T)"}))
+	if len(h.items) != 2 || len(h.products) != 1 || len(h.labels) != 1 {
+		t.Errorf("got %v, %v, %v", h.items, h.products, h.labels)
+	}
+}
+
+func TestABatchSettlesTheList(t *testing.T) {
+	h := newHouse(10, receipt(1, "OEUFS X6"))
+	h.clock.now = day(0)
+	must(t, h.shopping.AddByName(ctx, "œufs"))
+	must(t, h.sorting.AssignAll(ctx, []LabelNames{{"OEUFS X6", "œufs x6", "œufs"}}))
+	if len(h.entries) != 0 {
+		t.Errorf("got %v", h.entries)
+	}
+}
+
+func TestARefusedRowRefusesTheBatch(t *testing.T) {
+	good := LabelNames{"LAIT 1L", "lait 1l", "lait"}
+	for name, tt := range map[string]struct {
+		row  LabelNames
+		want domain.Refusal
+	}{
+		"never printed":  {LabelNames{"INCONNU", "x", "x"}, domain.RefusedUnknown},
+		"already sorted": {LabelNames{"MIEL", "autre", "autre"}, domain.RefusedSorted},
+		"ignored":        {LabelNames{"SAC", "sac", "sac"}, domain.RefusedSorted},
+		"twice":          {good, domain.RefusedSorted},
+		"no product":     {LabelNames{"CAFE", " ", "café"}, domain.RefusedName},
+		"no family":      {LabelNames{"CAFE", "café", ""}, domain.RefusedName},
+		"two families":   {LabelNames{"CAFE", "LAIT 1L", "autre"}, domain.RefusedFamily},
+	} {
+		h := newHouse(10, receipt(1, "LAIT 1L", "CAFE", "MIEL", "SAC"))
+		h.sort(t, "MIEL", "miel", "miel")
+		must(t, h.sorting.Ignore(ctx, "SAC"))
+		err := h.sorting.AssignAll(ctx, []LabelNames{good, tt.row})
+		if want := (domain.LabelError{Label: tt.row.Label, Reason: tt.want}); !errors.Is(err, want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if len(h.items) != 1 || len(h.products) != 1 || len(h.labels) != 2 {
+			t.Errorf("%s: something was written: %v, %v, %v", name, h.items, h.products, h.labels)
+		}
+	}
+	h := newHouse(10, receipt(1, "A"))
+	var invalid domain.InvalidError
+	for _, n := range []int{0, 51} {
+		if err := h.sorting.AssignAll(ctx, make([]LabelNames, n)); !errors.As(err, &invalid) {
+			t.Errorf("%d labels: got %v", n, err)
+		}
+	}
+}

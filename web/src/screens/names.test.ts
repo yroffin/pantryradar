@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LabelUse } from '../api/client'
 import { t } from '../i18n'
-import { currentLabel, fold, namesOf } from './names'
+import { currentLabel, fold, namesOf, nextBatch, stillWaiting } from './names'
 
 const label = (name: string): LabelUse => ({
   label: name, department: 'OEUFS', count: 1, last: '', product: 'œufs x12', family: 'œufs', toCheck: ['x'],
@@ -34,6 +34,31 @@ describe('names of a label', () => {
     const waiting = [label('A'), label('B')]
     expect(currentLabel(waiting, 'B')?.label).toBe('B')
     expect(currentLabel(waiting, 'gone')?.label).toBe('A')
+  })
+})
+
+describe('a batch', () => {
+  const ready = (name: string): LabelUse => ({ ...label(name), toCheck: [] })
+  const many = Array.from({ length: 12 }, (_, i) => ready(`L${i}`))
+  const none = new Set<string>()
+  it('holds the ten most bought', () => {
+    expect(nextBatch(many, none)).toEqual(many.slice(0, 10).map((l) => l.label))
+  })
+  it('leaves out a word to check, a missing name and what was unticked', () => {
+    const labels = [label('check'), { ...ready('no product'), product: '' }, { ...ready('no family'), family: '' }, ready('A'), ready('B'), ready('C')]
+    expect(nextBatch(labels, new Set(['B']))).toEqual(['A', 'C'])
+  })
+  it('needs two labels', () => {
+    expect(nextBatch([ready('A'), label('B')], none)).toEqual([])
+    expect(nextBatch([], none)).toEqual([])
+  })
+  it('stays the same after a refresh, without what was sorted meanwhile', () => {
+    const refreshed = [ready('new'), ready('C'), ready('A')]
+    expect(stillWaiting(['A', 'B', 'C'], refreshed).map((l) => l.label)).toEqual(['A', 'C'])
+  })
+  it('is told in French', () => {
+    expect(t.sort.batch(10)).toBe('Ranger ces 10 produits')
+    expect(t.sort.refused('LAIT', 'sorted')).toContain('LAIT')
   })
 })
 

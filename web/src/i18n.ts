@@ -1,4 +1,4 @@
-import type { ReceiptLine, Scan, ScanStep, SourceKind } from './api/client'
+import type { ReceiptLine, Refusal, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
@@ -13,6 +13,13 @@ const parisLongDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: '
 const parisMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'Europe/Paris' })
 const kilos = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3 })
 const month = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
+
+const refusals: Record<Refusal, string> = {
+  unknown: 'ce libellé n’est plus sur vos tickets.',
+  sorted: 'ce libellé vient d’être rangé ou ignoré.',
+  name: 'il manque un nom, ou il est trop long.',
+  family: 'ce nouveau produit a deux familles différentes dans ce lot.',
+}
 
 /** French plural: 0 and 1 are singular. */
 export const plural = (n: number, one: string, many: string) => `${n} ${Math.abs(n) < 2 ? one : many}`
@@ -273,6 +280,18 @@ export const t = {
     assign: 'Ranger',
     ignore: 'Ignorer',
     done: 'Tous les libellés sont rangés',
+    batchText: 'Décochez ce qui ne va pas, ou touchez un nom pour le corriger.',
+    batch: (n: number) => (n === 0 ? 'Aucun produit coché' : `Ranger ${n < 2 ? 'ce produit' : `ces ${n} produits`}`),
+    tick: (product: string) => `Ranger ${product}`,
+    edit: (label: string) => `Corriger les noms de ${label}`,
+    newProduct: 'nouveau',
+    newFamily: 'nouvelle',
+    oneByOne: 'Ranger un par un',
+    byBatch: 'Ranger par lot',
+    sorted: (n: number) => plural(n, 'libellé rangé', 'libellés rangés'),
+    setAside: 'Libellé ignoré',
+    undo: 'Annuler',
+    refused: (label: string, why: Refusal) => `Rien n’a été rangé. ${label}\u00a0: ${refusals[why]}`,
     left: (n: number) => plural(n, 'libellé restant', 'libellés restants'),
     ignored: 'Libellés ignorés',
     redo: 'Refaire',

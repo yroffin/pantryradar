@@ -66,9 +66,12 @@
   first, and with the names suggested for them.
 - Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
   the case and accents, or created. A product already there keeps its family.
+- `POST /labels/batch` sorts 50 labels at most, all or nothing. A refusal names the label and the
+  reason: never printed, already sorted or ignored, name empty or too long, new product given two
+  families. It never replaces an earlier choice.
 - `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
   No receipt changes. A product left without label is deleted. So is its family when it has no other
-  product, unless a person put something in it: a place on the list, a signal, a kind, a duration.
+  product, unless a person put something in it: a place on the list, a signal, a kind, a duration. What sorting removed from the list does not come back.
 
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one

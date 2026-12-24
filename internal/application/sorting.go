@@ -106,6 +106,82 @@ func (u *Sorting) Assign(ctx context.Context, label, productName, itemName strin
 	return product, err
 }
 
+// maxBatch is the most labels sorted at once.
+const maxBatch = 50
+
+// LabelNames is a label with the names chosen for it.
+type LabelNames struct{ Label, Product, Family string }
+
+// AssignAll sorts labels at once, all or nothing. Unlike Assign, it never corrects an earlier
+// choice. A refusal is a LabelError.
+func (u *Sorting) AssignAll(ctx context.Context, batch []LabelNames) error {
+	if len(batch) == 0 || len(batch) > maxBatch {
+		return domain.Invalid("between 1 and 50 labels are sorted at once")
+	}
+	placements, err := u.place(ctx, batch)
+	if err != nil {
+		return err
+	}
+	if err := u.purchases.Labels.AssignAll(ctx, placements); err != nil {
+		return err
+	}
+	_, err = u.settle.Run(ctx)
+	return err
+}
+
+// place finds the products and families already there, and refuses what cannot be sorted.
+func (u *Sorting) place(ctx context.Context, batch []LabelNames) ([]domain.Placement, error) {
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	printed, given := map[string]bool{}, map[string]bool{}
+	for _, r := range h.receipts {
+		for _, l := range r.Lines {
+			printed[l.Label] = true
+		}
+	}
+	created := map[string]string{} // the family of each new product
+	var out []domain.Placement
+	for _, row := range batch {
+		refused := func(why domain.Refusal) error { return domain.LabelError{Label: row.Label, Reason: why} }
+		if _, sorted := h.labels[row.Label]; sorted || given[row.Label] {
+			return nil, refused(domain.RefusedSorted)
+		}
+		if !printed[row.Label] {
+			return nil, refused(domain.RefusedUnknown)
+		}
+		given[row.Label] = true
+		name, err := domain.CleanName(row.Product)
+		if err != nil {
+			return nil, refused(domain.RefusedName)
+		}
+		if i := slices.IndexFunc(h.products, func(p domain.Product) bool { return domain.SameName(p.Name, name) }); i >= 0 {
+			out = append(out, domain.Placement{Label: row.Label, Product: h.products[i]})
+			continue
+		}
+		family, err := domain.CleanName(row.Family)
+		if err != nil {
+			return nil, refused(domain.RefusedName)
+		}
+		key := domain.Fold(name)
+		if before, twin := created[key]; twin && !domain.SameName(before, family) {
+			return nil, refused(domain.RefusedFamily)
+		}
+		created[key] = family
+		p := domain.Placement{Label: row.Label, Product: domain.Product{Name: name}, Family: family}
+		if i := slices.IndexFunc(items, func(i domain.Item) bool { return domain.SameName(i.Name, family) }); i >= 0 {
+			p.Product.ItemID = items[i].ID
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
 // Ignore sets a label aside: a carrier bag, a one-off gift...
 func (u *Sorting) Ignore(ctx context.Context, label string) error {
 	if err := u.checkLabels(ctx, label); err != nil {

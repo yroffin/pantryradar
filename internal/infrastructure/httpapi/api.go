@@ -63,6 +63,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/labels/ignored", a.ignoredLabels)
 	g.POST("/labels/forget", a.forgetLabels)
 	g.POST("/labels", a.sortLabel)
+	g.POST("/labels/batch", a.sortLabels)
 	g.GET("/overview", a.overview)
 	g.GET("/imports", a.imports)
 	g.POST("/scan", a.scan)
@@ -110,11 +111,21 @@ func toShelf(s application.Shelf) shelfJSON {
 // answer maps the errors of the domain to HTTP statuses.
 func answer(e *core.RequestEvent, body any, err error) error {
 	var invalid domain.InvalidError
+	var refused domain.LabelError
 	switch {
 	case err == nil && body == nil:
 		return e.NoContent(http.StatusNoContent)
 	case err == nil:
 		return e.JSON(http.StatusOK, body)
+	case errors.As(err, &refused):
+		status := http.StatusBadRequest
+		switch refused.Reason {
+		case domain.RefusedUnknown:
+			status = http.StatusNotFound
+		case domain.RefusedSorted:
+			status = http.StatusConflict
+		}
+		return e.JSON(status, map[string]any{"status": status, "message": refused.Error(), "label": refused.Label, "reason": refused.Reason})
 	case errors.As(err, &invalid):
 		return e.BadRequestError(invalid.Reason, nil)
 	case errors.Is(err, domain.ErrNotFound):
@@ -281,6 +292,24 @@ func (a API) sortLabel(e *core.RequestEvent) error {
 	}
 	_, err := a.Sorting.Assign(e.Request.Context(), in.Label, in.Product, in.Family)
 	return answer(e, nil, err)
+}
+
+func (a API) sortLabels(e *core.RequestEvent) error {
+	var in struct {
+		Labels []struct {
+			Label   string `json:"label"`
+			Product string `json:"product"`
+			Family  string `json:"family"`
+		} `json:"labels"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	batch := make([]application.LabelNames, 0, len(in.Labels))
+	for _, l := range in.Labels {
+		batch = append(batch, application.LabelNames{Label: l.Label, Product: l.Product, Family: l.Family})
+	}
+	return answer(e, nil, a.Sorting.AssignAll(e.Request.Context(), batch))
 }
 
 func (a API) forgetLabels(e *core.RequestEvent) error {
