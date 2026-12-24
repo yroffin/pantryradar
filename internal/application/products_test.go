@@ -163,3 +163,39 @@ func TestTheListShowsAProduct(t *testing.T) {
 		t.Error("any product of the family settles the entry")
 	}
 }
+
+// waiting gives the suggestion for a label still to sort.
+func (h *house) waiting(t *testing.T, label string) Unsorted {
+	t.Helper()
+	all, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	i := slices.IndexFunc(all, func(u Unsorted) bool { return u.Label == label })
+	if i < 0 {
+		t.Fatalf("%s is not to sort: %+v", label, all)
+	}
+	return all[i]
+}
+
+func TestLabelsOfADepartmentShareItsFamily(t *testing.T) {
+	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE 250G", "MIEL 500G"))
+	h.sort(t, "MIEL 500G", "miel 500g", "miel") // corrected by the person
+	for _, label := range []string{"LAIT 1L", "BEURRE 250G"} {
+		w := h.waiting(t, label)
+		if w.Family != "frais" {
+			t.Errorf("%s: got %q", label, w.Family)
+		}
+		h.sort(t, label, w.Product, w.Family)
+	}
+	if len(h.items) != 2 || h.items[0].Name != "miel" || h.items[1].Name != "frais" || len(h.products) != 3 {
+		t.Errorf("got %v, %v", h.items, h.products)
+	}
+}
+
+func TestTheDepartmentIsThatOfTheLatestPurchase(t *testing.T) {
+	older, newer := receipt(1, "LAIT 1L"), receipt(5, "LAIT 1L")
+	newer.Lines[0].Department = "CREMERIE"
+	h := newHouse(10, older, newer)
+	if got := h.waiting(t, "LAIT 1L").Family; got != "cremerie" {
+		t.Errorf("got %q", got)
+	}
+}

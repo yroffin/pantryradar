@@ -81,7 +81,7 @@ func (c Catalog) Suggest(label, department string) Suggestion {
 	if known, ok := c.known(name); ok {
 		out.Product, out.Family, out.ToCheck = known.name, c.familyName(known.parent), nil
 	} else {
-		out.Family = c.family(name)
+		out.Family = c.family(name, department)
 	}
 	out.Similar = c.similar(out)
 	return out
@@ -117,7 +117,9 @@ func (c Catalog) familyName(id string) string {
 	return f.name
 }
 
-func (c Catalog) family(name string) string {
+// family finds the family of a product by its name, else takes the department where it is sold
+// (ADR 0014), else a word of the name.
+func (c Catalog) family(name, department string) string {
 	words := comparable(name)
 	for _, p := range c.products {
 		if slices.Equal(p.words, words) {
@@ -141,6 +143,13 @@ func (c Catalog) family(name string) string {
 	}
 	if best != "" {
 		return best
+	}
+	if own, err := CleanName(department); err == nil {
+		i := slices.IndexFunc(c.families, func(f catalogued) bool { return f.folded == Fold(own) })
+		if i >= 0 {
+			return c.families[i].name
+		}
+		return own
 	}
 	return FamilyName(name)
 }

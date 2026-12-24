@@ -81,7 +81,9 @@
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
 - Suggested family: that of the product; else of the same product in another quantity; else the
-  family whose words are all in the name; else the first word of the name, or two when the first is
-  too vague (sauce, pain). Linking words and numbers do not count.
+  family whose words are all in the name; else the department of the latest purchase, as printed but
+  in lower case, or the family already of this name whatever its accents. Without department, or when
+  it is too long for a name: the first word of the name, or two when the first is too vague (sauce,
+  pain). Linking words and numbers do not count.
 - The products of the suggested family, then those with the same first word, are given with it.
 - Suggestions are computed on each request. Ignored labels are not used.
