@@ -97,7 +97,7 @@ func TestForgetSendsTheLabelsOfAProductBack(t *testing.T) {
 
 func TestForgetKeepsAFamilyInWhichSomeonePutSomething(t *testing.T) {
 	for name, touch := range map[string]func(h *house, id string){
-		"list":     func(h *house, id string) { must(t, h.shopping.Add(ctx, id)) },
+		"list":     func(h *house, id string) { must(t, h.shopping.Add(ctx, id, "")) },
 		"signal":   func(h *house, id string) { must(t, h.shopping.Tell(ctx, id, domain.SignalStillHave)) },
 		"kind":     func(h *house, _ string) { h.items[0].Kind = domain.KindAlways },
 		"duration": func(h *house, _ string) { h.items[0].ManualDays = 10 },
@@ -260,5 +260,54 @@ func TestARefusedRowRefusesTheBatch(t *testing.T) {
 		if err := h.sorting.AssignAll(ctx, make([]LabelNames, n)); !errors.As(err, &invalid) {
 			t.Errorf("%d labels: got %v", n, err)
 		}
+	}
+}
+
+func TestTheProductToOrderIsChosen(t *testing.T) {
+	h := newHouse(10, receipt(1, "OEUFS X12", "MIEL"), receipt(3, "OEUFS X12", "OEUFS X6"))
+	h.sort(t, "OEUFS X12", "œufs x12", "œufs")
+	h.sort(t, "OEUFS X6", "œufs x6", "œufs")
+	h.sort(t, "MIEL", "miel 500g", "miel")
+	i := h.insight(t, "œufs")
+	eggs, x12, x6 := i.Item.ID, i.Products[0].ID, i.Products[1].ID
+	honey := h.insight(t, "miel").Products[0].ID
+	if i.Listed != "" {
+		t.Errorf("nothing is listed yet: got %q", i.Listed)
+	}
+
+	var invalid domain.InvalidError
+	if err := h.shopping.Add(ctx, eggs, honey); !errors.As(err, &invalid) {
+		t.Errorf("a product of another item: got %v", err)
+	}
+	if err := h.shopping.Add(ctx, eggs, "ghost"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("an unknown product: got %v", err)
+	}
+	if len(h.entries) != 0 {
+		t.Fatalf("a refusal must not change the list: %v", h.entries)
+	}
+
+	must(t, h.shopping.Add(ctx, eggs, x6))
+	list, err := h.shopping.List(ctx)
+	must(t, err)
+	if len(list) != 1 || list[0].Product != "œufs x6" || h.insight(t, "œufs").Listed != x6 {
+		t.Fatalf("got %+v", list)
+	}
+	must(t, h.shopping.SetDone(ctx, eggs, true))
+	added := h.entries[0].AddedAt
+	h.clock.now = day(12)
+	must(t, h.shopping.Add(ctx, eggs, "")) // from the review
+	if h.entries[0].ProductID != x6 {
+		t.Errorf("no product given leaves the entry alone: %+v", h.entries)
+	}
+	must(t, h.shopping.Add(ctx, eggs, x12))
+	if want := (domain.ListEntry{ItemID: eggs, ProductID: x12, AddedAt: added, Done: true}); len(h.entries) != 1 || h.entries[0] != want {
+		t.Errorf("got %+v, want %+v", h.entries, want)
+	}
+
+	must(t, h.shopping.Add(ctx, eggs, x6))
+	h.mail("m", receipt(13, "OEUFS X12"))
+	h.scan(t)
+	if len(h.entries) != 0 {
+		t.Error("any product of the family settles the entry")
 	}
 }

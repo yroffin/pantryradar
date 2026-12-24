@@ -11,3 +11,6 @@
 - Products of the family, the most bought first, with their labels.
 - Price: one unit, or one kilogram for weighed products, of one product at a time, all its labels
   together. The usual product comes first. Prices of different products are never mixed.
+- Every product bought has its price. Bought once, it shows that price and its date, without change
+  nor curve.
+- The product the list asks for, if any.

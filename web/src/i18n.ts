@@ -252,6 +252,8 @@ export const t = {
       const change = Math.round(((to - from) / from) * 100)
       return `${money(to)}, soit ${change > 0 ? '+' : ''}${change} % depuis le ${dayWithYear(since)}`
     },
+    boughtOnce: (cents: number, on: string) => `${money(cents)}, acheté une seule fois, le ${dayWithYear(on)}`,
+    toOrder: 'Produit à recommander',
     ranOut: 'Il n’y en a plus',
     elsewhere: 'Acheté ailleurs',
     kind: 'Quand le proposer',

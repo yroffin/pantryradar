@@ -11,7 +11,9 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
 - **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
-  product, signals, kind, name, duration, products with their labels. "Refaire" sends the labels of a
+  product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
+  recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
+  item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
   product, or one of them, back to Ranger, which opens on it.
 - **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
   batch of the ten most bought at most. Each row shows the label, then the product and the family

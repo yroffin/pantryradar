@@ -21,6 +21,9 @@ describe('texts', () => {
   it('does not name the identity provider on the sign-in button', () => {
     expect(t.login.signIn).not.toMatch(/google/i)
   })
+  it('tells the price of a single purchase', () => {
+    expect(t.item.boughtOnce(189, '2026-03-03')).toMatch(/^1,89\s€, acheté une seule fois, le 3 mars 2026$/)
+  })
   it('tells price changes', () => {
     expect(t.item.priceChange(200, 212, '2026-03-01')).toContain('+6 % depuis le 1 mars 2026')
     expect(t.item.priceChange(200, 200, '2026-03-01')).toContain('stable')

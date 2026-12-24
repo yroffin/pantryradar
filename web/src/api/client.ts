@@ -84,6 +84,8 @@ export interface Insight {
   bought: { on: string; quantity: number }[]
   /** The usual one first. */
   products: ProductInsight[]
+  /** The product the list asks for, by its ID. Empty when there is none. */
+  listed: string
 }
 
 export interface Amount {
@@ -205,7 +207,7 @@ export const api = {
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),
   signal: (itemId: string, kind: Signal) => send<void>('POST', `items/${id(itemId)}/signals`, { kind }),
   list: () => send<ListEntry[]>('GET', 'list'),
-  add: (itemId: string) => send<void>('POST', 'list', { itemId }),
+  add: (itemId: string, productId?: string) => send<void>('POST', 'list', { itemId, productId }),
   addByName: (name: string) => send<void>('POST', 'list', { name }),
   check: (itemId: string, done: boolean) => send<void>('PATCH', `list/${id(itemId)}`, { done }),
   remove: (itemId: string) => send<void>('DELETE', `list/${id(itemId)}`),

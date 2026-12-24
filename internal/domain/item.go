@@ -64,7 +64,7 @@ type LabelUse struct {
 // ListEntry is an item to buy.
 type ListEntry struct {
 	ItemID string
-	// ProductID is the product asked for by its name, "" for the usual one.
+	// ProductID is the product asked for, "" for the usual one.
 	ProductID string
 	AddedAt   time.Time
 	// Done is set while ordering, once the item is in the cart of the shop.

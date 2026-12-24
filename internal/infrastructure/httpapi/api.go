@@ -196,17 +196,18 @@ func (a API) list(e *core.RequestEvent) error {
 	return answer(e, out, err)
 }
 
-// addToList takes an item ID, or a name for something that has just run out.
+// addToList takes an item ID, with the product wanted if any, or a name for something that has just run out.
 func (a API) addToList(e *core.RequestEvent) error {
 	var in struct {
-		ItemID string `json:"itemId"`
-		Name   string `json:"name"`
+		ItemID    string `json:"itemId"`
+		ProductID string `json:"productId"`
+		Name      string `json:"name"`
 	}
 	if err := e.BindBody(&in); err != nil {
 		return e.BadRequestError("", err)
 	}
 	if in.ItemID != "" {
-		return answer(e, nil, a.Shopping.Add(e.Request.Context(), in.ItemID))
+		return answer(e, nil, a.Shopping.Add(e.Request.Context(), in.ItemID, in.ProductID))
 	}
 	return answer(e, nil, a.Shopping.AddByName(e.Request.Context(), in.Name))
 }
@@ -357,7 +358,7 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend), "bought": purchases,
-		"products": products,
+		"products": products, "listed": i.Listed,
 	})
 }
 

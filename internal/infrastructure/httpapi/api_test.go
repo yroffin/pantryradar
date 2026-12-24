@@ -108,7 +108,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Pantry:   application.NewPantry(purchases, items, signals, list, now),
 		Shopping: application.NewShopping(purchases, items, list, signals, now),
 		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
-		Insights: application.NewInsights(purchases, items, signals, now),
+		Insights: application.NewInsights(purchases, items, signals, list, now),
 		Import:   importer,
 		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),

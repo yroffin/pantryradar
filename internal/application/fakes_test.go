@@ -326,7 +326,7 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.pantry = NewPantry(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
 	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
-	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, h.clock)
+	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }
 
