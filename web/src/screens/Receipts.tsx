@@ -5,6 +5,7 @@ import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine
 import { dayWithYear, department, money, t } from '../i18n'
 import { BackLink, Button, ButtonLink, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
+import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
 
 /** What each department cost, on the receipts that count, by name. */
 export function spending(receipts: Receipt[]): { name: string; cents: number }[] {
@@ -19,6 +20,7 @@ export function Receipts() {
   const receipts = useQuery({ queryKey: ['receipts'], queryFn: api.receipts })
   const imports = useQuery({ queryKey: ['imports'], queryFn: api.imports })
   const [chosen, setChosen] = useState('')
+  const [words, setWords] = useSearchWords()
   if (receipts.isPending || imports.isPending) return <Loading />
   if (receipts.isError || imports.isError) {
     return <Screen><BackLink to="/administration" /><Failure retry={() => { void receipts.refetch(); void imports.refetch() }} /></Screen>
@@ -39,44 +41,49 @@ export function Receipts() {
               {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
             </p>
           </div>
-          <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
-            <Rail receipts={all} department={picked?.name ?? ''} />
-            <label className="flex flex-col gap-1">
-              {t.receipts.highlight}
-              <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
-                <option value="">{t.receipts.noDepartment}</option>
-                {departments.filter((d) => d.name).map((d) => <option key={d.name} value={d.name}>{department(d.name)}</option>)}
-              </select>
-            </label>
-            <p role="status" className="empty:hidden">
-              {picked && (
-                <>
-                  <span aria-hidden="true" className="mr-2 inline-block size-3 bg-butter ring-1 ring-cobalt" />
-                  {t.receipts.spent(picked.name, picked.cents)}
-                </>
-              )}
-            </p>
-          </section>
-          <section>
-            <h2>{t.receipts.all}</h2>
-            <ul>
-              {all.map((r) => (
-                <li key={r.number} className="border-b border-mist">
-                  <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
-                    <span className="flex-1">
-                      <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
-                      <span className="block text-sm text-slate">
-                        {t.receipts.lines(r.lineCount)}
-                        {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
-                      </span>
-                    </span>
-                    <span className={`tabular-nums ${r.invalidated ? 'text-slate line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
-                    <Icon name="next" size={20} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <SearchField words={words} onChange={setWords} />
+          {searchable(words) ? <FoundPurchases words={words} /> : (
+            <>
+              <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
+                <Rail receipts={all} department={picked?.name ?? ''} />
+                <label className="flex flex-col gap-1">
+                  {t.receipts.highlight}
+                  <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
+                    <option value="">{t.receipts.noDepartment}</option>
+                    {departments.filter((d) => d.name).map((d) => <option key={d.name} value={d.name}>{department(d.name)}</option>)}
+                  </select>
+                </label>
+                <p role="status" className="empty:hidden">
+                  {picked && (
+                    <>
+                      <span aria-hidden="true" className="mr-2 inline-block size-3 bg-butter ring-1 ring-cobalt" />
+                      {t.receipts.spent(picked.name, picked.cents)}
+                    </>
+                  )}
+                </p>
+              </section>
+              <section>
+                <h2>{t.receipts.all}</h2>
+                <ul>
+                  {all.map((r) => (
+                    <li key={r.number} className="border-b border-mist">
+                      <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
+                        <span className="flex-1">
+                          <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
+                          <span className="block text-sm text-slate">
+                            {t.receipts.lines(r.lineCount)}
+                            {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
+                          </span>
+                        </span>
+                        <span className={`tabular-nums ${r.invalidated ? 'text-slate line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
+                        <Icon name="next" size={20} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
         </>
       ) : (
         <div className="flex flex-col items-start gap-4">
@@ -85,7 +92,7 @@ export function Receipts() {
           <ButtonLink to="/administration">{t.receipts.collect}</ButtonLink>
         </div>
       )}
-      {imports.data.failed.length > 0 && (
+      {imports.data.failed.length > 0 && !searchable(words) && (
         <section className="flex flex-col gap-1">
           <h2>{t.receipts.unreadable}</h2>
           <ul>

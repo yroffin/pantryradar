@@ -161,7 +161,7 @@ export const t = {
   },
   receipts: {
     link: 'Tous les tickets',
-    linkText: 'Voir, contrôler et faire relire chaque ticket collecté',
+    linkText: 'Chercher un achat, contrôler et faire relire chaque ticket',
     title: (n: number, cents: number) => `${plural(n, 'ticket', 'tickets')}, ${money(cents)}`,
     since: (iso: string) => `Depuis le ${parisLongDay.format(new Date(iso))}.`,
     setAside: (n: number) => (n > 0 ? `${plural(n, 'ticket invalidé n’est pas compté', 'tickets invalidés ne sont pas comptés')}.` : ''),
@@ -169,6 +169,14 @@ export const t = {
     month: (iso: string) => parisMonth.format(new Date(iso)),
     strip: (r: { purchasedAt: string; totalCents: number; lineCount: number; invalidated: boolean }) =>
       `${parisLongDay.format(new Date(r.purchasedAt))}, ${money(r.totalCents)}, ${plural(r.lineCount, 'ligne', 'lignes')}${r.invalidated ? ', invalidé' : ''}`,
+    search: 'Chercher un achat',
+    searchHint: 'papier toilette, beurre…',
+    found: (n: number, cents: number, jars: number) =>
+      `${plural(n, 'achat', 'achats')}, ${money(cents)}${jars > 0 ? `, dans ${plural(jars, 'bocal', 'bocaux')}` : ''}`,
+    foundNothing: (words: string) => `Aucun achat pour « ${words} ».`,
+    places: { unsorted: 'À ranger', ignored: 'Ignorés' },
+    foundIn: (n: number, cents: number) => `${plural(n, 'achat', 'achats')}, ${money(cents)}`,
+    sortLabel: 'Ranger ce libellé',
     highlight: 'Repérer un rayon',
     noDepartment: 'Aucun',
     spent: (name: string, cents: number) => `${department(name)} : ${money(cents)} en tout`,

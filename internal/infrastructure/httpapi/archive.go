@@ -55,6 +55,11 @@ func toReceipt(r domain.ArchivedReceipt) receiptJSON {
 	return out
 }
 
+func toLine(l domain.Line) lineJSON {
+	return lineJSON{Department: l.Department, Label: l.Label, Cents: l.AmountCents,
+		Quantity: l.Quantity, WeightGrams: l.WeightGrams, UnitPriceCents: l.UnitPriceCents()}
+}
+
 func toMail(t domain.MailImport) mailJSON {
 	return mailJSON{ID: t.ID, MessageID: t.MessageID, Error: t.Error, At: t.At.Format(time.RFC3339),
 		ReaderVersion: t.ReaderVersion, Kept: append([]domain.SourceKind{}, t.Kept...)}
@@ -76,8 +81,7 @@ func (a API) receipt(e *core.RequestEvent) error {
 	}
 	lines := make([]lineJSON, 0, len(file.Lines))
 	for _, l := range file.Lines {
-		lines = append(lines, lineJSON{Department: l.Department, Label: l.Label, Cents: l.AmountCents,
-			Quantity: l.Quantity, WeightGrams: l.WeightGrams, UnitPriceCents: l.UnitPriceCents()})
+		lines = append(lines, toLine(l))
 	}
 	mails := make([]mailJSON, 0, len(file.Mails))
 	for _, t := range file.Mails {

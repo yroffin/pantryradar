@@ -52,7 +52,11 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of
-  the first. Then:
+  the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
+  characters. The results take the place of what follows, and stay when coming back from one of them
+  with the browser: number of purchases and total, then a block per jar, a link to Produit; one for the labels
+  to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, which
+  open their receipt. An invalidated one is crossed out. Without search:
   - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
     length is its total, its slices are its departments. An invalidated one is hatched and crossed
     out. A strip opens its receipt; the arrow keys go from one to the next;

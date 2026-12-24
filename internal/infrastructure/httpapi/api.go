@@ -23,6 +23,7 @@ type API struct {
 	Import   *application.ImportReceipts
 	Collect  *application.Collect
 	Archive  *application.Archive
+	Search   *application.Search
 	Items    domain.Items
 	Products domain.Products
 	Imports  domain.Imports
@@ -70,6 +71,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/scans", a.scans)
 	g.GET("/scans/{id}", a.scanRun)
 	g.GET("/receipts", a.receipts)
+	g.GET("/receipts/search", a.searchReceipts)
 	g.GET("/receipts/{number}", a.receipt)
 	g.GET("/receipts/{number}/pdf", a.receiptPDF)
 	g.POST("/receipts/{number}/invalidate", a.invalidateReceipt)
