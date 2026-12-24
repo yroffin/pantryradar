@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { api, type Shelf } from '../api/client'
+import { api, type PantryShelf, type Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
+import { ProductsTip } from '../ui/ProductsTip'
 import { ButtonLink, Failure, Icon, Loading, Screen } from '../ui/kit'
 
 export function Pantry() {
@@ -62,7 +63,7 @@ export function Pantry() {
   )
 }
 
-function Shelves({ shelves }: { shelves: Shelf[] }) {
+function Shelves({ shelves }: { shelves: PantryShelf[] }) {
   // Three jars to a shelf, and a real board under them.
   const rows = Array.from({ length: Math.ceil(shelves.length / 3) }, (_, i) => shelves.slice(i * 3, i * 3 + 3))
   return (
@@ -70,7 +71,7 @@ function Shelves({ shelves }: { shelves: Shelf[] }) {
       {rows.map((row) => (
         <ul key={row[0]?.item.id} className="grid grid-cols-3">
           {row.map((s) => (
-            <li key={s.item.id}>
+            <li key={s.item.id} className="relative">
               <Link to={`/habitudes/${s.item.id}`} className="group flex flex-col items-center text-center">
                 <span className="flex w-full justify-center border-b-6 border-cobalt transition-transform">
                   <Jar shelf={s} />
@@ -78,6 +79,8 @@ function Shelves({ shelves }: { shelves: Shelf[] }) {
                 <span className="mt-2 px-1 leading-tight font-semibold break-words hyphens-auto">{s.item.name}</span>
                 <span className={`text-sm ${s.status === 'low' && !s.onList ? 'font-semibold text-tomato' : 'text-slate'}`}>{stock(s)}</span>
               </Link>
+              {/* Beside the link: a button inside it would not be valid. */}
+              {s.products.length > 0 && <ProductsTip family={s.item.name} products={s.products} />}
             </li>
           ))}
           {/* The board runs to the end of the shelf even when a jar is missing. */}

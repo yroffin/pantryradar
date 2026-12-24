@@ -15,6 +15,11 @@ describe('texts', () => {
     expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('Bientôt fini : beurre et café')
     expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('Bientôt fini : beurre, café, lait et 2 autres')
   })
+  it('counts the products of a jar', () => {
+    expect(t.pantry.followed(1)).toBe('1 produit suivi')
+    expect(t.pantry.followed(3)).toBe('3 produits suivis')
+    expect(t.pantry.followedIn('beurre', 3)).toBe('beurre : 3 produits suivis')
+  })
   it('writes departments in lower case', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })

@@ -311,3 +311,36 @@ func TestTheProductToOrderIsChosen(t *testing.T) {
 		t.Error("any product of the family settles the entry")
 	}
 }
+
+func TestAJarNamesTheProductsBought(t *testing.T) {
+	h := newHouse(50, receipt(0, "DOUX"), receipt(10, "DEMI-SEL"), receipt(20, "DEMI-SEL (T)"), receipt(30, "BIO"), receipt(40, "RATE"))
+	h.sort(t, "DOUX", "beurre doux 250g", "beurre")
+	h.sort(t, "DEMI-SEL", "beurre demi-sel 250g", "beurre")
+	h.sort(t, "DEMI-SEL (T)", "beurre demi-sel 250g", "beurre")
+	h.sort(t, "BIO", "beurre bio 250g", "beurre")
+	h.sort(t, "RATE", "beurre raté 250g", "beurre")
+	must(t, fakeReceipts{h.store}.Invalidate(ctx, "r-40"))
+	must(t, h.shopping.AddByName(ctx, "miel"))
+
+	shelves, err := h.pantry.Shelves(ctx)
+	must(t, err)
+	got := map[string][]string{}
+	for _, s := range shelves {
+		got[s.Item.Name] = s.Products
+	}
+	// The usual one first, then the latest; two labels of one product count once.
+	want := []string{"beurre demi-sel 250g", "beurre bio 250g", "beurre doux 250g"}
+	if !slices.Equal(got["beurre"], want) {
+		t.Errorf("got %q, want %q", got["beurre"], want)
+	}
+	if miel, ok := got["miel"]; !ok || miel == nil || len(miel) != 0 {
+		t.Errorf("a family without product has an empty list, got %#v", miel)
+	}
+	var page []string
+	for _, p := range h.insight(t, "beurre").Products {
+		page = append(page, p.Name)
+	}
+	if !slices.Equal(page, want) {
+		t.Errorf("the page of the family says %q", page)
+	}
+}

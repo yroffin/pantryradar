@@ -5,6 +5,10 @@ stock is estimated each time, never stored. A family may be as wide as a departm
 ("laits et derives"): its products then share one stock and one rhythm. A product ("beurre doux 250g") is what is bought: it
 belongs to one family and carries the labels and the prices.
 
+The products followed in a family are those bought at least once, on receipts that count. The usual
+one comes first, then the most bought, the latest when equal. `GET /pantry` gives their names with each
+family (`products`, empty when there is none).
+
 Names of families and products are in lower case, wherever they are typed. Each is unique among its
 kind, whatever the case and accents. A family and a product may share a name.
 

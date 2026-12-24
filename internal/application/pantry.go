@@ -13,6 +13,8 @@ type Shelf struct {
 	domain.Forecast
 	OnList bool
 	Review bool
+	// Products names those bought, the usual one first.
+	Products []string
 }
 
 // Pantry estimates what is left at home.
@@ -54,9 +56,14 @@ func (u *Pantry) Shelves(ctx context.Context) ([]Shelf, error) {
 	today := domain.DayOf(u.clock.Now(), loc)
 	shelves := []Shelf{}
 	for _, item := range items {
-		f := domain.NewForecast(item, h.purchases(item.ID, loc), dated(signals, item.ID, u.clock), today)
+		lines := h.lines(item.ID, loc)
+		f := domain.NewForecast(item, domain.InPacks(lines), dated(signals, item.ID, u.clock), today)
 		listed := slices.ContainsFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == item.ID })
-		shelves = append(shelves, Shelf{Forecast: f, OnList: listed, Review: !listed && f.ToReview(today)})
+		products := []string{}
+		for _, id := range domain.RankProducts(lines) {
+			products = append(products, h.productName(id))
+		}
+		shelves = append(shelves, Shelf{Forecast: f, OnList: listed, Review: !listed && f.ToReview(today), Products: products})
 	}
 	slices.SortStableFunc(shelves, func(a, b Shelf) int {
 		return cmp.Or(

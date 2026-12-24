@@ -27,6 +27,11 @@ export interface Shelf {
   review: boolean
 }
 
+/** A shelf of the pantry, with the names of the products bought, the usual one first. */
+export interface PantryShelf extends Shelf {
+  products: string[]
+}
+
 export interface ListEntry {
   item: Item
   /** The product asked for, else the usual one. It may be empty. */
@@ -201,7 +206,7 @@ const id = encodeURIComponent
 
 export const api = {
   me: () => send<Me>('GET', 'me'),
-  pantry: () => send<Shelf[]>('GET', 'pantry'),
+  pantry: () => send<PantryShelf[]>('GET', 'pantry'),
   items: () => send<Item[]>('GET', 'items'),
   updateItem: (item: Item) => send<Item>('PATCH', `items/${id(item.id)}`, item),
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),

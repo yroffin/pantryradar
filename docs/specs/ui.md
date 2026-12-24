@@ -5,7 +5,10 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
   to sort when there are some; the jars, three to a shelf, what runs out first; the items
   without rhythm; those that left the habits; the number of unreadable mails, as a link to
-  Administration.
+  Administration. A label on each jar gives the number of products followed in the family, if any. A tap
+  on it, the mouse over it or the keyboard focus opens a tip with their names, the usual one first. One
+  tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens
+  Produit.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
   "J'en ai encore". A card leaves once its answer is saved.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.

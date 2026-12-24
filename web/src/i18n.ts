@@ -75,6 +75,8 @@ export const t = {
     forgotten: 'Plus dans vos habitudes',
     empty: 'Le placard est vide',
     emptyText: 'Collectez vos tickets de caisse depuis Administration, puis rangez leurs libellés : le placard se remplit tout seul.',
+    followed: (n: number) => plural(n, 'produit suivi', 'produits suivis'),
+    followedIn: (family: string, n: number) => `${family} : ${plural(n, 'produit suivi', 'produits suivis')}`,
     ranOut: 'fini',
     left: (days: number) => duration(days),
     onList: 'sur la liste',

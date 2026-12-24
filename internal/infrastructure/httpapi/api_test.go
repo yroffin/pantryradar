@@ -36,6 +36,12 @@ func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status
 
 func runBody(t *testing.T, box domain.Mailbox, body, email, method, url string, status int, content ...string) {
 	t.Helper()
+	runPrepared(t, nil, box, body, email, method, url, status, content...)
+}
+
+// runPrepared lets prepare, when given, add to the data of the app before the request.
+func runPrepared(t *testing.T, prepare func(testing.TB, core.App), box domain.Mailbox, body, email, method, url string, status int, content ...string) {
+	t.Helper()
 	header := map[string]string{"Content-Type": "application/json"}
 	(&tests.ApiScenario{
 		Name: method + " " + url + " as " + email, Method: method, URL: url, Headers: header, Body: strings.NewReader(body),
@@ -48,6 +54,9 @@ func runBody(t *testing.T, box domain.Mailbox, body, email, method, url string, 
 			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Reading{Receipt: domain.Receipt{Number: "1", PurchasedAt: time.Now(),
 				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}}); err != nil {
 				tb.Fatal(err)
+			}
+			if prepare != nil {
+				prepare(tb, app)
 			}
 			// The production settings: closed users collection, our OpenID provider only.
 			if err := store.ConfigureAuth(app, settings.Settings{OIDCClientID: "id", OIDCClientSecret: "dummy"},
@@ -145,6 +154,21 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
 	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+}
+
+func TestThePantryNamesTheProducts(t *testing.T) {
+	const at = "/api/placard/pantry"
+	runPrepared(t, func(tb testing.TB, app core.App) {
+		sorting := build(app, nil).Sorting
+		if _, err := sorting.Assign(tb.Context(), "BEURRE", "beurre doux 250g", "beurre"); err != nil {
+			tb.Fatal(err)
+		}
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":["beurre doux 250g"]`)
+	runPrepared(t, func(tb testing.TB, app core.App) {
+		if err := build(app, nil).Shopping.AddByName(tb.Context(), "miel"); err != nil {
+			tb.Fatal(err)
+		}
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"miel"`, `"products":[]`)
 }
 
 func TestBatchAnswers(t *testing.T) {
