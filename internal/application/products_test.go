@@ -97,7 +97,7 @@ func TestForgetSendsTheLabelsOfAProductBack(t *testing.T) {
 
 func TestForgetKeepsAFamilyInWhichSomeonePutSomething(t *testing.T) {
 	for name, touch := range map[string]func(h *house, id string){
-		"list":     func(h *house, id string) { must(t, h.shopping.Add(ctx, id)) },
+		"list":     func(h *house, id string) { must(t, h.shopping.Add(ctx, id, "")) },
 		"signal":   func(h *house, id string) { must(t, h.shopping.Tell(ctx, id, domain.SignalStillHave)) },
 		"kind":     func(h *house, _ string) { h.items[0].Kind = domain.KindAlways },
 		"duration": func(h *house, _ string) { h.items[0].ManualDays = 10 },
@@ -161,5 +161,197 @@ func TestTheListShowsAProduct(t *testing.T) {
 	h.scan(t)
 	if len(h.entries) != 0 {
 		t.Error("any product of the family settles the entry")
+	}
+}
+
+// waiting gives the suggestion for a label still to sort.
+func (h *house) waiting(t *testing.T, label string) Unsorted {
+	t.Helper()
+	all, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	i := slices.IndexFunc(all, func(u Unsorted) bool { return u.Label == label })
+	if i < 0 {
+		t.Fatalf("%s is not to sort: %+v", label, all)
+	}
+	return all[i]
+}
+
+func TestLabelsOfADepartmentShareItsFamily(t *testing.T) {
+	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE 250G", "MIEL 500G"))
+	h.sort(t, "MIEL 500G", "miel 500g", "miel") // corrected by the person
+	for _, label := range []string{"LAIT 1L", "BEURRE 250G"} {
+		w := h.waiting(t, label)
+		if w.Family != "frais" {
+			t.Errorf("%s: got %q", label, w.Family)
+		}
+		h.sort(t, label, w.Product, w.Family)
+	}
+	if len(h.items) != 2 || h.items[0].Name != "miel" || h.items[1].Name != "frais" || len(h.products) != 3 {
+		t.Errorf("got %v, %v", h.items, h.products)
+	}
+}
+
+func TestTheDepartmentIsThatOfTheLatestPurchase(t *testing.T) {
+	older, newer := receipt(1, "LAIT 1L"), receipt(5, "LAIT 1L")
+	newer.Lines[0].Department = "CREMERIE"
+	h := newHouse(10, older, newer)
+	if got := h.waiting(t, "LAIT 1L").Family; got != "cremerie" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestABatchIsSortedAtOnce(t *testing.T) {
+	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE 250G", "BEURRE 250G (T)", "MIEL 500G"))
+	h.sort(t, "MIEL 500G", "miel 500g", "miel")
+	must(t, h.shopping.AddByName(ctx, "Œufs"))
+	must(t, h.sorting.AssignAll(ctx, []LabelNames{
+		{"LAIT 1L", "Lait 1L", "Crémerie"}, // corrected by the person
+		{"BEURRE 250G", "beurre 250g", "cremerie"},
+		{"BEURRE 250G (T)", "beurre 250g", "crémerie"},
+	}))
+	if len(h.items) != 3 || len(h.products) != 3 || len(h.labels) != 4 || h.labels["BEURRE 250G"] != h.labels["BEURRE 250G (T)"] {
+		t.Fatalf("got %v, %v, %v", h.items, h.products, h.labels)
+	}
+	// Undo: what the batch created goes, the rest stays.
+	must(t, h.sorting.Forget(ctx, []string{"LAIT 1L", "BEURRE 250G", "BEURRE 250G (T)"}))
+	if len(h.items) != 2 || len(h.products) != 1 || len(h.labels) != 1 {
+		t.Errorf("got %v, %v, %v", h.items, h.products, h.labels)
+	}
+}
+
+func TestABatchSettlesTheList(t *testing.T) {
+	h := newHouse(10, receipt(1, "OEUFS X6"))
+	h.clock.now = day(0)
+	must(t, h.shopping.AddByName(ctx, "œufs"))
+	must(t, h.sorting.AssignAll(ctx, []LabelNames{{"OEUFS X6", "œufs x6", "œufs"}}))
+	if len(h.entries) != 0 {
+		t.Errorf("got %v", h.entries)
+	}
+}
+
+func TestARefusedRowRefusesTheBatch(t *testing.T) {
+	good := LabelNames{"LAIT 1L", "lait 1l", "lait"}
+	for name, tt := range map[string]struct {
+		row  LabelNames
+		want domain.Refusal
+	}{
+		"never printed":  {LabelNames{"INCONNU", "x", "x"}, domain.RefusedUnknown},
+		"already sorted": {LabelNames{"MIEL", "autre", "autre"}, domain.RefusedSorted},
+		"ignored":        {LabelNames{"SAC", "sac", "sac"}, domain.RefusedSorted},
+		"twice":          {good, domain.RefusedSorted},
+		"no product":     {LabelNames{"CAFE", " ", "café"}, domain.RefusedName},
+		"no family":      {LabelNames{"CAFE", "café", ""}, domain.RefusedName},
+		"two families":   {LabelNames{"CAFE", "LAIT 1L", "autre"}, domain.RefusedFamily},
+	} {
+		h := newHouse(10, receipt(1, "LAIT 1L", "CAFE", "MIEL", "SAC"))
+		h.sort(t, "MIEL", "miel", "miel")
+		must(t, h.sorting.Ignore(ctx, "SAC"))
+		err := h.sorting.AssignAll(ctx, []LabelNames{good, tt.row})
+		if want := (domain.LabelError{Label: tt.row.Label, Reason: tt.want}); !errors.Is(err, want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if len(h.items) != 1 || len(h.products) != 1 || len(h.labels) != 2 {
+			t.Errorf("%s: something was written: %v, %v, %v", name, h.items, h.products, h.labels)
+		}
+	}
+	h := newHouse(10, receipt(1, "A"))
+	var invalid domain.InvalidError
+	for _, n := range []int{0, 51} {
+		if err := h.sorting.AssignAll(ctx, make([]LabelNames, n)); !errors.As(err, &invalid) {
+			t.Errorf("%d labels: got %v", n, err)
+		}
+	}
+}
+
+func TestTheProductToOrderIsChosen(t *testing.T) {
+	h := newHouse(10, receipt(1, "OEUFS X12", "MIEL"), receipt(3, "OEUFS X12", "OEUFS X6"))
+	h.sort(t, "OEUFS X12", "œufs x12", "œufs")
+	h.sort(t, "OEUFS X6", "œufs x6", "œufs")
+	h.sort(t, "MIEL", "miel 500g", "miel")
+	i := h.insight(t, "œufs")
+	eggs, x12, x6 := i.Item.ID, i.Products[0].ID, i.Products[1].ID
+	honey := h.insight(t, "miel").Products[0].ID
+	if i.Listed != "" {
+		t.Errorf("nothing is listed yet: got %q", i.Listed)
+	}
+
+	var invalid domain.InvalidError
+	if err := h.shopping.Add(ctx, eggs, honey); !errors.As(err, &invalid) {
+		t.Errorf("a product of another item: got %v", err)
+	}
+	if err := h.shopping.Add(ctx, eggs, "ghost"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("an unknown product: got %v", err)
+	}
+	if len(h.entries) != 0 {
+		t.Fatalf("a refusal must not change the list: %v", h.entries)
+	}
+
+	must(t, h.shopping.Add(ctx, eggs, x6))
+	list, err := h.shopping.List(ctx)
+	must(t, err)
+	if len(list) != 1 || list[0].Product != "œufs x6" || h.insight(t, "œufs").Listed != x6 {
+		t.Fatalf("got %+v", list)
+	}
+	must(t, h.shopping.SetDone(ctx, eggs, true))
+	added := h.entries[0].AddedAt
+	h.clock.now = day(12)
+	must(t, h.shopping.Add(ctx, eggs, ""))
+	if h.entries[0].ProductID != x6 {
+		t.Errorf("no product given leaves the entry alone: %+v", h.entries)
+	}
+	must(t, h.shopping.Add(ctx, eggs, x12))
+	if want := (domain.ListEntry{ItemID: eggs, ProductID: x12, AddedAt: added, Done: true}); len(h.entries) != 1 || h.entries[0] != want {
+		t.Errorf("got %+v, want %+v", h.entries, want)
+	}
+
+	must(t, h.shopping.Add(ctx, eggs, x6))
+	h.mail("m", receipt(13, "OEUFS X12"))
+	h.scan(t)
+	if len(h.entries) != 0 {
+		t.Error("any product of the family settles the entry")
+	}
+}
+
+func TestAJarNamesTheProductsBought(t *testing.T) {
+	h := newHouse(50, receipt(0, "DOUX"), receipt(10, "DEMI-SEL"), receipt(20, "DEMI-SEL (T)"), receipt(30, "BIO"), receipt(40, "RATE"))
+	h.sort(t, "DOUX", "beurre doux 250g", "beurre")
+	h.sort(t, "DEMI-SEL", "beurre demi-sel 250g", "beurre")
+	h.sort(t, "DEMI-SEL (T)", "beurre demi-sel 250g", "beurre")
+	h.sort(t, "BIO", "beurre bio 250g", "beurre")
+	h.sort(t, "RATE", "beurre raté 250g", "beurre")
+	must(t, fakeReceipts{h.store}.Invalidate(ctx, "r-40"))
+	must(t, h.shopping.AddByName(ctx, "miel"))
+
+	shelves, err := h.pantry.Shelves(ctx)
+	must(t, err)
+	got := map[string][]string{}
+	for _, s := range shelves {
+		got[s.Item.Name] = []string{}
+		for _, p := range s.Products {
+			got[s.Item.Name] = append(got[s.Item.Name], p.Name)
+			// What the review sends when it is chosen.
+			must(t, h.shopping.Add(ctx, s.Item.ID, p.ID))
+			if listed := h.insight(t, s.Item.Name).Listed; listed != p.ID {
+				t.Errorf("%s: the list asks for %q, want %q", p.Name, listed, p.ID)
+			}
+		}
+		if s.Products == nil {
+			t.Errorf("%s: a list of products is never nil", s.Item.Name)
+		}
+	}
+	// The usual one first, then the latest; two labels of one product count once.
+	want := []string{"beurre demi-sel 250g", "beurre bio 250g", "beurre doux 250g"}
+	if !slices.Equal(got["beurre"], want) {
+		t.Errorf("got %q, want %q", got["beurre"], want)
+	}
+	if miel, ok := got["miel"]; !ok || len(miel) != 0 {
+		t.Errorf("a family without product has an empty list, got %#v", miel)
+	}
+	var page []string
+	for _, p := range h.insight(t, "beurre").Products {
+		page = append(page, p.Name)
+	}
+	if !slices.Equal(page, want) {
+		t.Errorf("the page of the family says %q", page)
 	}
 }

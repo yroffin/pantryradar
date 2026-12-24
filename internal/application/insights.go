@@ -52,6 +52,8 @@ type ItemInsight struct {
 	Bought []domain.Purchase
 	// Products are those bought, the usual one first.
 	Products []ProductInsight
+	// Listed is the ID of the product the list asks for, "" when there is none.
+	Listed string
 }
 
 // ProductInsight is the price of a product, with the labels it comes from. Prices of
@@ -68,12 +70,14 @@ type Insights struct {
 	purchases Purchases
 	items     domain.Items
 	signals   domain.Signals
+	list      domain.ShoppingList
 	clock     domain.Clock
 }
 
 // NewInsights builds the use case.
-func NewInsights(purchases Purchases, items domain.Items, signals domain.Signals, clock domain.Clock) *Insights {
-	return &Insights{purchases: purchases, items: items, signals: signals, clock: clock}
+func NewInsights(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
+	clock domain.Clock) *Insights {
+	return &Insights{purchases: purchases, items: items, signals: signals, list: list, clock: clock}
 }
 
 // Overview sums up the receipts: averages over 90 days, spending over 6 months.
@@ -145,6 +149,10 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 	if err != nil {
 		return ItemInsight{}, err
 	}
+	entries, err := u.list.List(ctx)
+	if err != nil {
+		return ItemInsight{}, err
+	}
 	loc := u.clock.Location()
 	purchases := h.purchases(itemID, loc)
 	insight := ItemInsight{
@@ -155,6 +163,9 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 	}
 	for _, id := range domain.RankProducts(h.lines(itemID, loc)) {
 		insight.Products = append(insight.Products, productInsight(id, h.byItem[itemID], loc))
+	}
+	if i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }); i >= 0 {
+		insight.Listed = entries[i].ProductID
 	}
 	return insight, nil
 }

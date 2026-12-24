@@ -252,3 +252,34 @@ func TestScans(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestABatchOfLabelsIsAllOrNothing(t *testing.T) {
+	app := newApp(t)
+	labels := Labels{App: app}
+	count := func() [3]int {
+		links, err := labels.List(ctx)
+		must(t, err)
+		products, err := Products{App: app}.List(ctx)
+		must(t, err)
+		items, err := Items{App: app}.List(ctx)
+		must(t, err)
+		return [3]int{len(links), len(products), len(items)}
+	}
+	batch := []domain.Placement{
+		{Label: "BEURRE", Product: domain.Product{Name: "beurre 250g"}, Family: "crémerie"},
+		{Label: "BEURRE (T)", Product: domain.Product{Name: "beurre 250g"}, Family: "crémerie"},
+		{Label: "LAIT", Product: domain.Product{Name: "lait 1l"}, Family: "Cremerie"},
+	}
+	must(t, labels.Assign(ctx, "LAIT", "")) // someone was faster: the last row fails
+	if err := labels.AssignAll(ctx, batch); err == nil {
+		t.Fatal("a label already sorted must be refused")
+	}
+	if got := count(); got != [3]int{1, 0, 0} {
+		t.Fatalf("half a batch was kept: %v", got)
+	}
+	must(t, labels.Forget(ctx, domain.Removal{Labels: []string{"LAIT"}}))
+	must(t, labels.AssignAll(ctx, batch))
+	if got := count(); got != [3]int{3, 2, 1} {
+		t.Errorf("got %v", got)
+	}
+}

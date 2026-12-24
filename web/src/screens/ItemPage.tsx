@@ -6,19 +6,23 @@ import { plural, t } from '../i18n'
 import { PriceLine, Timeline } from '../ui/charts'
 import { Jar } from '../ui/Jar'
 import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { chip, ProductChoice } from '../ui/ProductChoice'
+import { pricedProducts, productToOrder } from './products'
 
 export function ItemPage() {
   const { id = '' } = useParams()
   const insight = useQuery({ queryKey: ['insight', id], queryFn: () => api.insight(id) })
+  const [chosen, setChosen] = useState('')
   const signal = useMutation({
-    mutationFn: async (kind: Signal) => {
+    mutationFn: async ({ kind, product }: { kind: Signal; product?: string | undefined }) => {
       await api.signal(id, kind)
-      if (kind === 'ran_out') await api.add(id)
+      if (kind === 'ran_out') await api.add(id, product)
     },
   })
   if (insight.isPending) return <Loading />
   if (insight.isError) return <Screen><BackLink to="/habitudes" /><Failure retry={() => void insight.refetch()} /></Screen>
-  const { shelf, trend, bought, products } = insight.data
+  const { shelf, trend, bought, products, listed } = insight.data
+  const toOrder = productToOrder(products, listed, chosen)
   return (
     <Screen>
       <BackLink to="/" />
@@ -30,9 +34,14 @@ export function ItemPage() {
         </div>
       </div>
       {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
+      {toOrder && (
+        <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
+          <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
+        </ProductChoice>
+      )}
       <div className="grid grid-cols-2 gap-3">
-        <Button disabled={signal.isPending} onClick={() => signal.mutate('ran_out')}>{t.item.ranOut}</Button>
-        <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate('bought_elsewhere')}>{t.item.elsewhere}</Button>
+        <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
+        <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
       </div>
       <p role="status" className="-mt-3 text-slate empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
       <Problem show={signal.isError} />
@@ -49,37 +58,24 @@ export function ItemPage() {
   )
 }
 
-const chip = 'flex min-h-11 items-center rounded-full px-4 ring-2 ring-mist ring-inset peer-checked:bg-butter peer-checked:font-semibold peer-checked:ring-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-cobalt'
-
 /** The price of one product at a time: two sizes or two brands do not compare. */
 function Prices({ products }: { products: ProductInsight[] }) {
   const [chosen, setChosen] = useState('')
-  const changes = products.flatMap((p) => {
-    const [first, last] = [p.prices[0], p.prices.at(-1)]
-    return first && last && first !== last ? [{ ...p, text: t.item.priceChange(first.cents, last.cents, first.on) }] : []
-  })
-  const shown = changes.find((p) => p.id === chosen) ?? changes[0]
+  const priced = pricedProducts(products)
+  const shown = priced.find((p) => p.id === chosen) ?? priced[0]
   if (!shown) return null
   return (
     <section className="flex flex-col gap-3">
       <h2>{t.item.price} {shown.perKilo ? t.item.perKilo : ''}</h2>
-      {changes.length > 1 ? (
-        <fieldset>
+      {priced.length > 1 ? (
+        <ProductChoice name="price" products={priced} chosen={shown.id} choose={setChosen}>
           <legend className="sr-only">{t.item.productPrice}</legend>
-          <div className="flex flex-wrap gap-2">
-            {changes.map((p) => (
-              <label key={p.id} className="cursor-pointer">
-                <input type="radio" name="price" className="peer sr-only" checked={p.id === shown.id} onChange={() => setChosen(p.id)} />
-                <span className={chip}>{p.name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        </ProductChoice>
       ) : (
         <p className="text-slate">{shown.name}</p>
       )}
       <p>{shown.text}</p>
-      <PriceLine prices={shown.prices} label={shown.text} />
+      {!shown.once && <PriceLine prices={shown.prices} label={shown.text} />}
     </section>
   )
 }

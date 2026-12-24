@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react'
 import { useState } from 'react'
-import { api, type Shelf } from '../api/client'
+import { api, type PantryShelf, type Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
 import { BackLink, Button, ButtonLink, Failure, Loading, Problem, Screen } from '../ui/kit'
+import { ProductChoice } from '../ui/ProductChoice'
+import { productToOrder, saveAnswer, type Answer } from './products'
 
 export function Review() {
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
@@ -13,21 +15,20 @@ export function Review() {
   return <Deck initial={pantry.data.filter((s) => s.review)} />
 }
 
-type Answer = 'take' | 'keep'
-
 /** The cards are fixed when the review starts: each answer changes the pantry behind. */
-function Deck({ initial }: { initial: Shelf[] }) {
+function Deck({ initial }: { initial: PantryShelf[] }) {
   const [cards] = useState(initial)
   const [index, setIndex] = useState(0)
   const [taken, setTaken] = useState(0)
   const [left, setLeft] = useState<Answer>('take')
+  const [chosen, setChosen] = useState('')
   const answer = useMutation({
-    mutationFn: ({ card, how }: { card: Shelf; how: Answer }) =>
-      how === 'take' ? api.add(card.item.id) : api.signal(card.item.id, 'still_have'),
+    mutationFn: ({ card, how }: { card: PantryShelf; how: Answer }) => saveAnswer(card, how, chosen),
     // The card only leaves once the answer is saved.
     onSuccess: (_, { how }) => {
       setTaken((n) => n + (how === 'take' ? 1 : 0))
       setIndex((i) => i + 1)
+      setChosen('')
     },
   })
   const card = cards[index]
@@ -49,6 +50,7 @@ function Deck({ initial }: { initial: Shelf[] }) {
       </Screen>
     )
   }
+  const toOrder = productToOrder(card.products, '', chosen)
   return (
     <Screen>
       <BackLink to="/" />
@@ -58,13 +60,24 @@ function Deck({ initial }: { initial: Shelf[] }) {
       </div>
       <div className="relative flex flex-1 items-center justify-center py-2">
         <AnimatePresence mode="wait" custom={left} initial={false}>
-          <Card key={card.item.id} card={card} reply={reply} />
+          <Card key={card.item.id} card={card} compact={toOrder !== undefined} reply={reply} />
         </AnimatePresence>
       </div>
-      <Problem show={answer.isError} />
-      <div className="grid grid-cols-2 gap-3">
-        <Button tone="plain" onClick={() => reply('keep')}>{t.review.keep}</Button>
-        <Button onClick={() => reply('take')}>{t.review.take}</Button>
+      {/* Outside the card: scrolling or choosing must not swipe it. */}
+      {toOrder && (
+        <ProductChoice
+          key={card.item.id} name="order" products={card.products} chosen={toOrder} choose={setChosen}
+          disabled={answer.isPending} listClass="-mx-1 max-h-[30dvh] overflow-y-auto p-1"
+        >
+          <legend className="mb-1 text-lg font-semibold">{t.item.toOrder}</legend>
+        </ProductChoice>
+      )}
+      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-enamel px-5 py-3">
+        <Problem show={answer.isError} />
+        <div className="grid grid-cols-2 gap-3">
+          <Button tone="plain" onClick={() => reply('keep')}>{t.review.keep}</Button>
+          <Button onClick={() => reply('take')}>{t.review.take}</Button>
+        </div>
       </div>
     </Screen>
   )
@@ -72,7 +85,8 @@ function Deck({ initial }: { initial: Shelf[] }) {
 
 const threshold = 110
 
-function Card({ card, reply }: { card: Shelf; reply: (how: Answer) => void }) {
+/** Compact, it leaves room for the choice of a product on a small phone. */
+function Card({ card, compact, reply }: { card: Shelf; compact: boolean; reply: (how: Answer) => void }) {
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-200, 200], [-7, 7])
   const onDragEnd = (_: unknown, info: PanInfo) => {
@@ -92,11 +106,13 @@ function Card({ card, reply }: { card: Shelf; reply: (how: Answer) => void }) {
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1, transition: { duration: 0.16 } }}
       exit="exit"
-      className="flex w-full cursor-grab touch-pan-y flex-col items-center gap-5 rounded-[2rem] bg-porcelain px-6 py-9 text-center ring-3 ring-cobalt select-none ring-inset active:cursor-grabbing"
+      className={`flex w-full cursor-grab touch-pan-y items-center gap-5 rounded-[2rem] bg-porcelain px-6 ring-3 ring-cobalt select-none ring-inset active:cursor-grabbing ${compact ? 'py-5' : 'flex-col py-9 text-center'}`}
     >
-      <Jar shelf={card} size={124} />
-      <h1 className="text-4xl">{card.item.name}</h1>
-      <p className="text-lg text-slate">{reason(card)}</p>
+      <Jar shelf={card} size={compact ? 64 : 124} />
+      <div className={`flex min-w-0 flex-col ${compact ? 'flex-1 gap-1' : 'gap-5'}`}>
+        <h1 className={`break-words ${compact ? '' : 'text-4xl'}`}>{card.item.name}</h1>
+        <p className={`text-slate ${compact ? '' : 'text-lg'}`}>{reason(card)}</p>
+      </div>
     </motion.article>
   )
 }

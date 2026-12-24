@@ -26,8 +26,8 @@ func TestAReceiptEmptiesTheListOfWhatWasBoughtSince(t *testing.T) {
 		p, _ := fakeProducts{h.store}.Save(ctx, domain.Product{Name: item.Name + " 250g", ItemID: item.ID})
 		h.labels[label] = p.ID
 	}
-	must(t, h.shopping.Add(ctx, butter.ID))
-	must(t, h.shopping.Add(ctx, coffee.ID))
+	must(t, h.shopping.Add(ctx, butter.ID, ""))
+	must(t, h.shopping.Add(ctx, coffee.ID, ""))
 
 	h.mail("old", receipt(3, "BEURRE")) // history: bought before the item was listed
 	h.mail("new", receipt(12, "CAFE"))
@@ -92,7 +92,7 @@ func TestTwoLabelsMakeOneRhythm(t *testing.T) {
 	if len(shelves) != 1 || shelves[0].UnitDays != 20 || shelves[0].DaysLeft != 4 || !shelves[0].Review {
 		t.Fatalf("got %+v", shelves)
 	}
-	must(t, h.shopping.Add(ctx, shelves[0].Item.ID))
+	must(t, h.shopping.Add(ctx, shelves[0].Item.ID, ""))
 	shelves, err = h.pantry.Shelves(ctx)
 	must(t, err)
 	if shelves[0].Review || !shelves[0].OnList {

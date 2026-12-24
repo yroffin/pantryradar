@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -30,9 +31,20 @@ func run(t *testing.T, email, method, url string, status int, content ...string)
 
 func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status int, content ...string) {
 	t.Helper()
-	header := map[string]string{}
+	runBody(t, box, "", email, method, url, status, content...)
+}
+
+func runBody(t *testing.T, box domain.Mailbox, body, email, method, url string, status int, content ...string) {
+	t.Helper()
+	runPrepared(t, nil, box, body, email, method, url, status, content...)
+}
+
+// runPrepared lets prepare, when given, add to the data of the app before the request.
+func runPrepared(t *testing.T, prepare func(testing.TB, core.App), box domain.Mailbox, body, email, method, url string, status int, content ...string) {
+	t.Helper()
+	header := map[string]string{"Content-Type": "application/json"}
 	(&tests.ApiScenario{
-		Name: method + " " + url + " as " + email, Method: method, URL: url, Headers: header,
+		Name: method + " " + url + " as " + email, Method: method, URL: url, Headers: header, Body: strings.NewReader(body),
 		ExpectedStatus: status, ExpectedContent: content,
 		TestAppFactory: func(tb testing.TB) *tests.TestApp {
 			app, err := tests.NewTestApp(tb.TempDir())
@@ -42,6 +54,9 @@ func runWith(t *testing.T, box domain.Mailbox, email, method, url string, status
 			if _, err := (store.Receipts{App: app}).Save(tb.Context(), domain.Reading{Receipt: domain.Receipt{Number: "1", PurchasedAt: time.Now(),
 				TotalCents: 265, Lines: []domain.Line{{Label: "BEURRE", AmountCents: 265, Quantity: 1}}}}); err != nil {
 				tb.Fatal(err)
+			}
+			if prepare != nil {
+				prepare(tb, app)
 			}
 			// The production settings: closed users collection, our OpenID provider only.
 			if err := store.ConfigureAuth(app, settings.Settings{OIDCClientID: "id", OIDCClientSecret: "dummy"},
@@ -102,7 +117,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Pantry:   application.NewPantry(purchases, items, signals, list, now),
 		Shopping: application.NewShopping(purchases, items, list, signals, now),
 		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
-		Insights: application.NewInsights(purchases, items, signals, now),
+		Insights: application.NewInsights(purchases, items, signals, list, now),
 		Import:   importer,
 		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),
@@ -117,7 +132,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 	for _, r := range [][2]string{
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
-		{"GET", "labels"}, {"POST", "labels"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
+		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
@@ -139,6 +154,34 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
 	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+}
+
+func TestThePantryNamesTheProducts(t *testing.T) {
+	const at = "/api/placard/pantry"
+	runPrepared(t, func(tb testing.TB, app core.App) {
+		sorting := build(app, nil).Sorting
+		if _, err := sorting.Assign(tb.Context(), "BEURRE", "beurre doux 250g", "beurre"); err != nil {
+			tb.Fatal(err)
+		}
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":[{"id":"`, `","name":"beurre doux 250g"}]`)
+	runPrepared(t, func(tb testing.TB, app core.App) {
+		if err := build(app, nil).Shopping.AddByName(tb.Context(), "miel"); err != nil {
+			tb.Fatal(err)
+		}
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"miel"`, `"products":[]`)
+}
+
+func TestBatchAnswers(t *testing.T) {
+	const at = "/api/placard/labels/batch"
+	row := func(label, product string) string {
+		return `{"labels":[{"label":"` + label + `","product":"` + product + `","family":"beurre"}]}`
+	}
+	runBody(t, nil, row("BEURRE", "beurre doux"), ann, "POST", at, http.StatusNoContent)
+	runBody(t, nil, row("BEURRE", ""), ann, "POST", at, http.StatusBadRequest, `"label":"BEURRE"`, `"reason":"name"`)
+	runBody(t, nil, row("GHOST", "x"), ann, "POST", at, http.StatusNotFound, `"label":"GHOST"`, `"reason":"unknown"`)
+	twice := strings.Replace(row("BEURRE", "x"), `]}`, `,{"label":"BEURRE","product":"x","family":"x"}]}`, 1)
+	runBody(t, nil, twice, ann, "POST", at, http.StatusConflict, `"reason":"sorted"`)
+	runBody(t, nil, `{"labels":[]}`, ann, "POST", at, http.StatusBadRequest, `"status":400`)
 }
 
 func TestReceiptAnswers(t *testing.T) {

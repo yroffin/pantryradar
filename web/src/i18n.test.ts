@@ -15,11 +15,19 @@ describe('texts', () => {
     expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('Bientôt fini : beurre et café')
     expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('Bientôt fini : beurre, café, lait et 2 autres')
   })
+  it('counts the products of a jar', () => {
+    expect(t.pantry.followed(1)).toBe('1 produit suivi')
+    expect(t.pantry.followed(3)).toBe('3 produits suivis')
+    expect(t.pantry.followedIn('beurre', 3)).toBe('beurre : 3 produits suivis')
+  })
   it('writes departments in lower case', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })
   it('does not name the identity provider on the sign-in button', () => {
     expect(t.login.signIn).not.toMatch(/google/i)
+  })
+  it('tells the price of a single purchase', () => {
+    expect(t.item.boughtOnce(189, '2026-03-03')).toMatch(/^1,89\s€, acheté une seule fois, le 3 mars 2026$/)
   })
   it('tells price changes', () => {
     expect(t.item.priceChange(200, 212, '2026-03-01')).toContain('+6 % depuis le 1 mars 2026')

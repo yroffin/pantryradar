@@ -27,6 +27,11 @@ export interface Shelf {
   review: boolean
 }
 
+/** A shelf of the pantry, with the products bought, the usual one first. */
+export interface PantryShelf extends Shelf {
+  products: { id: string; name: string }[]
+}
+
 export interface ListEntry {
   item: Item
   /** The product asked for, else the usual one. It may be empty. */
@@ -45,6 +50,22 @@ export interface LabelUse {
   /** Words of the product that may be cut short. */
   toCheck: string[]
   similar: Followed[]
+}
+
+/** The names chosen for a label. */
+export interface LabelNames {
+  label: string
+  product: string
+  family: string
+}
+
+export type Refusal = 'unknown' | 'sorted' | 'name' | 'family'
+
+/** The label that made a batch refused, when the server names one. */
+export function refusalOf(error: unknown): { label: string; reason: Refusal } | null {
+  if (!(error instanceof ClientResponseError)) return null
+  const { label, reason } = error.response as { label?: string; reason?: Refusal }
+  return label && reason ? { label, reason } : null
 }
 
 /** A product already followed, with the name of its family. */
@@ -68,6 +89,8 @@ export interface Insight {
   bought: { on: string; quantity: number }[]
   /** The usual one first. */
   products: ProductInsight[]
+  /** The product the list asks for, by its ID. Empty when there is none. */
+  listed: string
 }
 
 export interface Amount {
@@ -183,19 +206,20 @@ const id = encodeURIComponent
 
 export const api = {
   me: () => send<Me>('GET', 'me'),
-  pantry: () => send<Shelf[]>('GET', 'pantry'),
+  pantry: () => send<PantryShelf[]>('GET', 'pantry'),
   items: () => send<Item[]>('GET', 'items'),
   updateItem: (item: Item) => send<Item>('PATCH', `items/${id(item.id)}`, item),
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),
   signal: (itemId: string, kind: Signal) => send<void>('POST', `items/${id(itemId)}/signals`, { kind }),
   list: () => send<ListEntry[]>('GET', 'list'),
-  add: (itemId: string) => send<void>('POST', 'list', { itemId }),
+  add: (itemId: string, productId?: string) => send<void>('POST', 'list', { itemId, productId }),
   addByName: (name: string) => send<void>('POST', 'list', { name }),
   check: (itemId: string, done: boolean) => send<void>('PATCH', `list/${id(itemId)}`, { done }),
   remove: (itemId: string) => send<void>('DELETE', `list/${id(itemId)}`),
   labels: () => send<LabelUse[]>('GET', 'labels'),
   products: () => send<Followed[]>('GET', 'products'),
   assign: (label: string, product: string, family: string) => send<void>('POST', 'labels', { label, product, family }),
+  assignAll: (labels: LabelNames[]) => send<void>('POST', 'labels/batch', { labels }),
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
   ignoredLabels: () => send<string[]>('GET', 'labels/ignored'),
   forget: (labels: string[]) => send<void>('POST', 'labels/forget', { labels }),

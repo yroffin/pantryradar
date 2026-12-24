@@ -139,7 +139,7 @@ func TestAFailureKeepsWhatWasImported(t *testing.T) {
 	butter, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "Beurre", Kind: domain.KindCyclic})
 	product, _ := fakeProducts{h.store}.Save(ctx, domain.Product{Name: "beurre 250g", ItemID: butter.ID})
 	h.labels["BEURRE"] = product.ID
-	must(t, h.shopping.Add(ctx, butter.ID))
+	must(t, h.shopping.Add(ctx, butter.ID, ""))
 	h.mail("a", receipt(12, "BEURRE"))
 	h.mail("b", receipt(13, "BEURRE"))
 	h.mailbox.failAt = "b"

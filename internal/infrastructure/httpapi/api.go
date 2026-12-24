@@ -63,6 +63,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/labels/ignored", a.ignoredLabels)
 	g.POST("/labels/forget", a.forgetLabels)
 	g.POST("/labels", a.sortLabel)
+	g.POST("/labels/batch", a.sortLabels)
 	g.GET("/overview", a.overview)
 	g.GET("/imports", a.imports)
 	g.POST("/scan", a.scan)
@@ -110,11 +111,21 @@ func toShelf(s application.Shelf) shelfJSON {
 // answer maps the errors of the domain to HTTP statuses.
 func answer(e *core.RequestEvent, body any, err error) error {
 	var invalid domain.InvalidError
+	var refused domain.LabelError
 	switch {
 	case err == nil && body == nil:
 		return e.NoContent(http.StatusNoContent)
 	case err == nil:
 		return e.JSON(http.StatusOK, body)
+	case errors.As(err, &refused):
+		status := http.StatusBadRequest
+		switch refused.Reason {
+		case domain.RefusedUnknown:
+			status = http.StatusNotFound
+		case domain.RefusedSorted:
+			status = http.StatusConflict
+		}
+		return e.JSON(status, map[string]any{"status": status, "message": refused.Error(), "label": refused.Label, "reason": refused.Reason})
 	case errors.As(err, &invalid):
 		return e.BadRequestError(invalid.Reason, nil)
 	case errors.Is(err, domain.ErrNotFound):
@@ -134,9 +145,22 @@ func (a API) me(e *core.RequestEvent) error {
 
 func (a API) pantry(e *core.RequestEvent) error {
 	shelves, err := a.Pantry.Shelves(e.Request.Context())
-	out := make([]shelfJSON, 0, len(shelves))
+	type product struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	type jar struct {
+		shelfJSON
+		// Products has the usual one first.
+		Products []product `json:"products"`
+	}
+	out := make([]jar, 0, len(shelves))
 	for _, s := range shelves {
-		out = append(out, toShelf(s))
+		products := make([]product, 0, len(s.Products))
+		for _, p := range s.Products {
+			products = append(products, product{ID: p.ID, Name: p.Name})
+		}
+		out = append(out, jar{toShelf(s), products})
 	}
 	return answer(e, out, err)
 }
@@ -185,17 +209,18 @@ func (a API) list(e *core.RequestEvent) error {
 	return answer(e, out, err)
 }
 
-// addToList takes an item ID, or a name for something that has just run out.
+// addToList takes an item ID, with the product wanted if any, or a name for something that has just run out.
 func (a API) addToList(e *core.RequestEvent) error {
 	var in struct {
-		ItemID string `json:"itemId"`
-		Name   string `json:"name"`
+		ItemID    string `json:"itemId"`
+		ProductID string `json:"productId"`
+		Name      string `json:"name"`
 	}
 	if err := e.BindBody(&in); err != nil {
 		return e.BadRequestError("", err)
 	}
 	if in.ItemID != "" {
-		return answer(e, nil, a.Shopping.Add(e.Request.Context(), in.ItemID))
+		return answer(e, nil, a.Shopping.Add(e.Request.Context(), in.ItemID, in.ProductID))
 	}
 	return answer(e, nil, a.Shopping.AddByName(e.Request.Context(), in.Name))
 }
@@ -283,6 +308,24 @@ func (a API) sortLabel(e *core.RequestEvent) error {
 	return answer(e, nil, err)
 }
 
+func (a API) sortLabels(e *core.RequestEvent) error {
+	var in struct {
+		Labels []struct {
+			Label   string `json:"label"`
+			Product string `json:"product"`
+			Family  string `json:"family"`
+		} `json:"labels"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	batch := make([]application.LabelNames, 0, len(in.Labels))
+	for _, l := range in.Labels {
+		batch = append(batch, application.LabelNames{Label: l.Label, Product: l.Product, Family: l.Family})
+	}
+	return answer(e, nil, a.Sorting.AssignAll(e.Request.Context(), batch))
+}
+
 func (a API) forgetLabels(e *core.RequestEvent) error {
 	var in struct {
 		Labels []string `json:"labels"`
@@ -328,7 +371,7 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend), "bought": purchases,
-		"products": products,
+		"products": products, "listed": i.Listed,
 	})
 }
 

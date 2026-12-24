@@ -629,6 +629,48 @@ func (s Labels) Assign(_ context.Context, label, productID string) error {
 	return s.App.Save(record)
 }
 
+// AssignAll writes a batch in one transaction.
+func (s Labels) AssignAll(ctx context.Context, placements []domain.Placement) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		c, err := tx.FindCollectionByNameOrId("label")
+		if err != nil {
+			return err
+		}
+		families, products := map[string]string{}, map[string]string{} // created here, by name
+		for _, p := range placements {
+			product, name := p.Product, domain.Fold(p.Product.Name)
+			if product.ID == "" {
+				product.ID = products[name]
+			}
+			if product.ID == "" {
+				family := domain.Fold(p.Family)
+				if product.ItemID == "" {
+					product.ItemID = families[family]
+				}
+				if product.ItemID == "" {
+					item, err := (Items{App: tx}).Save(ctx, domain.Item{Name: p.Family, Kind: domain.KindCyclic})
+					if err != nil {
+						return err
+					}
+					product.ItemID, families[family] = item.ID, item.ID
+				}
+				if product, err = (Products{App: tx}).Save(ctx, product); err != nil {
+					return err
+				}
+				products[name] = product.ID
+			}
+			// Always a new record: a label sorted meanwhile is refused by its unique index.
+			record := core.NewRecord(c)
+			record.Set("text", p.Label)
+			record.Set("product", product.ID)
+			if err := tx.Save(record); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Forget deletes links, products and items in one transaction. What is already gone is fine.
 func (s Labels) Forget(_ context.Context, removal domain.Removal) error {
 	return s.App.RunInTransaction(func(tx core.App) error {

@@ -141,6 +141,22 @@ func (f fakeLabels) Assign(_ context.Context, label, id string) error {
 	f.labels[label] = id
 	return nil
 }
+func (f fakeLabels) AssignAll(ctx context.Context, placements []domain.Placement) error {
+	for _, p := range placements {
+		product := p.Product
+		if i := slices.IndexFunc(f.products, func(o domain.Product) bool { return domain.SameName(o.Name, product.Name) }); i >= 0 {
+			product = f.products[i]
+		} else {
+			if product.ItemID == "" {
+				item, _ := itemNamed(ctx, fakeItems(f), p.Family)
+				product.ItemID = item.ID
+			}
+			product, _ = fakeProducts(f).Save(ctx, product)
+		}
+		f.labels[p.Label] = product.ID
+	}
+	return nil
+}
 func (f fakeLabels) Forget(_ context.Context, r domain.Removal) error {
 	for _, label := range r.Labels {
 		delete(f.labels, label)
@@ -310,7 +326,7 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.pantry = NewPantry(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
 	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
-	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, h.clock)
+	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }
 

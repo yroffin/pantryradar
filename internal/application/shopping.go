@@ -100,19 +100,39 @@ func (u *Shopping) List(ctx context.Context) ([]ListedItem, error) {
 	return out, nil
 }
 
-// Add puts an item on the list. Adding it twice changes nothing.
-func (u *Shopping) Add(ctx context.Context, itemID string) error {
+// Add puts an item on the list, asking for one of its products, or for the usual one when
+// productID is "". An item already there keeps its entry: only the product asked for changes,
+// when one is given.
+func (u *Shopping) Add(ctx context.Context, itemID, productID string) error {
 	if _, err := findItem(ctx, u.items, itemID); err != nil {
 		return err
+	}
+	if productID != "" {
+		products, err := u.purchases.Products.List(ctx)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(products, func(p domain.Product) bool { return p.ID == productID })
+		if i < 0 {
+			return domain.ErrNotFound
+		}
+		if products[i].ItemID != itemID {
+			return domain.Invalid("the product belongs to another item")
+		}
 	}
 	entries, err := u.list.List(ctx)
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }) {
-		return nil
+	entry := domain.ListEntry{ItemID: itemID, AddedAt: u.clock.Now()}
+	if i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }); i >= 0 {
+		if productID == "" || productID == entries[i].ProductID {
+			return nil
+		}
+		entry = entries[i]
 	}
-	return u.list.Put(ctx, domain.ListEntry{ItemID: itemID, AddedAt: u.clock.Now()})
+	entry.ProductID = productID
+	return u.list.Put(ctx, entry)
 }
 
 // AddByName puts an item on the list from its name, and says there is none left. The name
@@ -126,19 +146,7 @@ func (u *Shopping) AddByName(ctx context.Context, name string) error {
 	if err := u.Tell(ctx, itemID, domain.SignalRanOut); err != nil {
 		return err
 	}
-	if err := u.Add(ctx, itemID); err != nil || productID == "" {
-		return err
-	}
-	entries, err := u.list.List(ctx)
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID })
-	if i < 0 {
-		return domain.ErrNotFound
-	}
-	entries[i].ProductID = productID
-	return u.list.Put(ctx, entries[i])
+	return u.Add(ctx, itemID, productID)
 }
 
 // named finds an item, else a product, else creates an item.

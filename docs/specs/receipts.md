@@ -66,9 +66,12 @@
   first, and with the names suggested for them.
 - Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
   the case and accents, or created. A product already there keeps its family.
+- `POST /labels/batch` sorts 50 labels at most, all or nothing. A refusal names the label and the
+  reason: never printed, already sorted or ignored, name empty or too long, new product given two
+  families. It never replaces an earlier choice.
 - `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
   No receipt changes. A product left without label is deleted. So is its family when it has no other
-  product, unless a person put something in it: a place on the list, a signal, a kind, a duration.
+  product, unless a person put something in it: a place on the list, a signal, a kind, a duration. What sorting removed from the list does not come back.
 
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one
@@ -81,7 +84,9 @@
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
 - Suggested family: that of the product; else of the same product in another quantity; else the
-  family whose words are all in the name; else the first word of the name, or two when the first is
-  too vague (sauce, pain). Linking words and numbers do not count.
+  family whose words are all in the name; else the department of the latest purchase, as printed but
+  in lower case, or the family already of this name whatever its accents. Without department, or when
+  it is too long for a name: the first word of the name, or two when the first is too vague (sauce,
+  pain). Linking words and numbers do not count.
 - The products of the suggested family, then those with the same first word, are given with it.
 - Suggestions are computed on each request. Ignored labels are not used.

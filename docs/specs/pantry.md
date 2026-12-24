@@ -1,8 +1,13 @@
 # Spec: Pantry
 
 An item is a family of products ("beurre"), whatever their brand and size: it is what runs out. Its
-stock is estimated each time, never stored. A product ("beurre doux 250g") is what is bought: it
+stock is estimated each time, never stored. A family may be as wide as a department of the shop
+("laits et derives"): its products then share one stock and one rhythm. A product ("beurre doux 250g") is what is bought: it
 belongs to one family and carries the labels and the prices.
+
+The products followed in a family are those bought at least once, on receipts that count. The usual
+one comes first, then the most bought, the latest when equal. `GET /pantry` gives their IDs and names
+with each family (`products`, empty when there is none).
 
 Names of families and products are in lower case, wherever they are typed. Each is unique among its
 kind, whatever the case and accents. A family and a product may share a name.
@@ -47,4 +52,6 @@ kind, whatever the case and accents. A family and a product may share a name.
 
 ## Review before an order
 - Proposes the items that are low, not silenced and not on the list.
-- "J'en prends" adds to the list, "J'en ai encore" records the signal.
+- "J'en prends" adds the item to the list, with the product selected when the family has two or more:
+  the usual one, unless another is chosen. The choice does not change the usual product.
+- "J'en ai encore" records the signal, for the whole family.
