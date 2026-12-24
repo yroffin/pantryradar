@@ -23,6 +23,17 @@ describe('texts', () => {
   it('writes departments in lower case', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })
+  it('never shows an empty department', () => {
+    expect(department('')).toBe('Sans rayon')
+    expect(t.sort.seen(2, '')).toBe('Acheté 2 fois, sans rayon')
+    expect(t.sort.seen(2, 'OEUFS')).toBe('Acheté 2 fois, rayon Oeufs')
+  })
+  it('tells the source of a receipt', () => {
+    expect(t.receipts.store('carrefour', '0001')).toBe('Carrefour, magasin 0001')
+    expect(t.receipts.source({ retailer: 'u', channel: 'shop_mail' })).toBe('Magasins U. Envoyé par l’enseigne.')
+    expect(t.receipts.source({ retailer: '', channel: 'forwarded' })).toBe('Enseigne inconnue. Transféré par le foyer.')
+    expect(t.sort.seenAt(['carrefour', 'u'])).toBe('Carrefour et Magasins U')
+  })
   it('does not name the identity provider on the sign-in button', () => {
     expect(t.login.signIn).not.toMatch(/google/i)
   })

@@ -1,4 +1,4 @@
-// Package uticket reads the till receipts that "Magasins U" sends by mail.
+// Package uticket reads the text of the till receipts of "Magasins U". No I/O.
 package uticket
 
 import (
@@ -22,6 +22,11 @@ var (
 )
 
 const saleMark = "*** VENTE ***"
+
+// Recognises tells whether this text is a receipt of Magasins U.
+func Recognises(text string) bool {
+	return strings.Contains(text, saleMark) && count.MatchString(text)
+}
 
 // Parse reads the text of a receipt, as laid out by `pdftotext -layout`. Any line it does
 // not know and any total that does not match is an error: a missing receipt shows in

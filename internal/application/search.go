@@ -38,6 +38,7 @@ var placeOrder = []Place{PlaceJar, PlaceUnsorted, PlaceIgnored}
 type FoundPurchase struct {
 	domain.Line
 	ReceiptNumber string
+	Retailer      domain.Retailer
 	At            time.Time
 	// Invalidated purchases are shown, but not added up.
 	Invalidated bool
@@ -111,7 +112,7 @@ func (u *Search) Find(ctx context.Context, typed string) ([]FoundPlace, error) {
 				continue
 			}
 			label.Purchases = append(label.Purchases,
-				FoundPurchase{Line: l, ReceiptNumber: r.Number, At: r.PurchasedAt, Invalidated: r.Invalidated})
+				FoundPurchase{Line: l, ReceiptNumber: r.Number, Retailer: r.Retailer, At: r.PurchasedAt, Invalidated: r.Invalidated})
 			if !r.Invalidated {
 				label.Count++
 				label.AmountCents += l.AmountCents

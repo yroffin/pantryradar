@@ -54,7 +54,8 @@ Copilot...). CLAUDE.md only imports it.
   - `application/`: use cases. Imports `domain` only. Tested with the in-memory fakes of
     fakes_test.go.
   - `infrastructure/`: `pocketbase` (storage, sign-in), `mail` (IMAP, .eml files),
-    `uticket` (receipts of Magasins U), `httpapi` (routes, static files), `settings`,
+    `receiptmail` (sender, attachments, choice of the shop), `uticket` and `carrefour` (text of their
+    receipts, no I/O), `httpapi` (routes, static files), `settings`,
     `clock`, `demo`.
   - `main.go`: composition root, the only place that builds adapters.
 - A route reads the request, calls one use case and shapes the answer.

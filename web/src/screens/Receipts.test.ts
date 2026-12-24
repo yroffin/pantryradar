@@ -4,7 +4,7 @@ import { byMonth } from '../ui/Rail'
 import { sections, spending } from './Receipts'
 
 const receipt = (number: string, purchasedAt: string, invalidated = false): Receipt => ({
-  number, purchasedAt, store: 's', totalCents: 300, lineCount: 2, pieces: 2, invalidated, problem: '',
+  number, purchasedAt, store: 's', retailer: 'u', channel: 'shop_mail', totalCents: 300, lineCount: 2, pieces: 2, invalidated, problem: '',
   departments: [{ name: 'OEUFS', cents: 100 }, { name: 'DIVERS', cents: 200 }],
 })
 

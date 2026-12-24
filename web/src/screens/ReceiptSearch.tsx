@@ -103,7 +103,7 @@ function Label({ label: l, toSort }: { label: FoundLabel; toSort: boolean }) {
                 <span className="flex-1">
                   <span className="block">{dayWithYear(b.purchasedAt)}</span>
                   <span className="block text-sm text-slate">
-                    {t.receipts.quantity(b)}
+                    {t.receipts.retailers[b.retailer]}, {t.receipts.quantity(b)}
                     {b.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
                   </span>
                 </span>

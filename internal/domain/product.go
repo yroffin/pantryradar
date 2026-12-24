@@ -70,8 +70,8 @@ type Suggestion struct {
 	Similar []Followed
 }
 
-// Suggest proposes the names of a label.
-func (c Catalog) Suggest(label, department string) Suggestion {
+// Suggest proposes the names of a label. mayBeCut tells that its end may be missing.
+func (c Catalog) Suggest(label, department string, mayBeCut bool) Suggestion {
 	read := ReadLabel(label, department)
 	name := read.String()
 	if name == "" {
@@ -82,6 +82,9 @@ func (c Catalog) Suggest(label, department string) Suggestion {
 		out.Product, out.Family, out.ToCheck = known.name, c.familyName(known.parent), nil
 	} else {
 		out.Family = c.family(name, department)
+		if last := read.Words[len(read.Words)-1]; mayBeCut && !slices.Contains(out.ToCheck, last) {
+			out.ToCheck = append(out.ToCheck, last)
+		}
 	}
 	out.Similar = c.similar(out)
 	return out

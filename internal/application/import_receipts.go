@@ -88,6 +88,7 @@ func (u *ImportReceipts) read(ctx context.Context, mail domain.Mail) (readOutcom
 	out := readOutcome{trace: domain.MailImport{MessageID: mail.MessageID, ReaderVersion: u.reader.Version(), At: u.clock.Now()}}
 	receipt, sources, err := u.reader.Read(ctx, mail)
 	out.sources = sources
+	out.trace.Retailer, out.trace.Channel = receipt.Retailer, receipt.Channel
 	if err != nil {
 		if ctx.Err() != nil {
 			return out, ctx.Err()
@@ -172,9 +173,17 @@ func (u *ImportReceipts) invalidated(ctx context.Context, number string) (bool, 
 	return receipt.Invalidated, err
 }
 
-// replace returns false when the new number belongs to another receipt.
+// replace returns false when the new number belongs to another receipt. The receipt keeps the
+// channel it first came by.
 func (u *ImportReceipts) replace(ctx context.Context, number string, reading domain.Reading) (bool, error) {
-	err := u.archive.Replace(ctx, number, reading)
+	old, err := u.archive.Get(ctx, number)
+	if err != nil {
+		return false, err
+	}
+	if old.Channel != "" {
+		reading.Receipt.Channel = old.Channel
+	}
+	err = u.archive.Replace(ctx, number, reading)
 	if errors.Is(err, domain.ErrNumberTaken) {
 		return false, u.archive.Refuse(ctx, number, err.Error(), reading.ReaderVersion, reading.At)
 	}

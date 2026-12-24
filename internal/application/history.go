@@ -15,11 +15,14 @@ type Purchases struct {
 	Products domain.Products
 }
 
-// boughtLine is a receipt line with its product and the time of its receipt.
+// boughtLine is a receipt line with its product and what is needed of its receipt.
 type boughtLine struct {
 	domain.Line
 	Product domain.Product
 	At      time.Time
+	// Receipt is the number of the receipt.
+	Receipt  string
+	Retailer domain.Retailer
 }
 
 // history joins receipts, labels, products and items: what was bought of each item.
@@ -52,7 +55,8 @@ func (p Purchases) load(ctx context.Context) (*history, error) {
 	for _, r := range all {
 		for _, l := range r.Lines {
 			if product, sorted := byID[links[l.Label]]; sorted {
-				h.byItem[product.ItemID] = append(h.byItem[product.ItemID], boughtLine{Line: l, Product: product, At: r.PurchasedAt})
+				h.byItem[product.ItemID] = append(h.byItem[product.ItemID], boughtLine{
+					Line: l, Product: product, At: r.PurchasedAt, Receipt: r.Number, Retailer: r.Retailer})
 			}
 		}
 	}

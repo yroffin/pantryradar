@@ -2,7 +2,39 @@
 // no I/O (ADR 0002).
 package domain
 
-import "time"
+import (
+	"time"
+	"unicode/utf8"
+)
+
+// Retailer is the shop chain that printed a receipt, "" when it is not known.
+type Retailer string
+
+// The retailers whose receipts are read.
+const (
+	RetailerU         Retailer = "u"
+	RetailerCarrefour Retailer = "carrefour"
+)
+
+// cutWidth is the length at which a retailer cuts its labels.
+var cutWidth = map[Retailer]int{RetailerCarrefour: 20}
+
+// MayCut tells whether the end of this label may be missing.
+func (r Retailer) MayCut(label string) bool {
+	width := cutWidth[r]
+	return width > 0 && utf8.RuneCountInString(label) >= width
+}
+
+// Channel is the way a receipt came, "" when it is not known.
+type Channel string
+
+// The channels.
+const (
+	// ChannelShopMail is a mail of the shop itself.
+	ChannelShopMail Channel = "shop_mail"
+	// ChannelForwarded is a mail of the household.
+	ChannelForwarded Channel = "forwarded"
+)
 
 // Receipt is one till receipt: what was really paid for.
 type Receipt struct {
@@ -10,6 +42,8 @@ type Receipt struct {
 	Number      string
 	PurchasedAt time.Time
 	Store       string
+	Retailer    Retailer
+	Channel     Channel
 	TotalCents  int
 	Lines       []Line
 }
@@ -129,6 +163,9 @@ type MailImport struct {
 	Status        ImportStatus
 	Error         string
 	ReceiptNumber string
+	// Retailer is "" when the format of the receipt was not recognised.
+	Retailer      Retailer
+	Channel       Channel
 	ReaderVersion int
 	At            time.Time
 	// Kept lists the sources stored. Filled by the storage.

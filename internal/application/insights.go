@@ -60,10 +60,22 @@ type ItemInsight struct {
 type ProductInsight struct {
 	domain.Product
 	Labels []string
+	// Sources tells where each label comes from, by label then retailer.
+	Sources []LabelSource
 	// Bought has one entry per day, in packs of this product.
 	Bought  []domain.Purchase
 	PerKilo bool
 	Prices  []PricePoint
+}
+
+// LabelSource is what the receipts of a retailer hold of a label.
+type LabelSource struct {
+	Label    string
+	Retailer domain.Retailer
+	Count    int
+	// LastReceipt is the number of the latest receipt, LastAt its date.
+	LastReceipt string
+	LastAt      time.Time
 }
 
 // Insights analyses the purchases.
@@ -175,7 +187,7 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 }
 
 func productInsight(id string, lines []boughtLine, loc *time.Location) ProductInsight {
-	out := ProductInsight{Labels: []string{}, Prices: []PricePoint{}}
+	out := ProductInsight{Labels: []string{}, Sources: []LabelSource{}, Prices: []PricePoint{}}
 	for _, l := range lines {
 		if l.Product.ID != id {
 			continue
@@ -184,6 +196,15 @@ func productInsight(id string, lines []boughtLine, loc *time.Location) ProductIn
 		if !slices.Contains(out.Labels, l.Label) {
 			out.Labels = append(out.Labels, l.Label)
 		}
+		i := slices.IndexFunc(out.Sources, func(s LabelSource) bool { return s.Label == l.Label && s.Retailer == l.Retailer })
+		if i < 0 {
+			i = len(out.Sources)
+			out.Sources = append(out.Sources, LabelSource{Label: l.Label, Retailer: l.Retailer})
+		}
+		// The lines come oldest first.
+		source := &out.Sources[i]
+		source.Count++
+		source.LastReceipt, source.LastAt = l.Receipt, l.At
 		// A price per piece and a price per kilogram do not compare: the latest kind wins.
 		if weighed := l.WeightGrams > 0; weighed != out.PerKilo {
 			out.PerKilo, out.Prices = weighed, []PricePoint{}
@@ -191,5 +212,8 @@ func productInsight(id string, lines []boughtLine, loc *time.Location) ProductIn
 		out.Prices = append(out.Prices, PricePoint{On: domain.DayOf(l.At, loc), Cents: l.UnitPriceCents()})
 	}
 	slices.Sort(out.Labels)
+	slices.SortFunc(out.Sources, func(a, b LabelSource) int {
+		return cmp.Or(cmp.Compare(a.Label, b.Label), cmp.Compare(a.Retailer, b.Retailer))
+	})
 	return out
 }

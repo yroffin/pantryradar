@@ -143,6 +143,7 @@ export function SortLabels() {
           <div role="status" className="rounded-3xl bg-porcelain p-5 ring-3 ring-cobalt ring-inset">
             <p className="text-xl font-bold break-words">{current.label}</p>
             <p className="mt-1 text-slate">{t.sort.seen(current.count, current.department)}</p>
+            <p className="text-slate">{t.sort.seenAt(current.retailers)}</p>
           </div>
           <Fields names={names} onChange={changeOf(current.label)} />
         </form>
@@ -195,6 +196,7 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
         </label>
         <button type="button" aria-expanded={open} title={t.sort.edit(use.label)} onClick={() => setOpen(!open)} className="min-h-12 min-w-0 flex-1 text-left">
           <span className="block text-sm break-words text-slate">{use.label}</span>
+          <span className="block text-sm text-slate">{t.sort.seenAt(use.retailers)}</span>
           <Proposal title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
           <Proposal title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
         </button>

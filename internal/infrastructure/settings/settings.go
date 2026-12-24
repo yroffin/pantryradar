@@ -32,14 +32,38 @@ type Settings struct {
 
 const placeholder = "CHANGE_ME"
 
+func value(getenv func(string) string, name, fallback string) string {
+	if v := strings.TrimSpace(getenv(name)); v != "" && v != placeholder {
+		return v
+	}
+	return fallback
+}
+
+// Household reads ALLOWED_EMAILS alone, for the commands that need nothing else. It may be
+// empty.
+func Household(getenv func(string) string) (Settings, error) {
+	emails, err := addresses(value(getenv, "ALLOWED_EMAILS", ""))
+	return Settings{AllowedEmails: emails}, err
+}
+
+func addresses(list string) ([]string, error) {
+	var out []string
+	for _, raw := range strings.Split(list, ",") {
+		if raw = strings.TrimSpace(raw); raw == "" {
+			continue
+		}
+		address, err := mail.ParseAddress(raw)
+		if err != nil {
+			return nil, fmt.Errorf("ALLOWED_EMAILS: %q is not an email address", raw)
+		}
+		out = append(out, strings.ToLower(address.Address))
+	}
+	return out, nil
+}
+
 // Load reads the settings with getenv (os.Getenv in production).
 func Load(getenv func(string) string) (Settings, error) {
-	get := func(name, fallback string) string {
-		if v := strings.TrimSpace(getenv(name)); v != "" && v != placeholder {
-			return v
-		}
-		return fallback
-	}
+	get := func(name, fallback string) string { return value(getenv, name, fallback) }
 	s := Settings{
 		OIDCIssuer:       get("OIDC_ISSUER", ""),
 		OIDCClientID:     get("OIDC_CLIENT_ID", ""),
@@ -62,16 +86,11 @@ func Load(getenv func(string) string) (Settings, error) {
 		}
 		s.ScanMaxDays = days
 	}
-	for _, raw := range strings.Split(get("ALLOWED_EMAILS", ""), ",") {
-		if raw = strings.TrimSpace(raw); raw == "" {
-			continue
-		}
-		address, err := mail.ParseAddress(raw)
-		if err != nil {
-			return s, fmt.Errorf("ALLOWED_EMAILS: %q is not an email address", raw)
-		}
-		s.AllowedEmails = append(s.AllowedEmails, strings.ToLower(address.Address))
+	emails, err := addresses(get("ALLOWED_EMAILS", ""))
+	if err != nil {
+		return s, err
 	}
+	s.AllowedEmails = emails
 	if len(s.AllowedEmails) == 0 {
 		return s, errors.New("ALLOWED_EMAILS is missing: nobody could sign in")
 	}
@@ -101,6 +120,16 @@ func Load(getenv func(string) string) (Settings, error) {
 
 // HasMailbox tells whether the mail scan is configured.
 func (s Settings) HasMailbox() bool { return s.IMAPUser != "" && s.IMAPPassword != "" }
+
+// ForwardAddress is where the household sends the receipts of the shops that send no mail:
+// the mailbox itself, with a tag. It is empty when IMAP_USER is not an address.
+func (s Settings) ForwardAddress() string {
+	at := strings.LastIndex(s.IMAPUser, "@")
+	if at < 1 {
+		return ""
+	}
+	return s.IMAPUser[:at] + "+tickets" + s.IMAPUser[at:]
+}
 
 // Allows tells whether this email may use the app.
 func (s Settings) Allows(email string) bool {

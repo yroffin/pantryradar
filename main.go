@@ -22,8 +22,8 @@ import (
 	"github.com/yroffin/placard/internal/infrastructure/httpapi"
 	"github.com/yroffin/placard/internal/infrastructure/mail"
 	store "github.com/yroffin/placard/internal/infrastructure/pocketbase"
+	"github.com/yroffin/placard/internal/infrastructure/receiptmail"
 	"github.com/yroffin/placard/internal/infrastructure/settings"
-	"github.com/yroffin/placard/internal/infrastructure/uticket"
 	_ "github.com/yroffin/placard/migrations"
 	"github.com/yroffin/placard/web"
 )
@@ -75,9 +75,9 @@ func wire(se *core.ServeEvent, s settings.Settings) error {
 	var mailbox domain.Mailbox
 	if s.HasMailbox() {
 		mailbox = mail.IMAP{Address: s.IMAPAddress, User: s.IMAPUser, Password: s.IMAPPassword,
-			Folder: s.IMAPMailbox, Sender: uticket.Sender, MaxDays: s.ScanMaxDays}
+			Folder: s.IMAPMailbox, Sender: receiptmail.ShopSender, Forward: s.ForwardAddress(), Allows: s.Allows, MaxDays: s.ScanMaxDays}
 	}
-	api := buildAPI(app, mailbox)
+	api := buildAPI(app, mailbox, s.Allows)
 	api.Allows, api.ScanMaxDays = s.Allows, s.ScanMaxDays
 	api.Ended = func(run domain.ScanRun, err error) {
 		if err != nil {
@@ -119,7 +119,7 @@ func schedule(app core.App, api httpapi.API, cron string) error {
 	})
 }
 
-func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
+func buildAPI(app core.App, mailbox domain.Mailbox, allows func(email string) bool) httpapi.API {
 	receipts, imports := store.Receipts{App: app}, store.Imports{App: app}
 	items, labels := store.Items{App: app}, store.Labels{App: app}
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
@@ -127,7 +127,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 	products := store.Products{App: app}
 	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
 	settle := application.NewSettleList(list, purchases)
-	importer := application.NewImportReceipts(uticket.Reader{Location: now.Location()}, receipts, receipts, imports, settle, now)
+	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: allows}, receipts, receipts, imports, settle, now)
 	return httpapi.API{
 		Pantry:   application.NewPantry(purchases, items, signals, list, now),
 		Shopping: application.NewShopping(purchases, items, list, signals, now),
@@ -160,7 +160,11 @@ func importCommand(app core.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			api := buildAPI(app, nil)
+			household, err := settings.Household(os.Getenv)
+			if err != nil {
+				return err
+			}
+			api := buildAPI(app, nil, household.Allows)
 			result, err := api.Import.ImportMails(cmd.Context(), mails)
 			if err != nil {
 				return err

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
 import { t } from '../i18n'
 import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
@@ -127,9 +127,16 @@ function Products({ products }: { products: ProductInsight[] }) {
             </div>
             <ul className="text-slate">
               {p.labels.map((l) => (
-                <li key={l} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 text-sm break-words">{l}</span>
-                  {p.labels.length > 1 && button(l, [l])}
+                <li key={l}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 text-sm break-words">{l}</span>
+                    {p.labels.length > 1 && button(l, [l])}
+                  </div>
+                  {p.sources.filter((s) => s.label === l).map((s) => (
+                    <Link key={s.retailer} to={`/administration/tickets/${encodeURIComponent(s.number)}`} className="flex min-h-11 items-center text-sm underline decoration-mist decoration-2 underline-offset-4">
+                      {t.item.source(s)}
+                    </Link>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -1,10 +1,7 @@
 package uticket
 
 import (
-	"bytes"
-	"context"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -69,104 +66,8 @@ func TestParseRefusesWhatItDoesNotUnderstand(t *testing.T) {
 	}
 }
 
-func mailFile(t *testing.T) []byte {
-	t.Helper()
-	if _, err := exec.LookPath("pdftotext"); err != nil {
-		t.Skip("pdftotext is not installed (poppler-utils)")
-	}
-	raw, err := os.ReadFile("testdata/receipt.eml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
-}
-
-func TestReadMail(t *testing.T) {
-	r, sources, err := Reader{Location: paris}.Read(context.Background(), domain.Mail{Raw: mailFile(t)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	check(t, r)
-	if !bytes.HasPrefix(sources.PDF, []byte("%PDF")) {
-		t.Error("the receipt PDF must be returned, not the card slip")
-	}
-	if again, err := Parse(sources.Text, paris); err != nil || again.Number != r.Number {
-		t.Errorf("the text must be the one parsed: %v", err)
-	}
-}
-
-// cardSlip is the content of the card slip of the fixture, in base64.
-const cardSlip = "bm90IGEgcGRm"
-
-func TestTheStoredMailLeavesTheCardSlipOut(t *testing.T) {
-	raw := mailFile(t)
-	if !bytes.Contains(raw, []byte(cardSlip)) {
-		t.Fatal("the fixture has no card slip")
-	}
-	reader := Reader{Location: paris}
-	_, sources, err := reader.Read(context.Background(), domain.Mail{Raw: raw})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(sources.Mail, []byte(cardSlip)) {
-		t.Error("the card slip was kept")
-	}
-	if !bytes.Contains(sources.Mail, []byte("Bonjour")) || !bytes.Contains(sources.Mail, []byte("Ticket de CB_")) {
-		t.Error("the text and the names of the attachments must be kept")
-	}
-	// What is stored is enough to replay the reading.
-	r, _, err := reader.Read(context.Background(), domain.Mail{Raw: sources.Mail})
-	if err != nil {
-		t.Fatal(err)
-	}
-	check(t, r)
-
-	for name, change := range map[string][2]string{
-		"renamed":           {"Ticket de CB_", "Paiement_"},
-		"no file name":      {`; filename="Ticket de CB_18122026-181114.pdf"`, ""},
-		"no content type":   {`multipart/mixed; boundary="`, `broken boundary="`},
-		"cut in the middle": {cardSlip, cardSlip + "\r\n--===============0190874538763543695==\r\nbroken"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			changed := bytes.Replace(raw, []byte(change[0]), []byte(change[1]), 1)
-			if bytes.Equal(changed, raw) {
-				t.Fatal("the fixture did not change")
-			}
-			_, sources, _ := reader.Read(context.Background(), domain.Mail{Raw: changed})
-			if len(sources.Mail) == 0 || bytes.Contains(sources.Mail, []byte(cardSlip)) {
-				t.Errorf("got %q", sources.Mail)
-			}
-		})
-	}
-}
-
-func TestAFailedReadingKeepsItsSources(t *testing.T) {
-	_, sources, err := Reader{Location: paris}.ReadPDF(context.Background(), []byte("not a pdf"))
-	if err == nil || string(sources.PDF) != "not a pdf" {
-		t.Errorf("got %v, %q", err, sources.PDF)
-	}
-	raw := bytes.Replace(mailFile(t), []byte("dmarc=pass"), []byte("dmarc=fail"), 1)
-	if _, sources, err := (Reader{Location: paris}).Read(context.Background(), domain.Mail{Raw: raw}); err == nil || len(sources.Mail) == 0 {
-		t.Errorf("got %v, %d bytes", err, len(sources.Mail))
-	}
-}
-
-func TestReadRefusesForgedMails(t *testing.T) {
-	raw := mailFile(t)
-	for name, change := range map[string][2]string{
-		"other sender":        {"<ticket-caisse@eticket.cooperative-u.fr>", "<ticket-caisse@example.com>"},
-		"dmarc failed":        {"dmarc=pass", "dmarc=fail"},
-		"other server":        {"mx.google.com", "mx.example.com"},
-		"forged header below": {"Authentication-Results: mx.google.com;", "Authentication-Results: mx.google.com; dmarc=fail header.from=eticket.cooperative-u.fr\r\nAuthentication-Results: mx.google.com;"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			forged := bytes.Replace(raw, []byte(change[0]), []byte(change[1]), 1)
-			if bytes.Equal(forged, raw) {
-				t.Fatal("the fixture did not change")
-			}
-			if _, _, err := (Reader{Location: paris}).Read(context.Background(), domain.Mail{Raw: forged}); err == nil {
-				t.Error("must be refused")
-			}
-		})
+func TestRecognises(t *testing.T) {
+	if !Recognises(text(t)) || Recognises("*** VENTE ***") || Recognises("CONTACT VILLE") {
+		t.Error("the mark of a sale and the number of lines are both needed")
 	}
 }

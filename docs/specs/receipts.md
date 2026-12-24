@@ -1,14 +1,24 @@
 # Spec: Receipts
 
 ## Import
-- Source: mails from `ticket-caisse@eticket.cooperative-u.fr`, found by a collection from the mailbox
-  or given as `.eml` files (`placard import mail.eml...`).
+- Source: mails found by a collection from the mailbox, or given as `.eml` files
+  (`placard import mail.eml...`). Two kinds:
+  - those of Magasins U, from `ticket-caisse@eticket.cooperative-u.fr`;
+  - those the household forwards: from an address of `ALLOWED_EMAILS` to `<user>+tickets@<domain>`,
+    the address of `IMAP_USER` with a tag. One receipt per mail, whatever the subject. No other mail
+    of the household is opened.
 - `SCAN_MAX_DAYS` limits the collection to the mails received in the last N days. Older mails are
   neither read nor recorded: they are collected once the limit is raised or removed.
 - The mailbox is `IMAP_MAILBOX`, else the folder the server marks as "all mail", else INBOX.
   It is opened read-only.
-- A mail is refused when its sender is not authenticated by Gmail (ADR 0004).
-- The receipt is the attachment named `Ticket de caisse*`. Others are ignored.
+- A mail is refused when its sender is not authenticated by Gmail (ADR 0004). A mail found in the folder
+  the server marks as `\Sent` needs no verdict: the owner of the mailbox sent it (ADR 0017). Nor does a
+  file given to `placard import` that has none, when its sender is in `ALLOWED_EMAILS`.
+- In a mail of Magasins U, the receipt is the attachment named `Ticket de caisse*`, and must be one of
+  this shop. Others are ignored.
+- In a forwarded mail, it is the PDF, attached or inline, whose text is that of a known shop. PDFs of
+  an unknown format are left out when another is recognised. Two receipts, no PDF or no known format:
+  the mail is unreadable, with the reason.
 - The import of a receipt is all or nothing, and happens once per receipt number.
 - A receipt already there is not changed by another import, unless it was invalidated.
 - An unreadable mail does not stop the collection. It is recorded in `mail_import` with the reason,
@@ -17,11 +27,21 @@
 ## Sources
 - Each mail read, successfully or not, keeps in `mail_import` its PDF, the text the parser
   received and the mail itself. A failed reading keeps what it reached.
+- The PDF of an unknown format is kept when it is the only one of its mail.
 - The stored mail has its headers, its texts and the receipt. Any other attachment, the card slip
   first, keeps its headers but not its content.
 - A receipt keeps its own PDF, the text and the version of the reader it comes from, and the date
   of that reading. They may be missing on the oldest receipts.
 - The files are given by our routes only, to the household, always as attachments.
+
+## Origin
+- A receipt has a retailer (`u`, `carrefour`), given by its text, and a channel: `shop_mail` when the
+  shop sent it, `forwarded` when the household did. The screens call both its source.
+- Read again, it takes the retailer of the new reading and keeps its first channel. So does a receipt
+  that came both ways.
+- Each mail keeps its own channel and retailer, failures included. Without retailer, the format was not
+  recognised, or the mail was refused before its PDF was read.
+- Origins are information: stock, rhythms, prices and list do not use them.
 
 ## Invalidation
 - `POST /receipts/{number}/invalidate` sets a receipt aside. It stays in the archive but counts
@@ -34,7 +54,7 @@
   invalidated with the reason. It is read again by a newer reader, or once invalidated again.
 
 ## Archive
-- `GET /receipts`: every receipt, newest first, with its amount per department in printed order.
+- `GET /receipts`: every receipt, newest first, with its origin and its amount per department in printed order.
 - `GET /receipts/{number}`: every stored field, its lines, its text and its mails.
 - `GET /receipts/{number}/pdf`, `GET /imports/{id}/pdf`, `/text` and `/mail`: the files.
 
@@ -47,7 +67,7 @@
   a department would bring everything it holds.
 - Results are grouped by place: the families, the most bought first, then the labels to sort, then the
   ignored ones. Each gives its labels, the most bought first, with their product and their purchases,
-  newest first, and each purchase its receipt.
+  newest first, and each purchase its receipt and retailer.
 - Purchases on invalidated receipts are given and marked, but are in no count nor total.
 
 ## Collection
@@ -69,13 +89,22 @@
 ## Reading
 - Number: `<store>-<date>-<till>-<ticket>`. Date: local time of the shop (Europe/Paris).
 - Each line: department, label as printed, amount, quantity (1 by default), weight.
-- Refused: an unknown line, a sum different from the total, a wrong number of lines or
+- The shop is recognised by the text of the PDF, by one shop only:
+  - Magasins U: `*** VENTE ***` and `Nombre de lignes d'article`;
+  - Carrefour: a line `CONTACT <town>`, then `TVA Produit QTE x P.U. Montant €`.
+- Refused, Magasins U: an unknown line, a sum different from the total, a wrong number of lines or
   pieces, a receipt that is not a sale.
+- Carrefour: the number starts with `carrefour-`, and there is no department. The total is the one before
+  loyalty money is taken off.
+- Refused, Carrefour: an unknown line among the articles, no article, quantity × price different from the
+  amount, lines or payments that do not add up to the total, two different dates. Weighed products,
+  discounts and returns are not known.
 
 ## Labels
 - A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
-- Unsorted labels are listed with their department and number of purchases, the most bought
-  first, and with the names suggested for them.
+- Unsorted labels are listed with their department, their retailers and number of purchases, the most
+  bought first, and with the names suggested for them.
+- A label printed by two shops is one label, linked to one product.
 - Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
   the case and accents, or created. A product already there keeps its family.
 - `POST /labels/batch` sorts 50 labels at most, all or nothing. A refusal names the label and the
@@ -93,6 +122,7 @@
   depend on the department.
 - A word it does not know is kept as printed. Followed by a dot, or with several meanings, it is told
   as to check.
+- Carrefour cuts its labels at 20 characters: the last word of one that long is told as to check.
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
 - Suggested family: that of the product; else of the same product in another quantity; else the

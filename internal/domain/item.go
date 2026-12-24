@@ -59,6 +59,8 @@ type LabelUse struct {
 	Department string
 	Count      int
 	Last       time.Time
+	// Retailers lists the shops that printed it, sorted.
+	Retailers []Retailer
 }
 
 // ListEntry is an item to buy.

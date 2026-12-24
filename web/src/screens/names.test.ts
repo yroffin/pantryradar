@@ -6,6 +6,7 @@ import { currentLabel, fold, namesOf, nextBatch, stillWaiting } from './names'
 const label = (name: string): LabelUse => ({
   label: name, department: 'OEUFS', count: 1, last: '', product: 'œufs x12', family: 'œufs', toCheck: ['x'],
   similar: [{ product: 'œufs x6', family: 'œufs' }],
+  retailers: ['u'],
 })
 const products = [{ product: 'œufs x6', family: 'œufs' }, { product: 'beurre doux 250g', family: 'beurre' }]
 

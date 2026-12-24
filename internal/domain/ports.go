@@ -100,13 +100,20 @@ type ShoppingList interface {
 type Mail struct {
 	MessageID string
 	Raw       []byte
+	// Sent tells that the mailbox holds it among the mails its owner sent.
+	Sent bool
+	// File tells that the operator gave it as a file.
+	File bool
 }
 
 // MailRef points to a mail of a mailbox.
 type MailRef struct {
 	MessageID string
-	// UID is the number of the mail in its mailbox.
-	UID uint32
+	// Folder holds the mail, UID is its number there.
+	Folder string
+	UID    uint32
+	// Sent tells that the folder is that of the mails sent by the owner.
+	Sent bool
 }
 
 // Mailbox gives access to the receipt mails.
@@ -140,9 +147,10 @@ type ReceiptReader interface {
 	// Version grows each time the reader learns something: failed mails are then
 	// read again.
 	Version() int
-	// Read returns the sources it reached, even when it fails.
+	// Read returns the sources it reached, even when it fails. The receipt then tells only
+	// its channel, and its retailer when the format was recognised.
 	Read(ctx context.Context, mail Mail) (Receipt, Sources, error)
-	// ReadPDF reads a stored receipt again.
+	// ReadPDF reads a stored receipt again. It does not know the channel.
 	ReadPDF(ctx context.Context, pdf []byte) (Receipt, Sources, error)
 }
 

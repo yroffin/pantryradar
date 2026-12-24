@@ -71,7 +71,7 @@ export function Receipts() {
                         <span className="flex-1">
                           <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
                           <span className="block text-sm text-slate">
-                            {t.receipts.lines(r.lineCount)}
+                            {t.receipts.retailers[r.retailer]}, {t.receipts.lines(r.lineCount)}
                             {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
                           </span>
                         </span>
@@ -109,6 +109,7 @@ function Mail({ mail }: { mail: MailTrace }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="font-semibold">{t.receipts.readOn(mail.at, mail.readerVersion)}</p>
+      <p className="text-sm text-slate">{t.receipts.source(mail)}</p>
       {mail.error && <p className="break-words text-tomato">{mail.error}</p>}
       <p className="font-mono text-xs break-all text-slate">{mail.messageId}</p>
       {mail.kept.length > 0 ? (
@@ -187,6 +188,7 @@ export function ReceiptPage() {
       <section className="flex flex-col gap-2">
         <h2>{t.receipts.capture}</h2>
         <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
+        <p>{t.receipts.source(r)}</p>
         {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
         <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
         {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
@@ -212,7 +214,7 @@ function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
     <article className="drop-shadow-paper">
       <div className="flex flex-col gap-4 bg-porcelain px-5 pt-6 pb-9 paper">
         <header className="text-center">
-          <p className="font-semibold">{t.receipts.store(r.store)}</p>
+          <p className="font-semibold">{t.receipts.store(r.retailer, r.store)}</p>
           <p className="text-slate">{t.scans.date(r.purchasedAt)}</p>
         </header>
         {sections(r.lines).map((s, i) => (

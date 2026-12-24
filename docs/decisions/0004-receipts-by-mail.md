@@ -1,6 +1,6 @@
 # ADR 0004: Receipts come from the till mails, read over IMAP
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23). Amended by ADR 0017.
 
 ## Context
 Magasins U sends a mail for each purchase, drive orders included, with the till receipt as a
