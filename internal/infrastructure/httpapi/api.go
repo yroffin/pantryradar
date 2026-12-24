@@ -152,7 +152,8 @@ func (a API) pantry(e *core.RequestEvent) error {
 	type jar struct {
 		shelfJSON
 		// Products has the usual one first.
-		Products []product `json:"products"`
+		Products   []product `json:"products"`
+		Department string    `json:"department"`
 	}
 	out := make([]jar, 0, len(shelves))
 	for _, s := range shelves {
@@ -160,7 +161,7 @@ func (a API) pantry(e *core.RequestEvent) error {
 		for _, p := range s.Products {
 			products = append(products, product{ID: p.ID, Name: p.Name})
 		}
-		out = append(out, jar{toShelf(s), products})
+		out = append(out, jar{toShelf(s), products, s.Department})
 	}
 	return answer(e, out, err)
 }

@@ -3,8 +3,9 @@
 Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
 
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
-  to sort when there are some; the jars, three to a shelf, what runs out first; the items
-  without rhythm; those that left the habits; the number of unreadable mails, as a link to
+  to sort when there are some; the jars by department (pantry.md), in alphabetical order, "Sans
+  rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
+  a list, whatever their department, those that left the habits; the number of unreadable mails, as a link to
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap
   on it, the mouse over it or the keyboard focus opens a tip with their names, the usual one first. One
   tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens

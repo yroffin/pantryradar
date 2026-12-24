@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, type PantryShelf, type Shelf } from '../api/client'
-import { t } from '../i18n'
+import { department, t } from '../i18n'
 import { Jar } from '../ui/Jar'
 import { ProductsTip } from '../ui/ProductsTip'
 import { ButtonLink, Failure, Icon, Loading, Screen } from '../ui/kit'
+import { byDepartment } from './departments'
 
 export function Pantry() {
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
@@ -16,7 +17,7 @@ export function Pantry() {
   const toReview = shelves.filter((s) => s.review)
   const low = shelves.filter((s) => s.status === 'low' && !s.onList)
   const unsorted = labels.data?.length ?? 0
-  const group = (...statuses: Shelf['status'][]) => shelves.filter((s) => statuses.includes(s.status))
+  const forgotten = shelves.filter((s) => s.status === 'forgotten')
 
   return (
     <Screen>
@@ -34,21 +35,17 @@ export function Pantry() {
           {unsorted > 0 && <ButtonLink to="/ranger" tone="plain">{t.pantry.sort(unsorted)}</ButtonLink>}
         </div>
       )}
-      <Shelves shelves={group('low', 'ok')} />
-      {group('unknown').length > 0 && (
-        <section className="flex flex-col gap-4">
-          <div>
-            <h2>{t.pantry.other}</h2>
-            <p className="text-slate">{t.pantry.otherText}</p>
-          </div>
-          <Shelves shelves={group('unknown')} />
+      {byDepartment(shelves).map((d) => (
+        <section key={d.name} className="flex flex-col gap-4">
+          <h2 className="break-words">{d.name === '' ? t.pantry.noDepartment : department(d.name)}</h2>
+          <Shelves shelves={d.shelves} />
         </section>
-      )}
-      {group('forgotten').length > 0 && (
+      ))}
+      {forgotten.length > 0 && (
         <section>
           <h2>{t.pantry.forgotten}</h2>
           <ul>
-            {group('forgotten').map((s) => (
+            {forgotten.map((s) => (
               <li key={s.item.id}>
                 <Link to={`/habitudes/${s.item.id}`} className="flex min-h-12 items-center justify-between text-slate">
                   {s.item.name} <Icon name="next" size={18} />
@@ -95,7 +92,7 @@ function Shelves({ shelves }: { shelves: PantryShelf[] }) {
 
 function stock(s: Shelf): string {
   if (s.onList) return t.pantry.onList
-  if (s.status === 'unknown') return ''
+  if (s.status === 'unknown') return t.pantry.noRhythm
   if (s.item.kind === 'always') return t.pantry.toBuy
   return s.daysLeft <= 0 ? t.pantry.ranOut : t.pantry.left(s.daysLeft)
 }

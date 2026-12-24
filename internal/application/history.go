@@ -62,7 +62,7 @@ func (p Purchases) load(ctx context.Context) (*history, error) {
 func (h *history) lines(itemID string, loc *time.Location) []domain.ProductPurchase {
 	var out []domain.ProductPurchase
 	for _, l := range h.byItem[itemID] {
-		out = append(out, domain.ProductPurchase{On: domain.DayOf(l.At, loc), ProductID: l.Product.ID,
+		out = append(out, domain.ProductPurchase{On: domain.DayOf(l.At, loc), ProductID: l.Product.ID, Department: l.Department,
 			Content: domain.ContentOf(l.Product.Name), Quantity: l.Quantity, WeightGrams: l.WeightGrams})
 	}
 	return out

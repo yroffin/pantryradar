@@ -27,7 +27,7 @@ describe('the product to order', () => {
 describe('the answer to a card of the review', () => {
   const card = (...ids: string[]): PantryShelf => ({
     item: { id: 'eggs', name: 'œufs', kind: 'cyclic', manualDays: 0 }, status: 'low', unitDays: 12, daysLeft: 0, level: 0,
-    lastPurchase: '2026-03-01', purchases: 3, onList: false, review: true, products: ids.map((id) => ({ id, name: id })),
+    lastPurchase: '2026-03-01', purchases: 3, onList: false, review: true, products: ids.map((id) => ({ id, name: id })), department: '',
   })
   const add = vi.spyOn(api, 'add').mockResolvedValue()
   const signal = vi.spyOn(api, 'signal').mockResolvedValue()

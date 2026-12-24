@@ -355,3 +355,53 @@ func TestAJarNamesTheProductsBought(t *testing.T) {
 		t.Errorf("the page of the family says %q", page)
 	}
 }
+
+func TestAJarStandsInItsUsualDepartment(t *testing.T) {
+	in := func(n int, department string, labels ...string) domain.Receipt {
+		r := receipt(n, labels...)
+		for i := range r.Lines {
+			r.Lines[i].Department = department
+		}
+		return r
+	}
+	h := newHouse(400, in(1, "LAITS", "BEURRE"), in(2, "LAITS", "BEURRE", "SEL"), in(3, "LAITS", "BEURRE"),
+		in(4, "PROMO", "BEURRE", "SEL"), in(5, "", "RIZ"), in(6, "CAVE", "CIDRE"))
+	for label, name := range map[string]string{"BEURRE": "beurre", "SEL": "sel", "RIZ": "riz", "CIDRE": "cidre"} {
+		h.sort(t, label, name, name)
+	}
+	must(t, h.shopping.AddByName(ctx, "miel"))
+	check := func(want map[string]string) {
+		t.Helper()
+		shelves, err := h.pantry.Shelves(ctx)
+		must(t, err)
+		if len(shelves) != len(want) {
+			t.Errorf("got %d jars, want %d", len(shelves), len(want))
+		}
+		for _, s := range shelves {
+			if s.Department != want[s.Item.Name] {
+				t.Errorf("%s: got %q, want %q", s.Item.Name, s.Department, want[s.Item.Name])
+			}
+		}
+	}
+	// The most frequent, else the latest, however old; "" when none is known.
+	check(map[string]string{"beurre": "LAITS", "sel": "PROMO", "riz": "", "cidre": "CAVE", "miel": ""})
+	must(t, fakeReceipts{h.store}.Invalidate(ctx, "r-6"))
+	check(map[string]string{"beurre": "LAITS", "sel": "PROMO", "riz": "", "cidre": "", "miel": ""})
+}
+
+func TestTheShelvesKeepWhatRunsOutFirst(t *testing.T) {
+	h := newHouse(31, receipt(0, "LAIT", "BEURRE"), receipt(10, "LAIT"), receipt(15, "BEURRE"),
+		receipt(20, "LAIT"), receipt(30, "BEURRE", "CREME"))
+	for label, name := range map[string]string{"BEURRE": "beurre", "LAIT": "lait", "CREME": "crème"} {
+		h.sort(t, label, name, name)
+	}
+	shelves, err := h.pantry.Shelves(ctx)
+	must(t, err)
+	var got []string
+	for _, s := range shelves {
+		got = append(got, s.Item.Name)
+	}
+	if want := []string{"lait", "beurre", "crème"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

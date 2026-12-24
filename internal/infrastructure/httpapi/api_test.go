@@ -168,7 +168,7 @@ func TestThePantryNamesTheProducts(t *testing.T) {
 		if err := build(app, nil).Shopping.AddByName(tb.Context(), "miel"); err != nil {
 			tb.Fatal(err)
 		}
-	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"miel"`, `"products":[]`)
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"miel"`, `"products":[]`, `"department":""`)
 }
 
 func TestBatchAnswers(t *testing.T) {

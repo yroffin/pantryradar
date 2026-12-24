@@ -30,6 +30,8 @@ export interface Shelf {
 /** A shelf of the pantry, with the products bought, the usual one first. */
 export interface PantryShelf extends Shelf {
   products: { id: string; name: string }[]
+  /** Where it is usually bought, as printed. Empty when not known. */
+  department: string
 }
 
 export interface ListEntry {
