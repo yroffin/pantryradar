@@ -145,14 +145,22 @@ func (a API) me(e *core.RequestEvent) error {
 
 func (a API) pantry(e *core.RequestEvent) error {
 	shelves, err := a.Pantry.Shelves(e.Request.Context())
+	type product struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
 	type jar struct {
 		shelfJSON
-		// Products holds names, the usual one first.
-		Products []string `json:"products"`
+		// Products has the usual one first.
+		Products []product `json:"products"`
 	}
 	out := make([]jar, 0, len(shelves))
 	for _, s := range shelves {
-		out = append(out, jar{toShelf(s), s.Products})
+		products := make([]product, 0, len(s.Products))
+		for _, p := range s.Products {
+			products = append(products, product{ID: p.ID, Name: p.Name})
+		}
+		out = append(out, jar{toShelf(s), products})
 	}
 	return answer(e, out, err)
 }

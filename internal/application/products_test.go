@@ -295,7 +295,7 @@ func TestTheProductToOrderIsChosen(t *testing.T) {
 	must(t, h.shopping.SetDone(ctx, eggs, true))
 	added := h.entries[0].AddedAt
 	h.clock.now = day(12)
-	must(t, h.shopping.Add(ctx, eggs, "")) // from the review
+	must(t, h.shopping.Add(ctx, eggs, ""))
 	if h.entries[0].ProductID != x6 {
 		t.Errorf("no product given leaves the entry alone: %+v", h.entries)
 	}
@@ -326,14 +326,25 @@ func TestAJarNamesTheProductsBought(t *testing.T) {
 	must(t, err)
 	got := map[string][]string{}
 	for _, s := range shelves {
-		got[s.Item.Name] = s.Products
+		got[s.Item.Name] = []string{}
+		for _, p := range s.Products {
+			got[s.Item.Name] = append(got[s.Item.Name], p.Name)
+			// What the review sends when it is chosen.
+			must(t, h.shopping.Add(ctx, s.Item.ID, p.ID))
+			if listed := h.insight(t, s.Item.Name).Listed; listed != p.ID {
+				t.Errorf("%s: the list asks for %q, want %q", p.Name, listed, p.ID)
+			}
+		}
+		if s.Products == nil {
+			t.Errorf("%s: a list of products is never nil", s.Item.Name)
+		}
 	}
 	// The usual one first, then the latest; two labels of one product count once.
 	want := []string{"beurre demi-sel 250g", "beurre bio 250g", "beurre doux 250g"}
 	if !slices.Equal(got["beurre"], want) {
 		t.Errorf("got %q, want %q", got["beurre"], want)
 	}
-	if miel, ok := got["miel"]; !ok || miel == nil || len(miel) != 0 {
+	if miel, ok := got["miel"]; !ok || len(miel) != 0 {
 		t.Errorf("a family without product has an empty list, got %#v", miel)
 	}
 	var page []string

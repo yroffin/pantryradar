@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
 import { plural, t } from '../i18n'
 import { PriceLine, Timeline } from '../ui/charts'
 import { Jar } from '../ui/Jar'
 import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { chip, ProductChoice } from '../ui/ProductChoice'
 import { pricedProducts, productToOrder } from './products'
 
 export function ItemPage() {
@@ -54,27 +55,6 @@ export function ItemPage() {
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
       {products.length > 0 && <Products products={products} />}
     </Screen>
-  )
-}
-
-const chip = 'flex min-h-11 items-center rounded-full px-4 ring-2 ring-mist ring-inset peer-checked:bg-butter peer-checked:font-semibold peer-checked:ring-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-cobalt'
-
-/** One product among those of the family. The legend is given by the caller. */
-function ProductChoice({ name, products, chosen, choose, children }: {
-  name: string; products: ProductInsight[]; chosen: string; choose: (id: string) => void; children: ReactNode
-}) {
-  return (
-    <fieldset>
-      {children}
-      <div className="flex flex-wrap gap-2">
-        {products.map((p) => (
-          <label key={p.id} className="cursor-pointer">
-            <input type="radio" name={name} className="peer sr-only" checked={p.id === chosen} onChange={() => choose(p.id)} />
-            <span className={chip}>{p.name}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }
 

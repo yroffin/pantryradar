@@ -163,7 +163,7 @@ func TestThePantryNamesTheProducts(t *testing.T) {
 		if _, err := sorting.Assign(tb.Context(), "BEURRE", "beurre doux 250g", "beurre"); err != nil {
 			tb.Fatal(err)
 		}
-	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":["beurre doux 250g"]`)
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":[{"id":"`, `","name":"beurre doux 250g"}]`)
 	runPrepared(t, func(tb testing.TB, app core.App) {
 		if err := build(app, nil).Shopping.AddByName(tb.Context(), "miel"); err != nil {
 			tb.Fatal(err)

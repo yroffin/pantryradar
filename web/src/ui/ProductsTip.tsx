@@ -4,7 +4,7 @@ import { tipPlace, type TipPlace } from './tipPlace'
 
 /** The number of products of a family, on its jar, and the tip that names them. The browser's
  *  popover keeps one tip open at a time, and closes it on Escape or a tap elsewhere. */
-export function ProductsTip({ family, products }: { family: string; products: string[] }) {
+export function ProductsTip({ family, products }: { family: string; products: { id: string; name: string }[] }) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const tip = useRef<HTMLDivElement>(null)
@@ -65,7 +65,7 @@ export function ProductsTip({ family, products }: { family: string; products: st
       >
         <p className="font-semibold">{t.pantry.followed(products.length)}</p>
         <ul>
-          {products.map((name) => <li key={name} className="break-words">{name}</li>)}
+          {products.map((p) => <li key={p.id} className="break-words">{p.name}</li>)}
         </ul>
       </div>
     </div>

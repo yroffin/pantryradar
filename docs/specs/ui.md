@@ -10,7 +10,9 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens
   Produit.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
-  "J'en ai encore". A card leaves once its answer is saved.
+  "J'en ai encore". A card leaves once its answer is saved. With two products or more, "Produit à
+  recommander", under the card, selects the one to take, the usual one at first; the card is then
+  smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
 - **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one

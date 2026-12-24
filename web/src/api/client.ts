@@ -27,9 +27,9 @@ export interface Shelf {
   review: boolean
 }
 
-/** A shelf of the pantry, with the names of the products bought, the usual one first. */
+/** A shelf of the pantry, with the products bought, the usual one first. */
 export interface PantryShelf extends Shelf {
-  products: string[]
+  products: { id: string; name: string }[]
 }
 
 export interface ListEntry {
