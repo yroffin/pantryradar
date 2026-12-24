@@ -4,7 +4,7 @@ import type { ReceiptLine, Refusal, Scan, ScanStep, SourceKind } from './api/cli
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const roundEuros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
+export const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const shortDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const longDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const parisDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
@@ -13,6 +13,10 @@ const parisLongDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: '
 const parisMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'Europe/Paris' })
 const kilos = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3 })
 const month = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
+
+const axisDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const signedMoney = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', signDisplay: 'always' })
+const signedPercent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
 
 const refusals: Record<Refusal, string> = {
   unknown: 'ce libellé n’est plus sur vos tickets.',
@@ -28,6 +32,9 @@ export const money = (cents: number) => euros.format(cents / 100)
 export const about = (cents: number) => roundEuros.format(cents / 100)
 export const day = (iso: string) => shortDay.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`))
 export const dayWithYear = (iso: string) => longDay.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`))
+/** For the axis of a chart: 12 janv. */
+export const shortDate = (iso: string) => axisDay.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`))
+export const monthLabel = (iso: string) => monthName(iso.slice(0, 7))
 export const monthName = (yearMonth: string) => month.format(new Date(`${yearMonth}-01T00:00:00Z`))
 
 /** Shops print departments in capitals. */
@@ -247,7 +254,19 @@ export const t = {
     faster: 'Le rythme s’accélère depuis quelques achats.',
     slower: 'Le rythme ralentit depuis quelques achats.',
     purchases: 'Achats des douze derniers mois',
+    /** Counted in packs of a product when its name is given. */
+    quantity: (n: number, product: string) => product ? `${decimal.format(n)} × ${product}` : `${decimal.format(n)} ${n < 2 ? 'acheté' : 'achetés'}`,
+    sincePrevious: (days: number) => `${plural(days, 'jour', 'jours')} après le précédent`,
+    purchasesTotal: (days: number, quantity: number, product: string) => `${plural(days, 'jour d’achat', 'jours d’achat')}, ${product ? 'soit ' : ''}${t.item.quantity(quantity, product)}`,
+    noPurchase: (last: string) => `Aucun achat depuis un an. Le dernier date du ${dayWithYear(last)}.`,
+    detail: 'Voir le détail',
+    chartFailed: 'Le graphique n’a pas pu être chargé. Rechargez la page pour réessayer.',
     price: 'Prix',
+    priceOf: (cents: number, perKilo: boolean) => `${money(cents)}${perKilo ? ' au kilo' : ''}`,
+    sinceLastPrice: (from: number, to: number) => {
+      if (from === to) return 'même prix que le précédent'
+      return `${signedMoney.format((to - from) / 100)}${from > 0 ? ` (${signedPercent.format((to - from) / from)})` : ''} depuis le précédent`
+    },
     perKilo: 'au kilo',
     priceChange: (from: number, to: number, since: string) => {
       if (from === to) return `${money(to)}, stable depuis le ${dayWithYear(since)}`

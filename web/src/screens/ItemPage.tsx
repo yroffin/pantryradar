@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
-import { plural, t } from '../i18n'
-import { PriceLine, Timeline } from '../ui/charts'
+import { api, type Insight, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
+import { t } from '../i18n'
+import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
+import { HistoryChart } from '../ui/HistoryChart'
 import { Jar } from '../ui/Jar'
 import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { chip, ProductChoice } from '../ui/ProductChoice'
@@ -45,16 +46,27 @@ export function ItemPage() {
       </div>
       <p role="status" className="-mt-3 text-slate empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
       <Problem show={signal.isError} />
-      {bought.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2>{t.item.purchases}</h2>
-          <Timeline bought={bought} label={plural(bought.length, 'achat', 'achats')} />
-        </section>
-      )}
+      <Purchases bought={bought} products={products} />
       <Prices products={products} />
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
       {products.length > 0 && <Products products={products} />}
     </Screen>
+  )
+}
+
+function Purchases({ bought, products }: Pick<Insight, 'bought' | 'products'>) {
+  const last = bought.at(-1)
+  if (!last) return null
+  const span = lastYear(today())
+  const usual = countedIn(bought, products)
+  const days = purchaseDays(bought, span, usual)
+  const total = t.item.purchasesTotal(days.length, days.reduce((sum, d) => sum + d.quantity, 0), usual)
+  return (
+    <section className="flex flex-col gap-3">
+      <h2>{t.item.purchases}</h2>
+      <p>{days.length > 0 ? total : t.item.noPurchase(last.on)}</p>
+      {days.length > 0 && <HistoryChart kind="purchases" days={days} span={span} label={`${t.item.purchases} : ${total}`} />}
+    </section>
   )
 }
 
@@ -75,7 +87,7 @@ function Prices({ products }: { products: ProductInsight[] }) {
         <p className="text-slate">{shown.name}</p>
       )}
       <p>{shown.text}</p>
-      {!shown.once && <PriceLine prices={shown.prices} label={shown.text} />}
+      {hasCurve(shown.prices) && <HistoryChart key={shown.id} kind="prices" points={pricePoints(shown.prices, shown.perKilo)} label={`${t.item.price} : ${shown.text}`} />}
     </section>
   )
 }
