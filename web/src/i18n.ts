@@ -284,7 +284,7 @@ export const t = {
     save: 'Enregistrer',
     saved: 'Enregistré',
     products: 'Produits suivis',
-    productPrice: 'Produit affiché',
+    productShown: 'Produit affiché',
     redoText: '« Refaire » renvoie les libellés au rangement. Vos tickets ne changent pas.',
   },
   sort: {

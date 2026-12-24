@@ -25,21 +25,20 @@ export function lastYear(until: string): Span {
 export interface PurchaseDay { at: number; on: string; quantity: number; text: string }
 
 /** The shopping days of a period, with the days since the previous one, itself maybe older. */
-export function purchaseDays(bought: Bought[], { start, end }: Span, usual = ''): PurchaseDay[] {
+export function purchaseDays(bought: Bought[], { start, end }: Span, product = ''): PurchaseDay[] {
   return bought
     .map((b, i) => {
       const previous = bought[i - 1]
       const since = previous && Math.round((at(b.on) - at(previous.on)) / dayMs)
-      const text = [t.item.quantity(b.quantity, usual), since === undefined ? '' : t.item.sincePrevious(since)]
+      const text = [t.item.quantity(b.quantity, product), since === undefined ? '' : t.item.sincePrevious(since)]
       return { at: at(b.on), on: b.on, quantity: b.quantity, text: text.filter(Boolean).join(', ') }
     })
     .filter((d) => d.at >= start && d.at <= end)
 }
 
-/** The product the quantities are counted in, when they are not plain pieces of a single one. */
-export function countedIn(bought: Bought[], products: { name: string }[]): string {
-  const plain = products.length < 2 && bought.every((b) => Number.isInteger(b.quantity))
-  return plain ? '' : (products[0]?.name ?? '')
+/** The product the quantities are counted in packs of, "" when they are plain pieces. */
+export function countedIn({ name, perKilo, bought }: { name: string; perKilo: boolean; bought: Bought[] }): string {
+  return !perKilo && bought.every((b) => Number.isInteger(b.quantity)) ? '' : name
 }
 
 export interface PricePoint { at: number; on: string; cents: number; text: string }

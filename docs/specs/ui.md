@@ -16,11 +16,13 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
-  product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
+- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months and price of
+  one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
   item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
-  product, or one of them, back to Ranger, which opens on it. Its two charts:
+  product, or one of them, back to Ranger, which opens on it. "Produit affiché", above
+  the purchases and the price, selects the product both are about, the usual one at first, whatever the
+  list asks for; it changes nothing else. With a single product, its name stands there. Its two charts:
   - purchases: a bar per shopping day, at its date, as high as its quantity, from zero. Without any in 12
     months, a sentence gives the date of the last one;
   - price: steps from one purchase to the next, a point on each up to 40 purchases, the lowest and the

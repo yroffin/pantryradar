@@ -48,11 +48,11 @@ describe('the purchases', () => {
     expect(days[2]?.text).toBe('10 achetés, 2 jours après le précédent')
     expect(purchaseDays(bought, lastYear('2025-12-31'))[0]?.text).toBe('1 acheté')
   })
-  it('are counted in packs of the usual product when they are not plain pieces', () => {
-    expect(countedIn(bought, [{ name: 'œufs x12' }])).toBe('')
-    expect(countedIn(bought, [{ name: 'œufs x12' }, { name: 'œufs x6' }])).toBe('œufs x12')
-    expect(countedIn([{ on: '2026-01-01', quantity: 0.9 }], [{ name: 'bananes' }])).toBe('bananes')
-    expect(purchaseDays([{ on: '2026-01-01', quantity: 1.5 }], lastYear('2026-12-24'), 'œufs x12')[0]?.text).toBe('1,5 × œufs x12')
+  it('are counted in packs of the product when they are not plain pieces', () => {
+    expect(countedIn({ name: 'œufs x6', perKilo: false, bought })).toBe('')
+    expect(countedIn({ name: 'bananes', perKilo: true, bought: [{ on: '2026-01-01', quantity: 1 }] })).toBe('bananes')
+    expect(countedIn({ name: 'bananes', perKilo: false, bought: [{ on: '2026-01-01', quantity: 0.9 }] })).toBe('bananes')
+    expect(purchaseDays([{ on: '2026-01-01', quantity: 1.5 }], lastYear('2026-12-24'), 'bananes')[0]?.text).toBe('1,5 × bananes')
   })
   it('have a scale from zero, that no quantity exceeds', () => {
     expect(quantityScale([1])).toEqual({ domain: [0, 1], ticks: [0, 1] })

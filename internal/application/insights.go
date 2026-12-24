@@ -48,19 +48,20 @@ type PricePoint struct {
 // ItemInsight tells the story of an item.
 type ItemInsight struct {
 	domain.Forecast
-	Trend  domain.Trend
-	Bought []domain.Purchase
+	Trend domain.Trend
 	// Products are those bought, the usual one first.
 	Products []ProductInsight
 	// Listed is the ID of the product the list asks for, "" when there is none.
 	Listed string
 }
 
-// ProductInsight is the price of a product, with the labels it comes from. Prices of
-// different products do not compare.
+// ProductInsight is what was bought of a product and at which price, with the labels it comes
+// from. Prices of different products do not compare.
 type ProductInsight struct {
 	domain.Product
-	Labels  []string
+	Labels []string
+	// Bought has one entry per day, in packs of this product.
+	Bought  []domain.Purchase
 	PerKilo bool
 	Prices  []PricePoint
 }
@@ -158,11 +159,14 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 	insight := ItemInsight{
 		Forecast: domain.NewForecast(item, purchases, dated(signals, itemID, u.clock), domain.DayOf(u.clock.Now(), loc)),
 		Trend:    domain.TrendOf(purchases),
-		Bought:   domain.MergeDays(purchases),
 		Products: []ProductInsight{},
 	}
-	for _, id := range domain.RankProducts(h.lines(itemID, loc)) {
-		insight.Products = append(insight.Products, productInsight(id, h.byItem[itemID], loc))
+	lines := h.lines(itemID, loc)
+	for _, id := range domain.RankProducts(lines) {
+		product := productInsight(id, h.byItem[itemID], loc)
+		others := func(p domain.ProductPurchase) bool { return p.ProductID != id }
+		product.Bought = domain.MergeDays(domain.InPacks(slices.DeleteFunc(slices.Clone(lines), others)))
+		insight.Products = append(insight.Products, product)
 	}
 	if i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }); i >= 0 {
 		insight.Listed = entries[i].ProductID

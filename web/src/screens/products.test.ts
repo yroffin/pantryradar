@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type PantryShelf, type ProductInsight } from '../api/client'
-import { pricedProducts, productToOrder, saveAnswer } from './products'
+import { priceText, productShown, productToOrder, saveAnswer } from './products'
 
 const product = (id: string, ...cents: number[]): ProductInsight => ({
-  id, name: id, labels: [], perKilo: false, prices: cents.map((c, i) => ({ on: `2026-03-0${i + 1}`, cents: c })),
+  id, name: id, labels: [], bought: [], perKilo: false, prices: cents.map((c, i) => ({ on: `2026-03-0${i + 1}`, cents: c })),
 })
 const eggs = [product('x12', 380, 385, 389), product('x6', 215)]
 
@@ -58,15 +58,25 @@ describe('the answer to a card of the review', () => {
   })
 })
 
-describe('prices', () => {
-  it('cover the products bought once, in the order of the page', () => {
-    const [usual, once] = pricedProducts(eggs)
-    expect(usual).toMatchObject({ id: 'x12', once: false })
-    expect(usual?.text).toContain('+2 % depuis le 1 mars 2026')
-    expect(once).toMatchObject({ id: 'x6', once: true })
-    expect(once?.text).toContain('acheté une seule fois, le 1 mars 2026')
+describe('the product shown', () => {
+  it('is the usual one at first, or when the other is gone', () => {
+    expect(productShown(eggs, '')?.id).toBe('x12')
+    expect(productShown(eggs, 'gone')?.id).toBe('x12')
+    expect(productShown([], '')).toBeUndefined()
   })
-  it('show the only product of a family, bought once', () => {
-    expect(pricedProducts([product('x6', 215)])).toHaveLength(1)
+  it('is the one chosen', () => {
+    expect(productShown(eggs, 'x6')?.id).toBe('x6')
+  })
+})
+
+describe('the price', () => {
+  it('tells its change since the first purchase', () => {
+    expect(priceText(product('x12', 380, 385, 389))).toContain('+2 % depuis le 1 mars 2026')
+  })
+  it('of a product bought once tells its date', () => {
+    expect(priceText(product('x6', 215))).toContain('acheté une seule fois, le 1 mars 2026')
+  })
+  it('is not told without a purchase', () => {
+    expect(priceText(product('x6'))).toBe('')
   })
 })

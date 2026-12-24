@@ -7,13 +7,16 @@
 - Spending of the last 6 calendar months, the current one included.
 
 ## Item
-- Stock and rhythm (pantry.md), trend, every shopping day with its quantity.
+- Stock and rhythm (pantry.md), trend.
+- Purchases and price are those of one product at a time, all its labels together, the usual one first.
+  Stock, rhythm and trend are those of the family.
 - Purchases of the 12 months up to today in Paris: number of shopping days and total quantity; for each
-  day, its quantity and the days since the previous one, even older than 12 months. With several
-  products, or quantities that are not whole, they are told in packs of the usual product.
+  day, its quantity and the days since the previous purchase of this product, even older than 12 months.
+  Packages count as bought. When the product is sold by weight, or its quantities are not whole, they
+  are told in packs of it, one pack being the median weight of its purchases.
 - Products of the family, the most bought first, with their labels.
-- Price: one unit, or one kilogram for weighed products, of one product at a time, all its labels
-  together. The usual product comes first. Prices of different products are never mixed.
+- Price: one unit, or one kilogram for weighed products. Prices of different products
+  are never mixed.
 - Every product bought has its price. Bought once, it shows that price and its date, without change
   nor curve. A curve needs two different days; it covers the whole history of the product.
 - Each price tells its change since the previous purchase, in euros and in %. Two prices of one day are

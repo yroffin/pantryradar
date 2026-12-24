@@ -1,14 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, type Insight, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
+import { api, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
 import { t } from '../i18n'
 import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
 import { HistoryChart } from '../ui/HistoryChart'
 import { Jar } from '../ui/Jar'
 import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { chip, ProductChoice } from '../ui/ProductChoice'
-import { pricedProducts, productToOrder } from './products'
+import { priceText, productShown, productToOrder } from './products'
 
 export function ItemPage() {
   const { id = '' } = useParams()
@@ -22,7 +22,7 @@ export function ItemPage() {
   })
   if (insight.isPending) return <Loading />
   if (insight.isError) return <Screen><BackLink to="/habitudes" /><Failure retry={() => void insight.refetch()} /></Screen>
-  const { shelf, trend, bought, products, listed } = insight.data
+  const { shelf, trend, products, listed } = insight.data
   const toOrder = productToOrder(products, listed, chosen)
   return (
     <Screen>
@@ -46,21 +46,41 @@ export function ItemPage() {
       </div>
       <p role="status" className="-mt-3 text-slate empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
       <Problem show={signal.isError} />
-      <Purchases bought={bought} products={products} />
-      <Prices products={products} />
+      <History products={products} />
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
       {products.length > 0 && <Products products={products} />}
     </Screen>
   )
 }
 
-function Purchases({ bought, products }: Pick<Insight, 'bought' | 'products'>) {
-  const last = bought.at(-1)
+/** The purchases and the price of one product at a time: two sizes or two brands do not compare. */
+function History({ products }: { products: ProductInsight[] }) {
+  const [chosen, setChosen] = useState('')
+  const shown = productShown(products, chosen)
+  if (!shown) return null
+  return (
+    <>
+      {products.length > 1 ? (
+        <ProductChoice name="shown" products={products} chosen={shown.id} choose={setChosen}>
+          <legend className="mb-2 text-lg font-semibold">{t.item.productShown}</legend>
+        </ProductChoice>
+      ) : (
+        <p className="text-slate">{shown.name}</p>
+      )}
+      {/* Keyed: the day selected on a chart belongs to one product. */}
+      <Purchases key={`purchases ${shown.id}`} product={shown} />
+      <Prices key={`prices ${shown.id}`} product={shown} />
+    </>
+  )
+}
+
+function Purchases({ product }: { product: ProductInsight }) {
+  const last = product.bought.at(-1)
   if (!last) return null
   const span = lastYear(today())
-  const usual = countedIn(bought, products)
-  const days = purchaseDays(bought, span, usual)
-  const total = t.item.purchasesTotal(days.length, days.reduce((sum, d) => sum + d.quantity, 0), usual)
+  const pack = countedIn(product)
+  const days = purchaseDays(product.bought, span, pack)
+  const total = t.item.purchasesTotal(days.length, days.reduce((sum, d) => sum + d.quantity, 0), pack)
   return (
     <section className="flex flex-col gap-3">
       <h2>{t.item.purchases}</h2>
@@ -70,24 +90,14 @@ function Purchases({ bought, products }: Pick<Insight, 'bought' | 'products'>) {
   )
 }
 
-/** The price of one product at a time: two sizes or two brands do not compare. */
-function Prices({ products }: { products: ProductInsight[] }) {
-  const [chosen, setChosen] = useState('')
-  const priced = pricedProducts(products)
-  const shown = priced.find((p) => p.id === chosen) ?? priced[0]
-  if (!shown) return null
+function Prices({ product }: { product: ProductInsight }) {
+  const text = priceText(product)
+  if (!text) return null
   return (
     <section className="flex flex-col gap-3">
-      <h2>{t.item.price} {shown.perKilo ? t.item.perKilo : ''}</h2>
-      {priced.length > 1 ? (
-        <ProductChoice name="price" products={priced} chosen={shown.id} choose={setChosen}>
-          <legend className="sr-only">{t.item.productPrice}</legend>
-        </ProductChoice>
-      ) : (
-        <p className="text-slate">{shown.name}</p>
-      )}
-      <p>{shown.text}</p>
-      {hasCurve(shown.prices) && <HistoryChart key={shown.id} kind="prices" points={pricePoints(shown.prices, shown.perKilo)} label={`${t.item.price} : ${shown.text}`} />}
+      <h2>{t.item.price} {product.perKilo ? t.item.perKilo : ''}</h2>
+      <p>{text}</p>
+      {hasCurve(product.prices) && <HistoryChart kind="prices" points={pricePoints(product.prices, product.perKilo)} label={`${t.item.price} : ${text}`} />}
     </section>
   )
 }

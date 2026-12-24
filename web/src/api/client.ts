@@ -80,6 +80,8 @@ export interface ProductInsight {
   id: string
   name: string
   labels: string[]
+  /** One entry per day, in packs of this product. */
+  bought: { on: string; quantity: number }[]
   perKilo: boolean
   prices: { on: string; cents: number }[]
 }
@@ -87,8 +89,6 @@ export interface ProductInsight {
 export interface Insight {
   shelf: Shelf
   trend: '' | 'faster' | 'slower'
-  /** In packs of the usual product. */
-  bought: { on: string; quantity: number }[]
   /** The usual one first. */
   products: ProductInsight[]
   /** The product the list asks for, by its ID. Empty when there is none. */

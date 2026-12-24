@@ -35,6 +35,46 @@ func TestTwoSizesMakeOneRhythm(t *testing.T) {
 	}
 }
 
+func TestEachProductHasItsOwnPurchases(t *testing.T) {
+	two := receipt(12, "OEUFS X6", "OEUFS X6 (T)")
+	two.Lines[0].Quantity = 2
+	h := newHouse(40, receipt(0, "OEUFS X12"), receipt(5, "OEUFS X6"), two, receipt(18, "OEUFS X12"),
+		receipt(24, "OEUFS X12"), receipt(30, "OEUFS X12"))
+	h.sort(t, "OEUFS X12", "œufs x12", "œufs")
+	h.sort(t, "OEUFS X6", "œufs x6", "œufs")
+	h.sort(t, "OEUFS X6 (T)", "œufs x6", "œufs")
+	i := h.insight(t, "œufs")
+	on := func(n int) domain.Day { return domain.DayOf(day(n), h.clock.Location()) }
+	x12 := []domain.Purchase{{On: on(0), Quantity: 1}, {On: on(18), Quantity: 1}, {On: on(24), Quantity: 1}, {On: on(30), Quantity: 1}}
+	// Packages as bought, not halves of the usual one; two labels of one day add up.
+	x6 := []domain.Purchase{{On: on(5), Quantity: 1}, {On: on(12), Quantity: 3}}
+	if len(i.Products) != 2 || !slices.Equal(i.Products[0].Bought, x12) || !slices.Equal(i.Products[1].Bought, x6) {
+		t.Errorf("got %+v", i.Products)
+	}
+	if i.Purchases != 6 {
+		t.Errorf("the forecast stays that of the family: got %d shopping days", i.Purchases)
+	}
+}
+
+func TestAWeighedProductIsCountedInItsOwnMedianWeight(t *testing.T) {
+	weighed := func(n, grams int) domain.Receipt {
+		r := receipt(n, "BANANES")
+		r.Lines[0].WeightGrams = grams
+		return r
+	}
+	h := newHouse(40, receipt(0, "POMMES 2KG"), receipt(1, "POMMES 2KG"), receipt(2, "POMMES 2KG"), receipt(3, "POMMES 2KG"),
+		weighed(5, 500), weighed(10, 1000), weighed(15, 1500))
+	h.sort(t, "POMMES 2KG", "pommes 2kg", "fruits")
+	h.sort(t, "BANANES", "bananes", "fruits")
+	var got []float64
+	for _, b := range h.insight(t, "fruits").Products[1].Bought {
+		got = append(got, b.Quantity)
+	}
+	if want := []float64{0.5, 1, 1.5}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestTheSameLabelWithAndWithoutTSharesItsPrices(t *testing.T) {
 	h := newHouse(50, receipt(0, "BEURRE 250G (T)"), receipt(20, "BEURRE 250G"), receipt(30, "BEURRE 500G"), receipt(40, "BEURRE 250G (T)"))
 	h.sort(t, "BEURRE 250G", "beurre de table 250g", "beurre")
