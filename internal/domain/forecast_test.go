@@ -8,7 +8,7 @@ import (
 func every(start, gap, times, quantity int) []Purchase {
 	var out []Purchase
 	for i := range times {
-		out = append(out, Purchase{On: Day(start + i*gap), Quantity: quantity})
+		out = append(out, Purchase{On: Day(start + i*gap), Quantity: float64(quantity)})
 	}
 	return out
 }

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -544,7 +543,7 @@ func (s Items) Save(_ context.Context, item domain.Item) (domain.Item, error) {
 		return item, err
 	}
 	for _, twin := range twins {
-		if twin.ID != item.ID && strings.EqualFold(twin.Name, item.Name) {
+		if twin.ID != item.ID && domain.SameName(twin.Name, item.Name) {
 			return item, domain.Invalid("another item has this name")
 		}
 	}
@@ -558,10 +557,56 @@ func (s Items) Save(_ context.Context, item domain.Item) (domain.Item, error) {
 	return item, nil
 }
 
+// Products implements domain.Products.
+type Products struct{ App core.App }
+
+// List returns every product, by name.
+func (s Products) List(context.Context) ([]domain.Product, error) {
+	records, err := all(s.App, "product", "name")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Product, 0, len(records))
+	for _, r := range records {
+		out = append(out, domain.Product{ID: r.Id, Name: r.GetString("name"), ItemID: r.GetString("item")})
+	}
+	return out, nil
+}
+
+// Save creates or updates a product.
+func (s Products) Save(ctx context.Context, product domain.Product) (domain.Product, error) {
+	twins, err := s.List(ctx)
+	if err != nil {
+		return product, err
+	}
+	for _, twin := range twins {
+		if twin.ID != product.ID && domain.SameName(twin.Name, product.Name) {
+			return product, domain.Invalid("another product has this name")
+		}
+	}
+	var record *core.Record
+	if product.ID == "" {
+		c, err := s.App.FindCollectionByNameOrId("product")
+		if err != nil {
+			return product, err
+		}
+		record = core.NewRecord(c)
+	} else if record, err = s.App.FindRecordById("product", product.ID); err != nil {
+		return product, notFound(err)
+	}
+	record.Set("name", product.Name)
+	record.Set("item", product.ItemID)
+	if err := s.App.Save(record); err != nil {
+		return product, err
+	}
+	product.ID = record.Id
+	return product, nil
+}
+
 // Labels implements domain.Labels.
 type Labels struct{ App core.App }
 
-// List returns the item of each sorted label.
+// List returns the product of each sorted label.
 func (s Labels) List(context.Context) (map[string]string, error) {
 	records, err := all(s.App, "label", "text")
 	if err != nil {
@@ -569,19 +614,43 @@ func (s Labels) List(context.Context) (map[string]string, error) {
 	}
 	out := make(map[string]string, len(records))
 	for _, r := range records {
-		out[r.GetString("text")] = r.GetString("item")
+		out[r.GetString("text")] = r.GetString("product")
 	}
 	return out, nil
 }
 
-// Assign links a label to an item; an empty item ignores the label.
-func (s Labels) Assign(_ context.Context, label, itemID string) error {
+// Assign links a label to a product; an empty product ignores the label.
+func (s Labels) Assign(_ context.Context, label, productID string) error {
 	record, err := upsert(s.App, "label", "text", label)
 	if err != nil {
 		return err
 	}
-	record.Set("item", itemID)
+	record.Set("product", productID)
 	return s.App.Save(record)
+}
+
+// Forget deletes links, products and items in one transaction. What is already gone is fine.
+func (s Labels) Forget(_ context.Context, removal domain.Removal) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		for _, r := range []struct {
+			collection, field string
+			values            []string
+		}{{"label", "text", removal.Labels}, {"product", "id", removal.ProductIDs}, {"item", "id", removal.ItemIDs}} {
+			for _, value := range r.values {
+				record, err := tx.FindFirstRecordByData(r.collection, r.field, value)
+				if errors.Is(err, sql.ErrNoRows) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				if err := tx.Delete(record); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // Signals implements domain.Signals.
@@ -625,7 +694,7 @@ func (s ShoppingList) List(context.Context) ([]domain.ListEntry, error) {
 	}
 	out := make([]domain.ListEntry, 0, len(records))
 	for _, r := range records {
-		out = append(out, domain.ListEntry{ItemID: r.GetString("item"), AddedAt: at(r, "added_at"), Done: r.GetBool("done")})
+		out = append(out, domain.ListEntry{ItemID: r.GetString("item"), ProductID: r.GetString("product"), AddedAt: at(r, "added_at"), Done: r.GetBool("done")})
 	}
 	return out, nil
 }
@@ -636,6 +705,7 @@ func (s ShoppingList) Put(_ context.Context, entry domain.ListEntry) error {
 	if err != nil {
 		return err
 	}
+	record.Set("product", entry.ProductID)
 	record.Set("added_at", entry.AddedAt.UTC())
 	record.Set("done", entry.Done)
 	return s.App.Save(record)

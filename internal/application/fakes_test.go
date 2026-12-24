@@ -19,6 +19,7 @@ type store struct {
 	pdfs     map[string]string
 	imports  []domain.MailImport
 	items    []domain.Item
+	products []domain.Product
 	labels   map[string]string
 	signals  []domain.Signal
 	entries  []domain.ListEntry
@@ -32,6 +33,7 @@ type (
 	fakeImports  struct{ *store }
 	fakeItems    struct{ *store }
 	fakeLabels   struct{ *store }
+	fakeProducts struct{ *store }
 	fakeSignals  struct{ *store }
 	fakeList     struct{ *store }
 	fakeScans    struct{ *store }
@@ -138,6 +140,23 @@ func (f fakeLabels) List(context.Context) (map[string]string, error) { return f.
 func (f fakeLabels) Assign(_ context.Context, label, id string) error {
 	f.labels[label] = id
 	return nil
+}
+func (f fakeLabels) Forget(_ context.Context, r domain.Removal) error {
+	for _, label := range r.Labels {
+		delete(f.labels, label)
+	}
+	f.store.products = slices.DeleteFunc(f.products, func(p domain.Product) bool { return slices.Contains(r.ProductIDs, p.ID) })
+	f.store.items = slices.DeleteFunc(f.items, func(i domain.Item) bool { return slices.Contains(r.ItemIDs, i.ID) })
+	return nil
+}
+
+func (f fakeProducts) List(context.Context) ([]domain.Product, error) {
+	return slices.Clone(f.products), nil
+}
+func (f fakeProducts) Save(_ context.Context, p domain.Product) (domain.Product, error) {
+	p.ID = "product " + p.Name
+	f.store.products = append(f.store.products, p)
+	return p, nil
 }
 
 func (f fakeSignals) List(context.Context) ([]domain.Signal, error) { return f.signals, nil }
@@ -284,13 +303,14 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 		archived: map[string]domain.ArchivedReceipt{}, pdfs: map[string]string{}}
 	h := &house{store: s, clock: &fakeClock{now: day(today).Add(time.Hour)},
 		reader: &fakeReader{version: 1, receipts: map[string]domain.Receipt{}}, mailbox: &fakeMailbox{}}
-	settle := NewSettleList(fakeList{s}, fakeReceipts{s}, fakeLabels{s})
+	purchases := Purchases{Receipts: fakeReceipts{s}, Labels: fakeLabels{s}, Products: fakeProducts{s}}
+	settle := NewSettleList(fakeList{s}, purchases)
 	h.importer = NewImportReceipts(h.reader, fakeReceipts{s}, fakeReceipts{s}, fakeImports{s}, settle, h.clock)
 	h.collect = NewCollect(h.mailbox, h.importer, fakeScans{s}, h.clock)
-	h.pantry = NewPantry(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, fakeSignals{s}, fakeList{s}, h.clock)
-	h.shopping = NewShopping(fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
-	h.sorting = NewSorting(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, settle)
-	h.insights = NewInsights(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, fakeSignals{s}, h.clock)
+	h.pantry = NewPantry(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
+	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
+	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
+	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, h.clock)
 	return h
 }
 

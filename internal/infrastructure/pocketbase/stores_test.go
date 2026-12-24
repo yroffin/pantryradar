@@ -78,21 +78,38 @@ func TestItemsLabelsListAndSignals(t *testing.T) {
 	must(t, err)
 
 	labels := Labels{App: app}
-	must(t, labels.Assign(ctx, "BEURRE", butter.ID))
+	products := Products{App: app}
+	soft, err := products.Save(ctx, domain.Product{Name: "beurre doux 250g", ItemID: butter.ID})
+	must(t, err)
+	if _, err := products.Save(ctx, domain.Product{Name: "BEURRE DOUX 250G", ItemID: butter.ID}); err == nil {
+		t.Error("two products cannot share a name")
+	}
+	if _, err := products.Save(ctx, domain.Product{Name: "sans famille"}); err == nil {
+		t.Error("a product needs a family")
+	}
+	must(t, labels.Assign(ctx, "BEURRE", soft.ID))
 	must(t, labels.Assign(ctx, "SAC", ""))
 	links, err := labels.List(ctx)
 	must(t, err)
-	if links["BEURRE"] != butter.ID || len(links) != 2 {
+	if links["BEURRE"] != soft.ID || len(links) != 2 {
 		t.Errorf("got %v", links)
 	}
 
 	list := ShoppingList{App: app}
 	must(t, list.Put(ctx, domain.ListEntry{ItemID: butter.ID, AddedAt: time.Now()}))
-	must(t, list.Put(ctx, domain.ListEntry{ItemID: butter.ID, AddedAt: time.Now(), Done: true}))
+	must(t, list.Put(ctx, domain.ListEntry{ItemID: butter.ID, ProductID: soft.ID, AddedAt: time.Now(), Done: true}))
 	entries, err := list.List(ctx)
 	must(t, err)
-	if len(entries) != 1 || !entries[0].Done {
+	if len(entries) != 1 || !entries[0].Done || entries[0].ProductID != soft.ID {
 		t.Errorf("got %+v", entries)
+	}
+	must(t, labels.Forget(ctx, domain.Removal{Labels: []string{"BEURRE", "GHOST"}, ProductIDs: []string{soft.ID}}))
+	links, err = labels.List(ctx)
+	must(t, err)
+	entries, err = list.List(ctx)
+	must(t, err)
+	if len(links) != 1 || len(entries) != 1 || entries[0].ProductID != "" {
+		t.Errorf("the entry outlives its product: %v, %+v", links, entries)
 	}
 	must(t, list.Remove(ctx, butter.ID))
 	must(t, list.Remove(ctx, butter.ID))

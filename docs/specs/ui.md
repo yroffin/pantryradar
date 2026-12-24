@@ -8,11 +8,15 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   Administration.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
   "J'en ai encore". A card leaves once its answer is saved.
-- **Liste** (`/liste`): add by name, check, remove, copy as text.
+- **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price, signals, kind,
-  name, duration, labels.
-- **Ranger** (`/ranger`): one label at a time, with the names already used.
+- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
+  product, signals, kind, name, duration, products with their labels. "Refaire" sends the labels of a
+  product, or one of them, back to Ranger, which opens on it.
+- **Ranger** (`/ranger`): one label at a time, with its product and family already filled in: one tap
+  sorts it. It tells the words to check and whether a product is created or joined. The products
+  already followed fill both fields when tapped, without sorting. What a person typed survives a
+  refresh. The ignored labels are at the bottom, with "Refaire".
 - **Administration** (`/administration`): the button that collects the receipts, the outcome of the
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the
   last 20 collections.

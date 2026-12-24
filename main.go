@@ -124,17 +124,20 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 	items, labels := store.Items{App: app}, store.Labels{App: app}
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
 	now := clock.System{}
-	settle := application.NewSettleList(list, receipts, labels)
+	products := store.Products{App: app}
+	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
+	settle := application.NewSettleList(list, purchases)
 	importer := application.NewImportReceipts(uticket.Reader{Location: now.Location()}, receipts, receipts, imports, settle, now)
 	return httpapi.API{
-		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
-		Shopping: application.NewShopping(items, list, signals, now),
-		Sorting:  application.NewSorting(receipts, items, labels, settle),
-		Insights: application.NewInsights(receipts, items, labels, signals, now),
+		Pantry:   application.NewPantry(purchases, items, signals, list, now),
+		Shopping: application.NewShopping(purchases, items, list, signals, now),
+		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
+		Insights: application.NewInsights(purchases, items, signals, now),
 		Import:   importer,
 		Collect:  application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),
 		Items:    items,
+		Products: products,
 		Imports:  imports,
 		Users:    store.UsersCollection,
 	}

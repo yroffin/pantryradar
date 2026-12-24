@@ -29,6 +29,8 @@ export interface Shelf {
 
 export interface ListEntry {
   item: Item
+  /** The product asked for, else the usual one. It may be empty. */
+  product: string
   done: boolean
 }
 
@@ -37,16 +39,35 @@ export interface LabelUse {
   department: string
   count: number
   last: string
+  /** The names suggested; empty when the label holds no word. */
+  product: string
+  family: string
+  /** Words of the product that may be cut short. */
+  toCheck: string[]
+  similar: Followed[]
+}
+
+/** A product already followed, with the name of its family. */
+export interface Followed {
+  product: string
+  family: string
+}
+
+export interface ProductInsight {
+  id: string
+  name: string
+  labels: string[]
+  perKilo: boolean
+  prices: { on: string; cents: number }[]
 }
 
 export interface Insight {
   shelf: Shelf
   trend: '' | 'faster' | 'slower'
+  /** In packs of the usual product. */
   bought: { on: string; quantity: number }[]
-  priceLabel: string
-  perKilo: boolean
-  prices: { on: string; cents: number }[]
-  labels: string[]
+  /** The usual one first. */
+  products: ProductInsight[]
 }
 
 export interface Amount {
@@ -173,8 +194,11 @@ export const api = {
   check: (itemId: string, done: boolean) => send<void>('PATCH', `list/${id(itemId)}`, { done }),
   remove: (itemId: string) => send<void>('DELETE', `list/${id(itemId)}`),
   labels: () => send<LabelUse[]>('GET', 'labels'),
-  assign: (label: string, name: string) => send<Item>('POST', 'labels', { label, name }),
+  products: () => send<Followed[]>('GET', 'products'),
+  assign: (label: string, product: string, family: string) => send<void>('POST', 'labels', { label, product, family }),
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
+  ignoredLabels: () => send<string[]>('GET', 'labels/ignored'),
+  forget: (labels: string[]) => send<void>('POST', 'labels/forget', { labels }),
   overview: () => send<Overview>('GET', 'overview'),
   imports: () => send<{ last: string; failed: MailTrace[] }>('GET', 'imports'),
   receipts: () => send<Receipt[]>('GET', 'receipts'),

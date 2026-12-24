@@ -21,10 +21,10 @@ const (
 	trendRatio = 0.25
 )
 
-// Purchase is a quantity bought on a day.
+// Purchase is a quantity bought on a day, in packs of the usual product (see InPacks).
 type Purchase struct {
 	On       Day
-	Quantity int
+	Quantity float64
 }
 
 // Status sums up the stock of an item.
@@ -75,7 +75,9 @@ func MergeDays(purchases []Purchase) []Purchase {
 	slices.SortStableFunc(sorted, func(a, b Purchase) int { return int(a.On - b.On) })
 	var merged []Purchase
 	for _, p := range sorted {
-		p.Quantity = max(1, p.Quantity)
+		if p.Quantity <= 0 {
+			p.Quantity = 1
+		}
 		if n := len(merged); n > 0 && merged[n-1].On == p.On {
 			merged[n-1].Quantity += p.Quantity
 			continue
@@ -145,7 +147,7 @@ func NewForecast(item Item, purchases []Purchase, signals []DatedSignal, today D
 		p := all[len(all)-1]
 		last = p.On
 		f.LastPurchase = &p.On
-		full = unit * float64(p.Quantity)
+		full = unit * p.Quantity
 	}
 	runOut, estimated := last, false
 	if known && f.LastPurchase != nil {
@@ -204,7 +206,7 @@ func NewForecast(item Item, purchases []Purchase, signals []DatedSignal, today D
 func gaps(merged []Purchase) []float64 {
 	var out []float64
 	for i := 1; i < len(merged); i++ {
-		out = append(out, float64(merged[i].On-merged[i-1].On)/float64(merged[i-1].Quantity))
+		out = append(out, float64(merged[i].On-merged[i-1].On)/merged[i-1].Quantity)
 	}
 	return out
 }

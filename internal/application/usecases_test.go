@@ -20,9 +20,12 @@ func must(t *testing.T, err error) {
 
 func TestAReceiptEmptiesTheListOfWhatWasBoughtSince(t *testing.T) {
 	h := newHouse(10)
-	butter, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "Beurre", Kind: domain.KindCyclic})
-	coffee, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "Café", Kind: domain.KindCyclic})
-	h.labels["BEURRE"], h.labels["CAFE"] = butter.ID, coffee.ID
+	butter, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "beurre", Kind: domain.KindCyclic})
+	coffee, _ := fakeItems{h.store}.Save(ctx, domain.Item{Name: "café", Kind: domain.KindCyclic})
+	for label, item := range map[string]domain.Item{"BEURRE": butter, "CAFE": coffee} {
+		p, _ := fakeProducts{h.store}.Save(ctx, domain.Product{Name: item.Name + " 250g", ItemID: item.ID})
+		h.labels[label] = p.ID
+	}
 	must(t, h.shopping.Add(ctx, butter.ID))
 	must(t, h.shopping.Add(ctx, coffee.ID))
 
@@ -31,7 +34,7 @@ func TestAReceiptEmptiesTheListOfWhatWasBoughtSince(t *testing.T) {
 	h.scan(t)
 	list, err := h.shopping.List(ctx)
 	must(t, err)
-	if len(list) != 1 || list[0].Item.Name != "Beurre" {
+	if len(list) != 1 || list[0].Item.Name != "beurre" {
 		t.Errorf("got %+v", list)
 	}
 }
@@ -44,7 +47,7 @@ func TestSortingALabelLateStillSettlesTheList(t *testing.T) {
 	if len(h.entries) != 1 {
 		t.Fatal("the label is not sorted yet: the entry stays")
 	}
-	_, err := h.sorting.Assign(ctx, "MOUTARDE 370G", "moutarde")
+	_, err := h.sorting.Assign(ctx, "MOUTARDE 370G", "moutarde 370g", "moutarde")
 	must(t, err)
 	if len(h.entries) != 0 || len(h.items) != 1 {
 		t.Errorf("entries %v, items %v", h.entries, h.items)
@@ -59,26 +62,29 @@ func TestSorting(t *testing.T) {
 		t.Fatalf("got %+v", uses)
 	}
 	must(t, h.sorting.Ignore(ctx, "SAC"))
-	_, err = h.sorting.Assign(ctx, "OEUFS", "  Œufs  ")
+	_, err = h.sorting.Assign(ctx, "OEUFS", "  Œufs  X6 ", "Œufs ")
 	must(t, err)
 	uses, err = h.sorting.Unsorted(ctx)
 	must(t, err)
-	if len(uses) != 0 || h.items[0].Name != "Œufs" {
+	if len(uses) != 0 || h.items[0].Name != "œufs" || h.products[0].Name != "œufs x6" {
 		t.Errorf("got %+v, %+v", uses, h.items)
 	}
-	if _, err := h.sorting.Assign(ctx, "INCONNU", "X"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := h.sorting.Assign(ctx, "INCONNU", "X", "X"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a label never printed must be refused, got %v", err)
 	}
 	var invalid domain.InvalidError
-	if _, err := h.sorting.Assign(ctx, "SAC", " "); !errors.As(err, &invalid) {
+	if _, err := h.sorting.Assign(ctx, "SAC", " ", "sac"); !errors.As(err, &invalid) {
 		t.Errorf("an empty name must be refused, got %v", err)
+	}
+	if _, err := h.sorting.Assign(ctx, "SAC", "sac cabas", " "); !errors.As(err, &invalid) || len(h.products) != 1 {
+		t.Errorf("a product needs a family, got %v", err)
 	}
 }
 
 func TestTwoLabelsMakeOneRhythm(t *testing.T) {
 	h := newHouse(56, receipt(0, "BEURRE A"), receipt(20, "BEURRE B"), receipt(40, "BEURRE A"))
 	for _, l := range []string{"BEURRE A", "BEURRE B"} {
-		_, err := h.sorting.Assign(ctx, l, "Beurre")
+		_, err := h.sorting.Assign(ctx, l, l, "Beurre")
 		must(t, err)
 	}
 	shelves, err := h.pantry.Shelves(ctx)
@@ -96,9 +102,9 @@ func TestTwoLabelsMakeOneRhythm(t *testing.T) {
 
 func TestStillHaveSilencesTheReview(t *testing.T) {
 	h := newHouse(56, receipt(0, "BEURRE"), receipt(20, "BEURRE"), receipt(40, "BEURRE"))
-	item, err := h.sorting.Assign(ctx, "BEURRE", "Beurre")
+	product, err := h.sorting.Assign(ctx, "BEURRE", "beurre 250g", "beurre")
 	must(t, err)
-	must(t, h.shopping.Tell(ctx, item.ID, domain.SignalStillHave))
+	must(t, h.shopping.Tell(ctx, product.ItemID, domain.SignalStillHave))
 	shelves, err := h.pantry.Shelves(ctx)
 	must(t, err)
 	if shelves[0].Review {
@@ -135,7 +141,7 @@ func TestListChecks(t *testing.T) {
 	must(t, h.shopping.SetDone(ctx, h.items[0].ID, true))
 	list, err := h.shopping.List(ctx)
 	must(t, err)
-	if list[0].Item.Name != "Pain" || !list[1].Done {
+	if list[0].Item.Name != "pain" || !list[1].Done {
 		t.Errorf("checked entries go last: %+v", list)
 	}
 	if err := h.shopping.SetDone(ctx, "ghost", true); !errors.Is(err, domain.ErrNotFound) {
@@ -164,12 +170,12 @@ func TestOverview(t *testing.T) {
 func TestItemInsightFollowsThePriceOfOneProduct(t *testing.T) {
 	h := newHouse(50, receipt(0, "BEURRE A"), receipt(20, "BEURRE B"), receipt(40, "BEURRE A"))
 	for _, l := range []string{"BEURRE A", "BEURRE B"} {
-		_, err := h.sorting.Assign(ctx, l, "Beurre")
+		_, err := h.sorting.Assign(ctx, l, l, "Beurre")
 		must(t, err)
 	}
 	i, err := h.insights.Item(ctx, h.items[0].ID)
 	must(t, err)
-	if i.PriceLabel != "BEURRE A" || len(i.Prices) != 2 || len(i.Bought) != 3 {
+	if len(i.Products) != 2 || i.Products[0].Name != "beurre a" || len(i.Products[0].Prices) != 2 || len(i.Products[1].Prices) != 1 || len(i.Bought) != 3 {
 		t.Errorf("got %+v", i)
 	}
 }

@@ -24,6 +24,7 @@ type API struct {
 	Collect  *application.Collect
 	Archive  *application.Archive
 	Items    domain.Items
+	Products domain.Products
 	Imports  domain.Imports
 	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
 	ScanMaxDays int
@@ -57,7 +58,10 @@ func (a API) Register(se *core.ServeEvent) {
 	g.POST("/list", a.addToList)
 	g.PATCH("/list/{id}", a.checkEntry)
 	g.DELETE("/list/{id}", a.removeFromList)
+	g.GET("/products", a.products)
 	g.GET("/labels", a.labels)
+	g.GET("/labels/ignored", a.ignoredLabels)
+	g.POST("/labels/forget", a.forgetLabels)
 	g.POST("/labels", a.sortLabel)
 	g.GET("/overview", a.overview)
 	g.GET("/imports", a.imports)
@@ -169,13 +173,14 @@ func (a API) signal(e *core.RequestEvent) error {
 
 func (a API) list(e *core.RequestEvent) error {
 	type entry struct {
-		Item itemJSON `json:"item"`
-		Done bool     `json:"done"`
+		Item    itemJSON `json:"item"`
+		Product string   `json:"product"`
+		Done    bool     `json:"done"`
 	}
 	entries, err := a.Shopping.List(e.Request.Context())
 	out := make([]entry, 0, len(entries))
 	for _, l := range entries {
-		out = append(out, entry{Item: toItem(l.Item), Done: l.Done})
+		out = append(out, entry{Item: toItem(l.Item), Product: l.Product, Done: l.Done})
 	}
 	return answer(e, out, err)
 }
@@ -209,26 +214,64 @@ func (a API) removeFromList(e *core.RequestEvent) error {
 	return answer(e, nil, a.Shopping.Remove(e.Request.Context(), e.Request.PathValue("id")))
 }
 
-func (a API) labels(e *core.RequestEvent) error {
-	type use struct {
-		Label      string `json:"label"`
-		Department string `json:"department"`
-		Count      int    `json:"count"`
-		Last       string `json:"last"`
+// followedJSON is a product with the name of its family.
+type followedJSON struct {
+	Product string `json:"product"`
+	Family  string `json:"family"`
+}
+
+func (a API) products(e *core.RequestEvent) error {
+	items, err := a.Items.List(e.Request.Context())
+	if err != nil {
+		return answer(e, nil, err)
 	}
-	uses, err := a.Sorting.Unsorted(e.Request.Context())
-	out := make([]use, 0, len(uses))
-	for _, u := range uses {
-		out = append(out, use{Label: u.Label, Department: u.Department, Count: u.Count, Last: u.Last.Format(time.RFC3339)})
+	families := make(map[string]string, len(items))
+	for _, i := range items {
+		families[i.ID] = i.Name
+	}
+	products, err := a.Products.List(e.Request.Context())
+	out := make([]followedJSON, 0, len(products))
+	for _, p := range products {
+		out = append(out, followedJSON{Product: p.Name, Family: families[p.ItemID]})
 	}
 	return answer(e, out, err)
 }
 
+func (a API) labels(e *core.RequestEvent) error {
+	type use struct {
+		Label      string         `json:"label"`
+		Department string         `json:"department"`
+		Count      int            `json:"count"`
+		Last       string         `json:"last"`
+		Product    string         `json:"product"`
+		Family     string         `json:"family"`
+		ToCheck    []string       `json:"toCheck"`
+		Similar    []followedJSON `json:"similar"`
+	}
+	uses, err := a.Sorting.Unsorted(e.Request.Context())
+	out := make([]use, 0, len(uses))
+	for _, u := range uses {
+		similar := make([]followedJSON, 0, len(u.Similar))
+		for _, s := range u.Similar {
+			similar = append(similar, followedJSON{Product: s.Product, Family: s.Family})
+		}
+		out = append(out, use{Label: u.Label, Department: u.Department, Count: u.Count, Last: u.Last.Format(time.RFC3339),
+			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), Similar: similar})
+	}
+	return answer(e, out, err)
+}
+
+func (a API) ignoredLabels(e *core.RequestEvent) error {
+	labels, err := a.Sorting.Ignored(e.Request.Context())
+	return answer(e, labels, err)
+}
+
 func (a API) sortLabel(e *core.RequestEvent) error {
 	var in struct {
-		Label  string `json:"label"`
-		Name   string `json:"name"`
-		Ignore bool   `json:"ignore"`
+		Label   string `json:"label"`
+		Product string `json:"product"`
+		Family  string `json:"family"`
+		Ignore  bool   `json:"ignore"`
 	}
 	if err := e.BindBody(&in); err != nil {
 		return e.BadRequestError("", err)
@@ -236,18 +279,36 @@ func (a API) sortLabel(e *core.RequestEvent) error {
 	if in.Ignore {
 		return answer(e, nil, a.Sorting.Ignore(e.Request.Context(), in.Label))
 	}
-	item, err := a.Sorting.Assign(e.Request.Context(), in.Label, in.Name)
-	return answer(e, toItem(item), err)
+	_, err := a.Sorting.Assign(e.Request.Context(), in.Label, in.Product, in.Family)
+	return answer(e, nil, err)
+}
+
+func (a API) forgetLabels(e *core.RequestEvent) error {
+	var in struct {
+		Labels []string `json:"labels"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	return answer(e, nil, a.Sorting.Forget(e.Request.Context(), in.Labels))
 }
 
 func (a API) itemInsight(e *core.RequestEvent) error {
 	type bought struct {
-		On       string `json:"on"`
-		Quantity int    `json:"quantity"`
+		On string `json:"on"`
+		// Quantity is in packs of the usual product.
+		Quantity float64 `json:"quantity"`
 	}
 	type price struct {
 		On    string `json:"on"`
 		Cents int    `json:"cents"`
+	}
+	type product struct {
+		ID      string   `json:"id"`
+		Name    string   `json:"name"`
+		Labels  []string `json:"labels"`
+		PerKilo bool     `json:"perKilo"`
+		Prices  []price  `json:"prices"`
 	}
 	i, err := a.Insights.Item(e.Request.Context(), e.Request.PathValue("id"))
 	if err != nil {
@@ -257,13 +318,17 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 	for _, p := range i.Bought {
 		purchases = append(purchases, bought{On: p.On.String(), Quantity: p.Quantity})
 	}
-	prices := make([]price, 0, len(i.Prices))
-	for _, p := range i.Prices {
-		prices = append(prices, price{On: p.On.String(), Cents: p.Cents})
+	products := make([]product, 0, len(i.Products))
+	for _, p := range i.Products {
+		prices := make([]price, 0, len(p.Prices))
+		for _, at := range p.Prices {
+			prices = append(prices, price{On: at.On.String(), Cents: at.Cents})
+		}
+		products = append(products, product{ID: p.ID, Name: p.Name, Labels: p.Labels, PerKilo: p.PerKilo, Prices: prices})
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend), "bought": purchases,
-		"priceLabel": i.PriceLabel, "perKilo": i.PerKilo, "prices": prices, "labels": i.Labels,
+		"products": products,
 	})
 }
 

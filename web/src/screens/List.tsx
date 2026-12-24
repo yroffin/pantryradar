@@ -8,6 +8,7 @@ import { Button, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../
 export function List() {
   const list = useQuery({ queryKey: ['list'], queryFn: api.list })
   const items = useQuery({ queryKey: ['items'], queryFn: api.items })
+  const products = useQuery({ queryKey: ['products'], queryFn: api.products })
   const [name, setName] = useState('')
   const [copied, setCopied] = useState(false)
   const add = useMutation({ mutationFn: api.addByName, onSuccess: () => setName('') })
@@ -22,7 +23,7 @@ export function List() {
     if (name.trim()) add.mutate(name)
   }
   const copy = async () => {
-    await navigator.clipboard.writeText(left.map((e) => e.item.name).join('\n'))
+    await navigator.clipboard.writeText(left.map((e) => t.list.line(e.item.name, e.product)).join('\n'))
     setCopied(true)
   }
   return (
@@ -30,7 +31,9 @@ export function List() {
       <h1>{t.list.title(left.length)}</h1>
       <form onSubmit={submit} className="flex gap-2">
         <input className={fieldClass} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t.list.placeholder} aria-label={t.list.placeholder} list="items" enterKeyHint="done" autoComplete="off" />
-        <datalist id="items">{items.data?.map((i) => <option key={i.id} value={i.name} />)}</datalist>
+        <datalist id="items">
+          {[...new Set([...(items.data ?? []).map((i) => i.name), ...(products.data ?? []).map((p) => p.product)])].map((n) => <option key={n} value={n} />)}
+        </datalist>
         <Button type="submit" disabled={add.isPending}>{t.list.add}</Button>
       </form>
       <Problem show={add.isError || check.isError || remove.isError} />
@@ -40,14 +43,17 @@ export function List() {
         <>
           <ul className="border-t-3 border-cobalt">
             <AnimatePresence initial={false}>
-              {list.data.map(({ item, done }) => (
+              {list.data.map(({ item, product, done }) => (
                 <motion.li key={item.id} layout="position" exit={{ opacity: 0 }} className="flex items-center border-b border-mist">
                   <label className="flex min-h-14 flex-1 cursor-pointer items-center gap-4 text-lg">
                     <input type="checkbox" className="peer sr-only" checked={done} onChange={(e) => check.mutate({ id: item.id, done: e.target.checked })} />
                     <span className="grid size-7 place-items-center rounded-lg text-transparent ring-2 ring-cobalt ring-inset peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt">
                       <Icon name="check" size={18} />
                     </span>
-                    <span className={done ? 'text-slate line-through' : 'font-semibold'}>{item.name}</span>
+                    <span className="min-w-0 py-2 leading-tight">
+                      <span className={`block break-words ${done ? 'text-slate line-through' : 'font-semibold'}`}>{item.name}</span>
+                      {product && product !== item.name && <span className="block text-base break-words text-slate">{product}</span>}
+                    </span>
                   </label>
                   <button type="button" className="grid size-12 place-items-center text-slate" aria-label={t.list.remove(item.name)} onClick={() => remove.mutate(item.id)}>
                     <Icon name="close" size={18} />

@@ -50,31 +50,35 @@ type ItemInsight struct {
 	domain.Forecast
 	Trend  domain.Trend
 	Bought []domain.Purchase
-	// PriceLabel is the most bought label: prices of different products do not compare.
-	PriceLabel string
-	PerKilo    bool
-	Prices     []PricePoint
-	Labels     []string
+	// Products are those bought, the usual one first.
+	Products []ProductInsight
+}
+
+// ProductInsight is the price of a product, with the labels it comes from. Prices of
+// different products do not compare.
+type ProductInsight struct {
+	domain.Product
+	Labels  []string
+	PerKilo bool
+	Prices  []PricePoint
 }
 
 // Insights analyses the purchases.
 type Insights struct {
-	receipts domain.Receipts
-	items    domain.Items
-	labels   domain.Labels
-	signals  domain.Signals
-	clock    domain.Clock
+	purchases Purchases
+	items     domain.Items
+	signals   domain.Signals
+	clock     domain.Clock
 }
 
 // NewInsights builds the use case.
-func NewInsights(receipts domain.Receipts, items domain.Items, labels domain.Labels, signals domain.Signals,
-	clock domain.Clock) *Insights {
-	return &Insights{receipts: receipts, items: items, labels: labels, signals: signals, clock: clock}
+func NewInsights(purchases Purchases, items domain.Items, signals domain.Signals, clock domain.Clock) *Insights {
+	return &Insights{purchases: purchases, items: items, signals: signals, clock: clock}
 }
 
 // Overview sums up the receipts: averages over 90 days, spending over 6 months.
 func (u *Insights) Overview(ctx context.Context) (Overview, error) {
-	receipts, err := u.receipts.List(ctx)
+	receipts, err := u.purchases.Receipts.List(ctx)
 	if err != nil {
 		return Overview{}, err
 	}
@@ -133,7 +137,7 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 	if err != nil {
 		return ItemInsight{}, err
 	}
-	h, err := loadHistory(ctx, u.receipts, u.labels)
+	h, err := u.purchases.load(ctx)
 	if err != nil {
 		return ItemInsight{}, err
 	}
@@ -147,25 +151,30 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 		Forecast: domain.NewForecast(item, purchases, dated(signals, itemID, u.clock), domain.DayOf(u.clock.Now(), loc)),
 		Trend:    domain.TrendOf(purchases),
 		Bought:   domain.MergeDays(purchases),
-		Prices:   []PricePoint{},
-		Labels:   []string{},
+		Products: []ProductInsight{},
 	}
-	counts := map[string]int{}
-	for _, l := range h.byItem[itemID] {
-		if counts[l.Label] == 0 {
-			insight.Labels = append(insight.Labels, l.Label)
-		}
-		counts[l.Label]++
-		if counts[l.Label] > counts[insight.PriceLabel] {
-			insight.PriceLabel = l.Label
-		}
-	}
-	slices.Sort(insight.Labels)
-	for _, l := range h.byItem[itemID] {
-		if l.Label == insight.PriceLabel {
-			insight.PerKilo = l.WeightGrams > 0
-			insight.Prices = append(insight.Prices, PricePoint{On: domain.DayOf(l.At, loc), Cents: l.UnitPriceCents()})
-		}
+	for _, id := range domain.RankProducts(h.lines(itemID, loc)) {
+		insight.Products = append(insight.Products, productInsight(id, h.byItem[itemID], loc))
 	}
 	return insight, nil
+}
+
+func productInsight(id string, lines []boughtLine, loc *time.Location) ProductInsight {
+	out := ProductInsight{Labels: []string{}, Prices: []PricePoint{}}
+	for _, l := range lines {
+		if l.Product.ID != id {
+			continue
+		}
+		out.Product = l.Product
+		if !slices.Contains(out.Labels, l.Label) {
+			out.Labels = append(out.Labels, l.Label)
+		}
+		// A price per piece and a price per kilogram do not compare: the latest kind wins.
+		if weighed := l.WeightGrams > 0; weighed != out.PerKilo {
+			out.PerKilo, out.Prices = weighed, []PricePoint{}
+		}
+		out.Prices = append(out.Prices, PricePoint{On: domain.DayOf(l.At, loc), Cents: l.UnitPriceCents()})
+	}
+	slices.Sort(out.Labels)
+	return out
 }

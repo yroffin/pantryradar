@@ -61,7 +61,27 @@
   pieces, a receipt that is not a sale.
 
 ## Labels
-- A label is linked to one item, or ignored (a carrier bag). Several labels may share an item.
+- A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
 - Unsorted labels are listed with their department and number of purchases, the most bought
-  first.
-- Sorting a label takes the name of an item, whatever the case, and creates it when needed.
+  first, and with the names suggested for them.
+- Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
+  the case and accents, or created. A product already there keeps its family.
+- `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
+  No receipt changes. A product left without label is deleted. So is its family when it has no other
+  product, unless a person put something in it: a place on the list, a signal, a kind, a duration.
+
+## Names read in labels
+- The name of a product is made of the words of its label, in printed order, then its quantity in one
+  form: `x12`, `250g`, `1,5l`, `2x25cl`, `x6 300g`. The label itself never changes.
+- Brands and rates (`30%`) are kept. The final `(T)`, packaging and technical words are left out.
+- A vocabulary in the code spells out abbreviations and gives accents back. Some abbreviations
+  depend on the department.
+- A word it does not know is kept as printed. Followed by a dot, or with several meanings, it is told
+  as to check.
+- 60 characters at most: words are dropped from the end, never the quantity.
+- Suggested product: that of a sorted label giving the same name, else the name read.
+- Suggested family: that of the product; else of the same product in another quantity; else the
+  family whose words are all in the name; else the first word of the name, or two when the first is
+  too vague (sauce, pain). Linking words and numbers do not count.
+- The products of the suggested family, then those with the same first word, are given with it.
+- Suggestions are computed on each request. Ignored labels are not used.

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type SyntheticEvent } from 'react'
-import { useParams } from 'react-router'
-import { api, type Item, type Kind, type Signal } from '../api/client'
+import { useNavigate, useParams } from 'react-router'
+import { api, type Item, type Kind, type ProductInsight, type Signal } from '../api/client'
 import { plural, t } from '../i18n'
 import { PriceLine, Timeline } from '../ui/charts'
 import { Jar } from '../ui/Jar'
@@ -18,9 +18,7 @@ export function ItemPage() {
   })
   if (insight.isPending) return <Loading />
   if (insight.isError) return <Screen><BackLink to="/habitudes" /><Failure retry={() => void insight.refetch()} /></Screen>
-  const { shelf, trend, bought, prices, perKilo, labels } = insight.data
-  const [first, last] = [prices[0], prices.at(-1)]
-  const priceText = first && last && first !== last ? t.item.priceChange(first.cents, last.cents, first.on) : ''
+  const { shelf, trend, bought, products } = insight.data
   return (
     <Screen>
       <BackLink to="/" />
@@ -44,21 +42,84 @@ export function ItemPage() {
           <Timeline bought={bought} label={plural(bought.length, 'achat', 'achats')} />
         </section>
       )}
-      {priceText && (
-        <section className="flex flex-col gap-3">
-          <h2>{t.item.price} {perKilo ? t.item.perKilo : ''}</h2>
-          <p>{priceText}</p>
-          <PriceLine prices={prices} label={priceText} />
-        </section>
-      )}
+      <Prices products={products} />
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
-      {labels.length > 0 && (
-        <section>
-          <h2>{t.item.labels}</h2>
-          <ul className="mt-1 text-slate">{labels.map((l) => <li key={l}>{l}</li>)}</ul>
-        </section>
-      )}
+      {products.length > 0 && <Products products={products} />}
     </Screen>
+  )
+}
+
+const chip = 'flex min-h-11 items-center rounded-full px-4 ring-2 ring-mist ring-inset peer-checked:bg-butter peer-checked:font-semibold peer-checked:ring-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-cobalt'
+
+/** The price of one product at a time: two sizes or two brands do not compare. */
+function Prices({ products }: { products: ProductInsight[] }) {
+  const [chosen, setChosen] = useState('')
+  const changes = products.flatMap((p) => {
+    const [first, last] = [p.prices[0], p.prices.at(-1)]
+    return first && last && first !== last ? [{ ...p, text: t.item.priceChange(first.cents, last.cents, first.on) }] : []
+  })
+  const shown = changes.find((p) => p.id === chosen) ?? changes[0]
+  if (!shown) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <h2>{t.item.price} {shown.perKilo ? t.item.perKilo : ''}</h2>
+      {changes.length > 1 ? (
+        <fieldset>
+          <legend className="sr-only">{t.item.productPrice}</legend>
+          <div className="flex flex-wrap gap-2">
+            {changes.map((p) => (
+              <label key={p.id} className="cursor-pointer">
+                <input type="radio" name="price" className="peer sr-only" checked={p.id === shown.id} onChange={() => setChosen(p.id)} />
+                <span className={chip}>{p.name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p className="text-slate">{shown.name}</p>
+      )}
+      <p>{shown.text}</p>
+      <PriceLine prices={shown.prices} label={shown.text} />
+    </section>
+  )
+}
+
+function Products({ products }: { products: ProductInsight[] }) {
+  const navigate = useNavigate()
+  const redo = useMutation({
+    mutationFn: async (labels: string[]) => {
+      await api.forget(labels)
+      // Before the queries refresh: the family of this page may be gone.
+      void navigate(`/ranger?libelle=${encodeURIComponent(labels[0] ?? '')}`)
+    },
+  })
+  const button = (name: string, labels: string[]) => (
+    <Button tone="quiet" className="shrink-0" disabled={redo.isPending} aria-label={t.sort.redoLabel(name)} onClick={() => redo.mutate(labels)}>{t.sort.redo}</Button>
+  )
+  return (
+    <section className="flex flex-col gap-2">
+      <h2>{t.item.products}</h2>
+      <p className="text-slate">{t.item.redoText}</p>
+      <ul>
+        {products.map((p) => (
+          <li key={p.id} className="border-b border-mist py-2">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 font-semibold break-words">{p.name}</span>
+              {button(p.name, p.labels)}
+            </div>
+            <ul className="text-slate">
+              {p.labels.map((l) => (
+                <li key={l} className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 text-sm break-words">{l}</span>
+                  {p.labels.length > 1 && button(l, [l])}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <Problem show={redo.isError} />
+    </section>
   )
 }
 
@@ -78,7 +139,7 @@ function Edit({ item }: { item: Item }) {
           {(Object.keys(t.item.kinds) as Kind[]).map((kind) => (
             <label key={kind} className="cursor-pointer">
               <input type="radio" name="kind" className="peer sr-only" checked={draft.kind === kind} onChange={() => setDraft({ ...draft, kind })} />
-              <span className="flex min-h-11 items-center rounded-full px-4 ring-2 ring-mist ring-inset peer-checked:bg-butter peer-checked:font-semibold peer-checked:ring-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-cobalt">{t.item.kinds[kind]}</span>
+              <span className={chip}>{t.item.kinds[kind]}</span>
             </label>
           ))}
         </div>

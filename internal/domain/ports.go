@@ -39,18 +39,36 @@ type Imports interface {
 	Source(ctx context.Context, id string, kind SourceKind) ([]byte, error)
 }
 
-// Items stores the generic products.
+// Items stores the families of products.
 type Items interface {
 	List(ctx context.Context) ([]Item, error)
 	// Save creates the item when its ID is empty, and returns it with its ID.
 	Save(ctx context.Context, item Item) (Item, error)
 }
 
-// Labels links receipt labels to items.
+// Products stores what is bought.
+type Products interface {
+	// List returns the products, by name.
+	List(ctx context.Context) ([]Product, error)
+	// Save creates the product when its ID is empty, and returns it with its ID.
+	Save(ctx context.Context, product Product) (Product, error)
+}
+
+// Labels links receipt labels to products.
 type Labels interface {
-	// List returns the item ID of each sorted label, "" for an ignored label.
+	// List returns the product ID of each sorted label, "" for an ignored label.
 	List(ctx context.Context) (map[string]string, error)
-	Assign(ctx context.Context, label, itemID string) error
+	Assign(ctx context.Context, label, productID string) error
+	// Forget undoes links, all or nothing.
+	Forget(ctx context.Context, removal Removal) error
+}
+
+// Removal is what goes when labels are sorted again: their links, and the products and
+// families that nothing uses any more.
+type Removal struct {
+	Labels     []string
+	ProductIDs []string
+	ItemIDs    []string
 }
 
 // Signals stores what people say about the stock.

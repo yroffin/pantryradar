@@ -3,36 +3,47 @@ package application
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/yroffin/placard/internal/domain"
 )
 
-// Sorting links the labels printed on receipts to the items of the household.
+// Sorting links the labels printed on receipts to the products of the household, and the
+// products to its items.
 type Sorting struct {
-	receipts domain.Receipts
-	items    domain.Items
-	labels   domain.Labels
-	settle   *SettleList
+	purchases Purchases
+	items     domain.Items
+	signals   domain.Signals
+	list      domain.ShoppingList
+	settle    *SettleList
 }
 
 // NewSorting builds the use case.
-func NewSorting(receipts domain.Receipts, items domain.Items, labels domain.Labels, settle *SettleList) *Sorting {
-	return &Sorting{receipts: receipts, items: items, labels: labels, settle: settle}
+func NewSorting(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
+	settle *SettleList) *Sorting {
+	return &Sorting{purchases: purchases, items: items, signals: signals, list: list, settle: settle}
 }
 
-// Unsorted returns the labels linked to no item yet, the most bought first.
-func (u *Sorting) Unsorted(ctx context.Context) ([]domain.LabelUse, error) {
-	h, err := loadHistory(ctx, u.receipts, u.labels)
+// Unsorted is a label waiting for its names, with those proposed.
+type Unsorted struct {
+	domain.LabelUse
+	domain.Suggestion
+}
+
+// Unsorted returns the labels linked to no product yet, the most bought first.
+func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items, err := u.items.List(ctx)
 	if err != nil {
 		return nil, err
 	}
 	uses := map[string]*domain.LabelUse{}
 	for _, r := range h.receipts {
 		for _, l := range r.Lines {
-			if _, sorted := h.labels[l.Label]; sorted {
-				continue
-			}
 			use, ok := uses[l.Label]
 			if !ok {
 				use = &domain.LabelUse{Label: l.Label}
@@ -42,39 +53,178 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]domain.LabelUse, error) {
 			use.Department, use.Last = l.Department, r.PurchasedAt
 		}
 	}
-	out := []domain.LabelUse{}
-	for _, use := range uses {
-		out = append(out, *use)
+	var sorted []domain.SortedLabel
+	for _, label := range slices.Sorted(maps.Keys(h.labels)) {
+		if id := h.labels[label]; id != "" {
+			department := ""
+			if use, ok := uses[label]; ok {
+				department = use.Department
+			}
+			sorted = append(sorted, domain.SortedLabel{Label: label, Department: department, ProductID: id})
+		}
 	}
-	slices.SortFunc(out, func(a, b domain.LabelUse) int {
+	catalog := domain.NewCatalog(h.products, items, sorted)
+	out := []Unsorted{}
+	for _, use := range uses {
+		if _, done := h.labels[use.Label]; !done {
+			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(use.Label, use.Department)})
+		}
+	}
+	slices.SortFunc(out, func(a, b Unsorted) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
 	})
 	return out, nil
 }
 
-// Assign links a label to the item of this name, created when needed. It may correct
-// an earlier choice.
-func (u *Sorting) Assign(ctx context.Context, label, itemName string) (domain.Item, error) {
-	if err := u.checkLabel(ctx, label); err != nil {
-		return domain.Item{}, err
+// Ignored returns the labels set aside, by name.
+func (u *Sorting) Ignored(ctx context.Context) ([]string, error) {
+	links, err := u.purchases.Labels.List(ctx)
+	out := []string{}
+	for label, productID := range links {
+		if productID == "" {
+			out = append(out, label)
+		}
 	}
-	item, err := itemNamed(ctx, u.items, itemName)
+	slices.Sort(out)
+	return out, err
+}
+
+// Assign links a label to the product of this name, created when needed in the item of this
+// name. A product already there keeps its item. It may correct an earlier choice.
+func (u *Sorting) Assign(ctx context.Context, label, productName, itemName string) (domain.Product, error) {
+	if err := u.checkLabels(ctx, label); err != nil {
+		return domain.Product{}, err
+	}
+	product, err := u.productNamed(ctx, productName, itemName)
 	if err != nil {
-		return domain.Item{}, err
+		return domain.Product{}, err
 	}
-	if err := u.labels.Assign(ctx, label, item.ID); err != nil {
-		return domain.Item{}, err
+	if err := u.link(ctx, label, product.ID); err != nil {
+		return domain.Product{}, err
 	}
 	_, err = u.settle.Run(ctx)
-	return item, err
+	return product, err
 }
 
 // Ignore sets a label aside: a carrier bag, a one-off gift...
 func (u *Sorting) Ignore(ctx context.Context, label string) error {
-	if err := u.checkLabel(ctx, label); err != nil {
+	if err := u.checkLabels(ctx, label); err != nil {
 		return err
 	}
-	return u.labels.Assign(ctx, label, "")
+	return u.link(ctx, label, "")
+}
+
+// Forget sends labels back to those to sort, with what nothing uses any more. No receipt
+// changes: sorting them again gives everything back.
+func (u *Sorting) Forget(ctx context.Context, labels []string) error {
+	if len(labels) == 0 {
+		return domain.Invalid("no label given")
+	}
+	if err := u.checkLabels(ctx, labels...); err != nil {
+		return err
+	}
+	links, err := u.purchases.Labels.List(ctx)
+	if err != nil {
+		return err
+	}
+	removal, err := u.unused(ctx, links, labels)
+	if err != nil {
+		return err
+	}
+	removal.Labels = labels
+	return u.purchases.Labels.Forget(ctx, removal)
+}
+
+// link writes a link, then removes the product it leaves without label.
+func (u *Sorting) link(ctx context.Context, label, productID string) error {
+	links, err := u.purchases.Labels.List(ctx)
+	if err != nil {
+		return err
+	}
+	var removal domain.Removal
+	if before := links[label]; before != "" && before != productID {
+		if removal, err = u.unused(ctx, links, []string{label}); err != nil {
+			return err
+		}
+	}
+	if err := u.purchases.Labels.Assign(ctx, label, productID); err != nil || len(removal.ProductIDs) == 0 {
+		return err
+	}
+	return u.purchases.Labels.Forget(ctx, removal)
+}
+
+// unused finds the products that only have these labels, and the items that only have these
+// products and in which nobody put anything.
+func (u *Sorting) unused(ctx context.Context, links map[string]string, labels []string) (domain.Removal, error) {
+	var removal domain.Removal
+	for _, label := range labels {
+		id := links[label]
+		if id == "" || slices.Contains(removal.ProductIDs, id) {
+			continue
+		}
+		kept := false
+		for other, productID := range links {
+			kept = kept || productID == id && !slices.Contains(labels, other)
+		}
+		if !kept {
+			removal.ProductIDs = append(removal.ProductIDs, id)
+		}
+	}
+	products, err := u.purchases.Products.List(ctx)
+	if err != nil {
+		return removal, err
+	}
+	used, left := map[string]bool{}, map[string]bool{}
+	for _, p := range products {
+		if slices.Contains(removal.ProductIDs, p.ID) {
+			left[p.ItemID] = true
+		} else {
+			used[p.ItemID] = true
+		}
+	}
+	entries, err := u.list.List(ctx)
+	if err != nil {
+		return removal, err
+	}
+	for _, e := range entries {
+		used[e.ItemID] = true
+	}
+	signals, err := u.signals.List(ctx)
+	if err != nil {
+		return removal, err
+	}
+	for _, s := range signals {
+		used[s.ItemID] = true
+	}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return removal, err
+	}
+	for _, i := range items {
+		if left[i.ID] && !used[i.ID] && i.Untouched() {
+			removal.ItemIDs = append(removal.ItemIDs, i.ID)
+		}
+	}
+	return removal, nil
+}
+
+func (u *Sorting) productNamed(ctx context.Context, name, itemName string) (domain.Product, error) {
+	name, err := domain.CleanName(name)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	all, err := u.purchases.Products.List(ctx)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	if i := slices.IndexFunc(all, func(p domain.Product) bool { return domain.SameName(p.Name, name) }); i >= 0 {
+		return all[i], nil
+	}
+	item, err := itemNamed(ctx, u.items, itemName)
+	if err != nil {
+		return domain.Product{}, err
+	}
+	return u.purchases.Products.Save(ctx, domain.Product{Name: name, ItemID: item.ID})
 }
 
 // Update changes the name, the kind or the manual duration of an item.
@@ -96,15 +246,27 @@ func (u *Sorting) Update(ctx context.Context, item domain.Item) (domain.Item, er
 	return u.items.Save(ctx, item)
 }
 
-func (u *Sorting) checkLabel(ctx context.Context, label string) error {
-	receipts, err := u.receipts.List(ctx)
+// checkLabels refuses a label that was never printed. One already sorted is known, even when
+// its receipts are invalidated.
+func (u *Sorting) checkLabels(ctx context.Context, labels ...string) error {
+	links, err := u.purchases.Labels.List(ctx)
 	if err != nil {
 		return err
 	}
+	receipts, err := u.purchases.Receipts.List(ctx)
+	if err != nil {
+		return err
+	}
+	printed := map[string]bool{}
 	for _, r := range receipts {
-		if slices.ContainsFunc(r.Lines, func(l domain.Line) bool { return l.Label == label }) {
-			return nil
+		for _, l := range r.Lines {
+			printed[l.Label] = true
 		}
 	}
-	return domain.ErrNotFound
+	for _, label := range labels {
+		if _, sorted := links[label]; !sorted && !printed[label] {
+			return domain.ErrNotFound
+		}
+	}
+	return nil
 }

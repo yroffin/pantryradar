@@ -94,17 +94,19 @@ func build(app core.App, box domain.Mailbox) API {
 	receipts, items, labels := store.Receipts{App: app}, store.Items{App: app}, store.Labels{App: app}
 	signals, list, imports := store.Signals{App: app}, store.ShoppingList{App: app}, store.Imports{App: app}
 	now := clock.System{}
-	settle := application.NewSettleList(list, receipts, labels)
+	products := store.Products{App: app}
+	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
+	settle := application.NewSettleList(list, purchases)
 	importer := application.NewImportReceipts(uticket.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
 	return API{
-		Pantry:   application.NewPantry(receipts, items, labels, signals, list, now),
-		Shopping: application.NewShopping(items, list, signals, now),
-		Sorting:  application.NewSorting(receipts, items, labels, settle),
-		Insights: application.NewInsights(receipts, items, labels, signals, now),
+		Pantry:   application.NewPantry(purchases, items, signals, list, now),
+		Shopping: application.NewShopping(purchases, items, list, signals, now),
+		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
+		Insights: application.NewInsights(purchases, items, signals, now),
 		Import:   importer,
 		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),
-		Items:    items, Imports: imports, Users: store.UsersCollection,
+		Items:    items, Products: products, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
 	}
 }
@@ -115,7 +117,8 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 	for _, r := range [][2]string{
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
-		{"GET", "labels"}, {"POST", "labels"}, {"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
+		{"GET", "labels"}, {"POST", "labels"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
+		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
@@ -125,7 +128,10 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 }
 
 func TestAnswers(t *testing.T) {
-	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`)
+	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`, `"product":"beurre"`, `"family":"beurre"`, `"toCheck":[]`, `"similar":[]`)
+	run(t, ann, "GET", "/api/placard/labels/ignored", http.StatusOK, "[]")
+	run(t, ann, "GET", "/api/placard/products", http.StatusOK, "[]")
+	run(t, ann, "POST", "/api/placard/labels/forget", http.StatusBadRequest, `"status":400`)
 	run(t, ann, "GET", "/api/placard/pantry", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
@@ -179,7 +185,7 @@ func TestScanAnswersBeforeTheMailboxDoes(t *testing.T) {
 }
 
 func TestCollectionsAreClosed(t *testing.T) {
-	for _, c := range []string{"receipt", "receipt_line", "item", "label", "stock_signal", "list_entry", "mail_import", "scan_run", "users"} {
+	for _, c := range []string{"receipt", "receipt_line", "item", "product", "label", "stock_signal", "list_entry", "mail_import", "scan_run", "users"} {
 		run(t, ann, "GET", "/api/collections/"+c+"/records", http.StatusForbidden, `"status":403`)
 	}
 }
