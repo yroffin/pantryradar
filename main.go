@@ -54,6 +54,7 @@ func main() {
 func wire(se *core.ServeEvent, s settings.Settings) error {
 	app := se.App
 	store.GuardSignIn(app, s)
+	store.FollowName(app)
 	var issuer store.Issuer
 	if !s.Demo {
 		ctx, cancel := context.WithTimeout(context.Background(), discoveryTimeout)

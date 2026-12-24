@@ -21,7 +21,7 @@ export function ButtonLink({ tone = 'primary', className = '', ...rest }: Compon
 }
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32">{children}</main>
+  return <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 [header~&]:pt-7">{children}</main>
 }
 
 export function BackLink({ to }: { to: string }) {

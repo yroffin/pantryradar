@@ -148,7 +148,7 @@ export function SortLabels() {
           <Fields names={names} onChange={changeOf(current.label)} />
         </form>
       )}
-      <div key="bar" className="sticky top-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-enamel px-5 py-3">
+      <div key="bar" className="sticky top-(--header) bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-enamel px-5 py-3">
         <div className="flex items-center justify-between gap-3 empty:hidden">
           <p role="status" className="font-semibold empty:hidden">{done && (done.ignored ? t.sort.setAside : t.sort.sorted(done.labels.length))}</p>
           {done && <Button tone="quiet" disabled={busy} onClick={() => { forgetErrors(); undo.mutate(done) }}>{t.sort.undo}</Button>}

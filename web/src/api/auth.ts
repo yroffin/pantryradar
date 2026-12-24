@@ -49,6 +49,9 @@ export async function finishSignIn(query: URLSearchParams): Promise<'ok' | 'fail
 export const signInDemo = (password: string) =>
   pb.collection('users').authWithPassword('demo@example.com', password)
 
+/** Ends the session of this browser. The provider keeps its own (ADR 0020). */
+export const signOut = () => pb.authStore.clear()
+
 /** Extends the session at startup. Being offline is not a reason to sign out. */
 export async function refreshSession() {
   if (!pb.authStore.isValid) return
