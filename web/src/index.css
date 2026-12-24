@@ -12,6 +12,9 @@
   --color-slate: #51607f;
   --color-butter: #f6c945;
   --color-tomato: #c23421;
+  /* The opening screen only (ADR 0019). */
+  --color-night: #121e31;
+  --color-radar: #5eeab0;
 }
 
 @theme {
@@ -34,6 +37,9 @@
 
 @layer base {
   html {
+    /* The account header, that nothing must slip under. */
+    --header: calc(3.75rem + env(safe-area-inset-top));
+    scroll-padding-top: var(--header);
     color-scheme: light;
     background: var(--color-enamel);
     color: var(--color-ink);
@@ -60,5 +66,122 @@
   h2 {
     font-size: 1.125rem;
     font-weight: 650;
+  }
+}
+
+/* The opening screen (ADR 0019). Places are those of the picture, 756 by 1344. */
+@layer components {
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+    width: 100%;
+    background: var(--color-night);
+    cursor: pointer;
+  }
+  .splash-frame {
+    position: relative;
+    flex: none;
+    height: 100%;
+    aspect-ratio: 756 / 1344;
+    visibility: hidden;
+  }
+  .splash:not([data-phase='waiting']) .splash-frame {
+    visibility: visible;
+  }
+  /* On a wide screen, the sides of the picture melt into the background. */
+  @media (min-aspect-ratio: 756 / 1344) {
+    .splash-frame {
+      mask: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+    }
+  }
+  .splash-picture {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+  }
+  .splash-sweep,
+  .splash-track {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .splash[data-phase='leaving'] {
+      opacity: 0;
+      transform: scale(1.12);
+      pointer-events: none;
+      transition: opacity 450ms ease-in, transform 450ms ease-in;
+    }
+    /* From the shop down to the price. */
+    .splash:not([data-phase='waiting']) .splash-picture {
+      mask: linear-gradient(#000 45%, transparent 55%) 0 0 / 100% 220% no-repeat;
+      animation: splash-reveal 1.4s ease-out;
+    }
+    .splash-sweep {
+      display: block;
+      position: absolute;
+      left: 8.4%;
+      top: 53.7%;
+      width: 83.2%;
+      aspect-ratio: 1;
+      translate: 0 -50%;
+      border-radius: 50%;
+      background: conic-gradient(transparent 280deg, color-mix(in srgb, var(--color-radar) 35%, transparent) 360deg);
+      mix-blend-mode: screen;
+    }
+    .splash:not([data-phase='waiting']) .splash-sweep {
+      animation: splash-sweep 1.6s linear infinite;
+    }
+    /* Drawn over the bar of the picture, which is stopped at two thirds. */
+    .splash-track {
+      display: block;
+      position: absolute;
+      left: 30%;
+      top: 91%;
+      width: 40%;
+      height: 2.1%;
+      padding: 1.1% 0.6%;
+      background: linear-gradient(to right, transparent, var(--color-night) 3% 97%, transparent);
+    }
+    .splash-track::before {
+      content: '';
+      position: absolute;
+      inset: 35% 1.5%;
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--color-radar) 18%, transparent);
+    }
+    .splash-bar {
+      position: relative;
+      display: block;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(to right, transparent, var(--color-radar));
+      box-shadow: 0 0 12px color-mix(in srgb, var(--color-radar) 60%, transparent);
+    }
+    .splash:not([data-phase='waiting']) .splash-bar {
+      animation: splash-fill 2.2s ease-in-out both;
+    }
+  }
+}
+
+@keyframes splash-reveal {
+  from {
+    mask-position: 0 100%;
+  }
+}
+@keyframes splash-sweep {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes splash-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
   }
 }

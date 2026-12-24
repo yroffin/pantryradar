@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router'
 import { refreshSession } from './api/auth'
 import { pb } from './api/client'
 import { App } from './App'
+import { Splash } from './ui/Splash'
 import './index.css'
 
 const client: QueryClient = new QueryClient({
@@ -25,6 +26,7 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
+        <Splash />
         <BrowserRouter>
           <App />
         </BrowserRouter>

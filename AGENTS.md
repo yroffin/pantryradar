@@ -66,8 +66,8 @@ Copilot...). CLAUDE.md only imports it.
   Their API rules stay nil: the web app only talks to /api/placard.
 - A released migration is never edited: a schema change is a new file in migrations/.
 - web/: React, TypeScript strict, Tailwind (tokens in src/index.css), react-query for every
-  request, Motion only to answer a gesture. No text outside i18n.ts, no colour outside the
-  tokens except the contents of the jars.
+  request, Motion only to answer a gesture (the opening screen is the exception,
+  ADR 0019). No text outside i18n.ts, no colour outside the tokens except the contents of the jars.
 
 ### Secrets (ADR 0003)
 - Never write a password, key, token or connection string with credentials in a

@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [
@@ -25,11 +25,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp}'],
         // The service worker must not answer for the API nor for PocketBase's admin UI.
         navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
       },
     }),
   ],
+  // Tests read the real styles: Vitest empties them otherwise.
+  test: { css: true },
   server: { proxy: { '/api': 'http://127.0.0.1:8090' } },
 })

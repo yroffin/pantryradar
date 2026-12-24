@@ -6,6 +6,7 @@ import type { Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
 import { Button, Failure, fieldClass, Loading, Screen } from '../ui/kit'
+import { replay } from '../ui/opening'
 
 const sample = (name: string, level: number, status: Shelf['status']): Shelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 },
@@ -15,7 +16,7 @@ const sample = (name: string, level: number, status: Shelf['status']): Shelf => 
 export function SignIn({ problem = '' }: { problem?: string }) {
   const methods = useQuery({ queryKey: ['methods'], queryFn: signInMethods })
   const sso = useMutation({ mutationFn: signInWithProvider })
-  const demo = useMutation({ mutationFn: signInDemo })
+  const demo = useMutation({ mutationFn: signInDemo, onSuccess: replay })
   const [password, setPassword] = useState('')
   const submit = (event: SyntheticEvent) => {
     event.preventDefault()
@@ -52,8 +53,10 @@ export function Callback() {
     if (started.current) return // a code works once, and React runs effects twice in development
     started.current = true
     void finishSignIn(new URLSearchParams(location.search)).then((result) => {
-      if (result === 'ok') void navigate('/', { replace: true })
-      else setProblem(result === 'refused' ? t.login.refused : t.login.failed)
+      if (result === 'ok') {
+        replay()
+        void navigate('/', { replace: true })
+      } else setProblem(result === 'refused' ? t.login.refused : t.login.failed)
     })
   }, [navigate])
   return problem ? <SignIn problem={problem} /> : <p role="status" className="py-24 text-center text-slate">{t.login.pending}</p>

@@ -135,6 +135,7 @@ func signIn(t *testing.T, f *fakeIssuer, status int, wantUsers ...string) {
 				tb.Fatal(err)
 			}
 			GuardSignIn(app, s)
+			FollowName(app)
 			if err := ConfigureAuth(app, s, issuer); err != nil {
 				tb.Fatal(err)
 			}
@@ -147,7 +148,7 @@ func signIn(t *testing.T, f *fakeIssuer, status int, wantUsers ...string) {
 			}
 			var got []string
 			for _, r := range records {
-				got = append(got, r.Id+" "+r.Email())
+				got = append(got, strings.TrimSpace(r.Id+" "+r.Email()+" "+r.GetString("name")))
 			}
 			if strings.Join(got, ",") != strings.Join(wantUsers, ",") {
 				tb.Errorf("users %v, want %v", got, wantUsers)
@@ -168,6 +169,12 @@ func TestSignInWithAVerifiedEmail(t *testing.T) {
 	f := newFakeIssuer(t)
 	f.claims = map[string]any{"email": "ann@example.com", "email_verified": true}
 	signIn(t, f, http.StatusOK, annRecord)
+}
+
+func TestSignInFollowsTheNameOfTheIssuer(t *testing.T) {
+	f := newFakeIssuer(t)
+	f.claims = map[string]any{"email": "ann@example.com", "name": "Ann Example"}
+	signIn(t, f, http.StatusOK, annRecord+" Ann Example")
 }
 
 func TestSignInRefusesAnUnverifiedEmail(t *testing.T) {

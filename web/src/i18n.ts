@@ -55,6 +55,7 @@ export const t = {
   appName: 'Placard',
   tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', admin: 'Administration' },
   loading: 'Chargement',
+  splash: { skip: 'Passer l’écran d’ouverture' },
   retry: 'Réessayer',
   offline: 'Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.',
   actionFailed: 'L’action n’a pas été enregistrée. Réessayez.',
@@ -69,6 +70,7 @@ export const t = {
     refused: 'Ce compte n’est pas autorisé. Ajoutez son adresse à ALLOWED_EMAILS, puis redémarrez le serveur.',
     pending: 'Connexion en cours',
   },
+  account: { signOut: 'Se déconnecter' },
   pantry: {
     allGood: 'Rien ne manque pour l’instant',
     missing: (names: string[], more: number) =>

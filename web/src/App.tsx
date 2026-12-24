@@ -12,6 +12,7 @@ import { ReceiptPage, Receipts } from './screens/Receipts'
 import { Review } from './screens/Review'
 import { Callback, SignIn } from './screens/SignIn'
 import { SortLabels } from './screens/SortLabels'
+import { AccountHeader } from './ui/Account'
 import { Icon } from './ui/kit'
 
 const useSignedIn = () => useSyncExternalStore((changed) => pb.authStore.onChange(changed), () => pb.authStore.isValid)
@@ -49,11 +50,13 @@ const tabs = [
   { to: '/administration', icon: 'admin', label: t.tabs.admin },
 ] as const
 
-function Tabs() {
+/** What surrounds every screen of someone signed in. */
+export function Tabs() {
   useRefreshAfterScans()
   return (
     // Clipped: a card being swiped must not widen the page.
     <div className="flex min-h-dvh flex-col overflow-x-clip">
+      <AccountHeader />
       <Outlet />
       <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto grid max-w-lg grid-cols-4">

@@ -62,3 +62,17 @@ func GuardSignIn(app core.App, s settings.Settings) {
 		return e.Next()
 	})
 }
+
+// FollowName copies the name given by the issuer at each sign-in: PocketBase only does it
+// when it creates the account. Bind it after GuardSignIn, so that strangers never get here.
+func FollowName(app core.App) {
+	app.OnRecordAuthWithOAuth2Request(UsersCollection).BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+		if e.Record != nil && e.OAuth2User.Name != "" && e.Record.GetString("name") != e.OAuth2User.Name {
+			e.Record.Set("name", e.OAuth2User.Name)
+			if err := e.App.Save(e.Record); err != nil {
+				return err
+			}
+		}
+		return e.Next()
+	})
+}

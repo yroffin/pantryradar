@@ -10,6 +10,8 @@
   its `iss` must be `OIDC_ISSUER`. Its `email` is used when `email_verified` is true or
   absent; `email_verified: false` gives no email, so the sign-in is refused.
 - An existing account is found by its email, whatever provider created it.
+- The name of the account is the `name` of the id_token, copied at each sign-in. Without one, the
+  account keeps the name it had.
 - Someone not in `ALLOWED_EMAILS` is refused (403) before a user record is created.
 
 ## Access
@@ -17,6 +19,8 @@
   401 without a session, 403 for someone else.
 - No collection can be reached through PocketBase's record API, except by a superuser.
 - A session lasts 30 days, renewed when the app opens.
+- Signing out forgets the session and the data in memory, in this browser only. The provider's own
+  session stays: signing in again may not ask for anything.
 - `/_/` is PocketBase's admin UI, with its own superuser account.
 
 ## Variables

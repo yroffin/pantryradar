@@ -2,6 +2,15 @@
 
 Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
 
+- **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
+  it. It appears from the shop down to the price, under a radar sweep, while a bar fills with time; then
+  it fades out, within 3 seconds in all. A tap or any key skips it. It shows when someone enters the
+  app: after each sign-in, and once per opening of the tab or of the installed app when already signed in.
+  Not on the sign-in screen, on a reload nor after "Se déconnecter". A picture not there after
+  1 second is given up. With reduced motion, it is still.
+- **Header**: on every screen but the sign-in, it stays at the top while scrolling. It shows the initial,
+  the name and the email of the person signed in, or the email alone without a name, cut when too long,
+  and "Se déconnecter", which leads to the sign-in screen, even without the server.
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
   to sort when there are some; the jars by department (pantry.md), in alphabetical order, "Sans
   rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
