@@ -72,6 +72,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/scans/{id}", a.scanRun)
 	g.GET("/receipts", a.receipts)
 	g.GET("/receipts/search", a.searchReceipts)
+	g.POST("/receipts/reread", a.rereadReceipts)
 	g.GET("/receipts/{number}", a.receipt)
 	g.GET("/receipts/{number}/pdf", a.receiptPDF)
 	g.POST("/receipts/{number}/invalidate", a.invalidateReceipt)
@@ -267,14 +268,15 @@ func (a API) products(e *core.RequestEvent) error {
 
 func (a API) labels(e *core.RequestEvent) error {
 	type use struct {
-		Label      string         `json:"label"`
-		Department string         `json:"department"`
-		Count      int            `json:"count"`
-		Last       string         `json:"last"`
-		Product    string         `json:"product"`
-		Family     string         `json:"family"`
-		ToCheck    []string       `json:"toCheck"`
-		Similar    []followedJSON `json:"similar"`
+		Label      string            `json:"label"`
+		Department string            `json:"department"`
+		Count      int               `json:"count"`
+		Last       string            `json:"last"`
+		Product    string            `json:"product"`
+		Family     string            `json:"family"`
+		ToCheck    []string          `json:"toCheck"`
+		Similar    []followedJSON    `json:"similar"`
+		Retailers  []domain.Retailer `json:"retailers"`
 	}
 	uses, err := a.Sorting.Unsorted(e.Request.Context())
 	out := make([]use, 0, len(uses))
@@ -284,7 +286,8 @@ func (a API) labels(e *core.RequestEvent) error {
 			similar = append(similar, followedJSON{Product: s.Product, Family: s.Family})
 		}
 		out = append(out, use{Label: u.Label, Department: u.Department, Count: u.Count, Last: u.Last.Format(time.RFC3339),
-			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), Similar: similar})
+			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), Similar: similar,
+			Retailers: append([]domain.Retailer{}, u.Retailers...)})
 	}
 	return answer(e, out, err)
 }
@@ -349,10 +352,19 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 		On    string `json:"on"`
 		Cents int    `json:"cents"`
 	}
+	type source struct {
+		Label    string          `json:"label"`
+		Retailer domain.Retailer `json:"retailer"`
+		Count    int             `json:"count"`
+		// Number and At are those of the latest receipt.
+		Number string `json:"number"`
+		At     string `json:"at"`
+	}
 	type product struct {
 		ID      string   `json:"id"`
 		Name    string   `json:"name"`
 		Labels  []string `json:"labels"`
+		Sources []source `json:"sources"`
 		Bought  []bought `json:"bought"`
 		PerKilo bool     `json:"perKilo"`
 		Prices  []price  `json:"prices"`
@@ -371,7 +383,12 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 		for _, at := range p.Prices {
 			prices = append(prices, price{On: at.On.String(), Cents: at.Cents})
 		}
-		products = append(products, product{ID: p.ID, Name: p.Name, Labels: p.Labels, Bought: purchases, PerKilo: p.PerKilo, Prices: prices})
+		sources := make([]source, 0, len(p.Sources))
+		for _, s := range p.Sources {
+			sources = append(sources, source{Label: s.Label, Retailer: s.Retailer, Count: s.Count,
+				Number: s.LastReceipt, At: s.LastAt.Format(time.RFC3339)})
+		}
+		products = append(products, product{ID: p.ID, Name: p.Name, Labels: p.Labels, Sources: sources, Bought: purchases, PerKilo: p.PerKilo, Prices: prices})
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend),
@@ -466,6 +483,16 @@ func toScan(r domain.ScanRun) scanJSON {
 // scan starts a collection and answers at once: the app follows it with scanRun.
 func (a API) scan(e *core.RequestEvent) error {
 	run, err := a.Collect.Start(e.Request.Context(), domain.ScanFromApp, a.Ended)
+	return started(e, run, err)
+}
+
+func (a API) rereadReceipts(e *core.RequestEvent) error {
+	run, err := a.Collect.StartRereadingAll(e.Request.Context(), a.Ended)
+	return started(e, run, err)
+}
+
+// started answers with the collection that runs from now on.
+func started(e *core.RequestEvent, run domain.ScanRun, err error) error {
 	if err != nil {
 		return answer(e, nil, err)
 	}

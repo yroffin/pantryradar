@@ -51,6 +51,9 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 			}
 			use.Count++
 			use.Department, use.Last = l.Department, r.PurchasedAt
+			if r.Retailer != "" && !slices.Contains(use.Retailers, r.Retailer) {
+				use.Retailers = append(use.Retailers, r.Retailer)
+			}
 		}
 	}
 	var sorted []domain.SortedLabel
@@ -67,7 +70,9 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	out := []Unsorted{}
 	for _, use := range uses {
 		if _, done := h.labels[use.Label]; !done {
-			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(use.Label, use.Department)})
+			slices.Sort(use.Retailers)
+			mayBeCut := slices.ContainsFunc(use.Retailers, func(r domain.Retailer) bool { return r.MayCut(use.Label) })
+			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(use.Label, use.Department, mayBeCut)})
 		}
 	}
 	slices.SortFunc(out, func(a, b Unsorted) int {

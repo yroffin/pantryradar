@@ -3,7 +3,7 @@ import { api, type PantryShelf, type ProductInsight } from '../api/client'
 import { priceText, productShown, productToOrder, saveAnswer } from './products'
 
 const product = (id: string, ...cents: number[]): ProductInsight => ({
-  id, name: id, labels: [], bought: [], perKilo: false, prices: cents.map((c, i) => ({ on: `2026-03-0${i + 1}`, cents: c })),
+  id, name: id, labels: [], sources: [], bought: [], perKilo: false, prices: cents.map((c, i) => ({ on: `2026-03-0${i + 1}`, cents: c })),
 })
 const eggs = [product('x12', 380, 385, 389), product('x6', 215)]
 

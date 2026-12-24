@@ -41,6 +41,15 @@ export interface ListEntry {
   done: boolean
 }
 
+/** The shop of a receipt. Empty when it is not known. */
+export type Retailer = '' | 'u' | 'carrefour'
+
+/** The kind of shop of a retailer. Empty when there is none. */
+export type Banner = '' | 'contact' | 'market' | 'express'
+
+/** How a receipt came: sent by the shop, or by the household. */
+export type Channel = '' | 'shop_mail' | 'forwarded'
+
 export interface LabelUse {
   label: string
   department: string
@@ -52,6 +61,8 @@ export interface LabelUse {
   /** Words of the product that may be cut short. */
   toCheck: string[]
   similar: Followed[]
+  /** The shops that printed it. */
+  retailers: Retailer[]
 }
 
 /** The names chosen for a label. */
@@ -76,10 +87,22 @@ export interface Followed {
   family: string
 }
 
+/** What the receipts of a shop hold of a label. */
+export interface LabelSource {
+  label: string
+  retailer: Retailer
+  count: number
+  /** The latest receipt. */
+  number: string
+  at: string
+}
+
 export interface ProductInsight {
   id: string
   name: string
   labels: string[]
+  /** By label, then by shop. */
+  sources: LabelSource[]
   /** One entry per day, in packs of this product. */
   bought: { on: string; quantity: number }[]
   perKilo: boolean
@@ -150,6 +173,8 @@ export interface MailTrace {
   error: string
   at: string
   readerVersion: number
+  retailer: Retailer
+  channel: Channel
   kept: SourceKind[]
 }
 
@@ -157,11 +182,14 @@ export interface Receipt {
   number: string
   purchasedAt: string
   store: string
+  retailer: Retailer
+  banner: Banner
+  channel: Channel
   totalCents: number
   lineCount: number
   pieces: number
   invalidated: boolean
-  /** Why the last new reading failed. */
+  /** Why the last new reading failed. The receipt is as it was before. */
   problem: string
   departments: Amount[]
 }
@@ -189,6 +217,8 @@ export interface ReceiptDetail extends Receipt {
 /** A line of a receipt found by a search. */
 export interface FoundPurchase extends ReceiptLine {
   number: string
+  retailer: Retailer
+  banner: Banner
   purchasedAt: string
   /** Shown, but in no count nor total. */
   invalidated: boolean
@@ -259,6 +289,7 @@ export const api = {
   searchReceipts: (words: string) => send<FoundPlace[]>('GET', `receipts/search?q=${encodeURIComponent(words)}`),
   receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
+  rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
   scan: () => send<{ id: string }>('POST', 'scan'),
   scans: () => send<Scan[]>('GET', 'scans'),

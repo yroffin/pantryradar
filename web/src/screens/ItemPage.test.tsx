@@ -6,11 +6,14 @@ import type { Insight, ProductInsight } from '../api/client'
 import { ItemPage } from './ItemPage'
 
 const x12: ProductInsight = {
-  id: 'x12', name: 'œufs x12', labels: ['OEUFS X12'], perKilo: false,
+  id: 'x12', name: 'œufs x12', labels: ['OEUFS X12'], sources: [
+    { label: 'OEUFS X12', retailer: 'carrefour', count: 1, number: 'carrefour-1', at: '2026-12-01T18:00:00+01:00' },
+    { label: 'OEUFS X12', retailer: 'u', count: 2, number: 'u-1', at: '2026-11-01T18:00:00+01:00' },
+  ], perKilo: false,
   bought: [{ on: '2026-11-01', quantity: 1 }, { on: '2026-12-01', quantity: 2 }], prices: [{ on: '2026-11-01', cents: 380 }, { on: '2026-12-01', cents: 380 }],
 }
 const x6: ProductInsight = {
-  id: 'x6', name: 'œufs x6', labels: ['OEUFS X6'], perKilo: false,
+  id: 'x6', name: 'œufs x6', labels: ['OEUFS X6'], sources: [], perKilo: false,
   bought: [{ on: '2025-03-02', quantity: 5 }], prices: [{ on: '2025-03-02', cents: 215 }],
 }
 
@@ -53,6 +56,13 @@ describe('Produit', () => {
     const html = page([x12, x6])
     expect(html.split('Produit affiché')).toHaveLength(2)
     expect(html.indexOf('Produit affiché')).toBeLessThan(html.indexOf('Achats des douze derniers mois'))
+  })
+  it('leads from each label to the last receipt of each shop', () => {
+    const html = page([x12])
+    expect(html).toContain('href="/administration/tickets/carrefour-1"')
+    expect(html).toContain('Carrefour, 1 achat, dernier ticket le 1 décembre 2026')
+    expect(html).toContain('href="/administration/tickets/u-1"')
+    expect(html).toContain('Magasins U, 2 achats, dernier ticket le 1 novembre 2026')
   })
   it('names the only product, without a choice', () => {
     const html = page([x12])

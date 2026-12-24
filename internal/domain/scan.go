@@ -18,7 +18,7 @@ const (
 type ScanStatus string
 
 // The results of a collection. It is incomplete when it reached the end with mails or
-// invalidated receipts that could not be read.
+// receipts that could not be read.
 const (
 	ScanRunning    ScanStatus = "running"
 	ScanDone       ScanStatus = "done"
@@ -65,8 +65,8 @@ type ScanCounts struct {
 	Read, Unreadable int
 	// Imported and Known share the mails read.
 	Imported, Known int
-	// Reread receipts were invalidated and are valid again; StillInvalid ones could not
-	// be read.
+	// Reread receipts were replaced by a new reading; StillInvalid ones could not be read again,
+	// and stay as they were: invalidated, or valid when every receipt is read again.
 	Reread, StillInvalid int
 	// Removed is the number of entries taken off the shopping list.
 	Removed int

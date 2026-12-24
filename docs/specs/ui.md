@@ -20,7 +20,8 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
   item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
-  product, or one of them, back to Ranger, which opens on it. "Produit affiché", above
+  product, or one of them, back to Ranger, which opens on it. Under each label, a line per shop gives its
+  purchases and opens its last receipt. "Produit affiché", above
   the purchases and the price, selects the product both are about, the usual one at first, whatever the
   list asks for; it changes nothing else. With a single product, its name stands there. Its two charts:
   - purchases: a bar per shopping day, at its date, as high as its quantity, from zero. Without any in 12
@@ -36,7 +37,7 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   - they load when the screen opens, their place kept. If they cannot, a sentence says so and the list
     stays.
 - **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
-  batch of the ten most bought at most. Each row shows the label, then the product and the family
+  batch of the ten most bought at most. Each row shows the label and its shops, then the product and the family
   suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button sorts the ticked rows, then the
   next batch follows. An unticked row is in no more batch until the screen is left. A refresh keeps
   the rows, ticks and corrections; only what was sorted meanwhile leaves.
@@ -55,17 +56,21 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
   characters. The results take the place of what follows, and stay when coming back from one of them
   with the browser: number of purchases and total, then a block per jar, a link to Produit; one for the labels
-  to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, which
-  open their receipt. An invalidated one is crossed out. Without search:
+  to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, with
+  their shop, which open their receipt. An invalidated one is crossed out. Without search:
   - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
     length is its total, its slices are its departments. An invalidated one is hatched and crossed
     out. A strip opens its receipt; the arrow keys go from one to the next;
   - the choice of a department, which highlights its slices and gives its total;
-  - the list, newest first;
-  - the unreadable mails: date, reason as received, identifier, files kept.
+  - the list, newest first, with the shop and its banner ("Carrefour Market"), and those that could not be read
+    again;
+  - "Relire tous les tickets", after confirmation, starts the collection that does it (receipts.md) and opens it.
+    It waits while a collection runs, and is replaced by the variables to set without mailbox;
+  - the unreadable mails: date, source, reason as received, identifier, files kept.
 - **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
-  its PDF to compare with, the PDF, its number, its readings and its mails with their files. A
-  button invalidates it, after confirmation. What is missing is told.
+  its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
+  button invalidates it, after confirmation. What is missing is told, and so is the reason when the last
+  reading failed.
 - While a collection runs, Administration and Collecte refresh every second. When it
   ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"testing"
@@ -20,12 +21,27 @@ import (
 const sender = "shop@example.com"
 
 // serve starts a real IMAP server holding three mails, two of them from the shop.
-func serve(t *testing.T) IMAP {
+func serve(t *testing.T) IMAP { return serveWith(t, nil) }
+
+// serveWith adds mails to INBOX, or to a folder marked as that of the mails sent.
+func serveWith(t *testing.T, forwarded map[string][]string) IMAP {
 	t.Helper()
 	const user, password = "ann", "dummy"
 	account := imapmemserver.NewUser(user, password)
 	if err := account.Create("INBOX", nil); err != nil {
 		t.Fatal(err)
+	}
+	for folder, mails := range forwarded {
+		if folder != "INBOX" {
+			if err := account.Create(folder, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, raw := range mails {
+			if _, err := account.Append(folder, literal{bytes.NewReader([]byte(raw + "Subject: x\r\n\r\nbody\r\n"))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	for i, from := range []string{sender, "friend@example.com", sender} { // received 91, 90 and 89 days ago
 		raw := fmt.Sprintf("From: %s\r\nMessage-Id: <m%d@example.com>\r\nSubject: x\r\n\r\nbody %d\r\n", from, i, i)
@@ -37,7 +53,7 @@ func serve(t *testing.T) IMAP {
 	memory.AddUser(account)
 	server := imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return memory.NewSession(), nil, nil
+			return marking{memory.NewSession(), forwarded["Sent"] != nil}, nil, nil
 		},
 		Caps:         imap.CapSet{imap.CapIMAP4rev1: {}},
 		InsecureAuth: true,
@@ -50,6 +66,26 @@ func serve(t *testing.T) IMAP {
 	t.Cleanup(func() { _ = server.Close() })
 	return IMAP{Address: listener.Addr().String(), User: user, Password: password, Sender: sender,
 		Dial: func(address string) (*imapclient.Client, error) { return imapclient.DialInsecure(address, nil) }}
+}
+
+// marking marks the folder of the mails sent, as Gmail does: the server in memory cannot.
+type marking struct {
+	imapserver.Session
+	sent bool
+}
+
+func (m marking) List(w *imapserver.ListWriter, _ string, _ []string, _ *imap.ListOptions) error {
+	folders := []imap.ListData{{Mailbox: "INBOX"}}
+	if m.sent {
+		folders = append(folders, imap.ListData{Mailbox: "Sent", Attrs: []imap.MailboxAttr{imap.MailboxAttrSent}})
+	}
+	for _, f := range folders {
+		f.Delim = '/'
+		if err := w.WriteList(&f); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type literal struct{ *bytes.Reader }
@@ -103,7 +139,7 @@ func TestReadADeletedMail(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close() }()
-	if _, ok, err := session.Read(t.Context(), domain.MailRef{UID: 99}); ok || err != nil {
+	if _, ok, err := session.Read(t.Context(), domain.MailRef{Folder: "INBOX", UID: 99}); ok || err != nil {
 		t.Errorf("got %v, %v", ok, err)
 	}
 }
@@ -117,5 +153,47 @@ func TestAWrongPasswordIsNeverShown(t *testing.T) {
 	}
 	if got := box.refusal(errors.New("bad password other")); got != "bad password ***" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestSearchFindsWhatTheHouseholdForwards(t *testing.T) {
+	head := func(id, from, to string) string {
+		return fmt.Sprintf("From: %s\r\nTo: %s\r\nMessage-Id: <%s@example.com>\r\n", from, to, id)
+	}
+	own := head("own", "ann@example.com", "Ann <Ann+Tickets@example.com>")
+	box := serveWith(t, map[string][]string{
+		"INBOX": {own, head("bob", "bob@example.com", "ann+tickets@example.com"),
+			head("stranger", "eve@example.com", "ann+tickets@example.com"),
+			head("plain", "ann@example.com", "ann@example.com"),
+			head("longer", "ann@example.com", "joann+tickets@example.com")},
+		"Sent": {own, head("other", "ann@example.com", "bob@example.com")},
+	})
+	box.Forward = "ann+tickets@example.com"
+	box.Allows = func(email string) bool { return email == "ann@example.com" || email == "bob@example.com" }
+	box.MaxDays = 10 // the mails of the shop are older
+
+	session, err := box.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	refs, err := session.Search(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, ref := range slices.Backward(refs) { // from one folder to the other
+		m, ok, err := session.Read(t.Context(), ref)
+		if err != nil || !ok || !bytes.Contains(m.Raw, []byte("<"+m.MessageID+">")) {
+			t.Fatalf("read %+v: %v, %v, %q", ref, ok, err, m.Raw)
+		}
+		got[m.MessageID] = m.Sent
+	}
+	if want := map[string]bool{"own@example.com": true, "bob@example.com": false}; len(refs) != 2 || !maps.Equal(got, want) {
+		t.Errorf("got %+v", refs)
+	}
+	box.Forward = ""
+	if found := ids(t, box); len(found) != 0 {
+		t.Errorf("without address, got %v", found)
 	}
 }

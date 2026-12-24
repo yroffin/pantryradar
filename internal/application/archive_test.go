@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/yroffin/placard/internal/domain"
@@ -129,4 +130,104 @@ func TestImportingTheMailReplacesAnInvalidatedReceipt(t *testing.T) {
 	if result != (ImportResult{Failed: 1}) || h.archived["r-2"].Problem == "" || h.imports[0].ReceiptNumber != "r-2" {
 		t.Errorf("got %+v, %+v, %+v", result, h.archived, h.imports)
 	}
+}
+
+// rereadAll runs a collection that reads every receipt again.
+func (h *house) rereadAll(t *testing.T) domain.ScanRun {
+	t.Helper()
+	run, err := h.collect.StartRereadingAll(ctx, nil)
+	must(t, err)
+	h.collect.Wait()
+	run, err = h.collect.Get(ctx, run.ID)
+	must(t, err)
+	return run
+}
+
+func TestEveryReceiptIsReadAgain(t *testing.T) {
+	h := newHouse(10)
+	h.mail("m", from(receipt(1, "BEURE"), domain.RetailerCarrefour, domain.ChannelForwarded))
+	h.mail("n", receipt(3, "CAFE"))
+	h.scan(t)
+	h.mailbox.mails = nil // deleted since
+	must(t, h.archive().Invalidate(ctx, "r-3"))
+	better := from(receipt(1, "BEURRE"), domain.RetailerCarrefour, "")
+	better.Banner = domain.BannerMarket
+	h.reader.receipts["r-1"] = better
+
+	r := h.rereadAll(t)
+	if r.Status != domain.ScanDone || r.Counts != (domain.ScanCounts{Reread: 2}) {
+		t.Errorf("got %+v", r)
+	}
+	counting, err := (fakeReceipts{h.store}).List(ctx)
+	must(t, err)
+	if len(counting) != 2 || len(h.receipts) != 2 {
+		t.Errorf("both must count once, got %+v", counting)
+	}
+	got, err := h.archive().Get(ctx, "r-1")
+	must(t, err)
+	if got.Lines[0].Label != "BEURRE" || got.Banner != domain.BannerMarket || got.Channel != domain.ChannelForwarded {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestAValidReceiptOutlivesAFailedNewReading(t *testing.T) {
+	h := newHouse(10, receipt(5, "SEL")) // without PDF
+	h.mail("m", receipt(1, "BEURRE"))
+	h.mail("n", receipt(3, "CAFE"))
+	h.scan(t)
+	delete(h.reader.receipts, "r-1")
+	h.reader.receipts["r-3"] = receipt(5, "CAFE") // the number of another receipt
+
+	r := h.rereadAll(t)
+	if r.Status != domain.ScanIncomplete || r.Counts != (domain.ScanCounts{Found: 2, StillInvalid: 3}) {
+		t.Errorf("got %+v", r)
+	}
+	for number, label := range map[string]string{"r-1": "BEURRE", "r-3": "CAFE", "r-5": "SEL"} {
+		got, err := h.archive().Get(ctx, number)
+		must(t, err)
+		if got.Invalidated || got.Problem == "" || len(got.Lines) != 1 || got.Lines[0].Label != label {
+			t.Errorf("%s: got %+v", number, got)
+		}
+	}
+	if r := h.scan(t); r.Counts.StillInvalid != 0 {
+		t.Errorf("an ordinary collection must leave them alone: %+v", r)
+	}
+	h.reader.receipts["r-1"] = receipt(1, "BEURRE")
+	h.rereadAll(t)
+	if got, _ := h.archive().Get(ctx, "r-1"); got.Problem != "" {
+		t.Errorf("a good reading must clear the reason, got %q", got.Problem)
+	}
+}
+
+func TestReadingEveryReceiptAgainNeedsTheMailbox(t *testing.T) {
+	h := newHouse(10)
+	h.mail("m", receipt(1, "BEURE"))
+	h.scan(t)
+	h.reader.receipts["r-1"] = receipt(1, "BEURRE")
+	h.mailbox.openErr = errors.New("refused")
+	if r := h.rereadAll(t); r.Status != domain.ScanFailed {
+		t.Errorf("got %+v", r)
+	}
+	got, err := h.archive().Get(ctx, "r-1")
+	must(t, err)
+	if got.Invalidated || got.Problem != "" || got.Lines[0].Label != "BEURE" {
+		t.Errorf("nothing must change, got %+v", got)
+	}
+	u := NewCollect(nil, h.importer, fakeScans{h.store}, h.clock)
+	if _, err := u.StartRereadingAll(ctx, nil); !errors.Is(err, domain.ErrNoMailbox) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestReadingEveryReceiptAgainIsRefusedWhileACollectionRuns(t *testing.T) {
+	h := newHouse(10)
+	h.mailbox.gate = make(chan struct{})
+	h.mail("m", receipt(1, "BEURRE"))
+	_, err := h.collect.Start(ctx, domain.ScanFromApp, nil)
+	must(t, err)
+	if _, err := h.collect.StartRereadingAll(ctx, nil); !errors.Is(err, domain.ErrBusy) {
+		t.Errorf("got %v", err)
+	}
+	h.mailbox.gate <- struct{}{}
+	h.collect.Wait()
 }

@@ -2,6 +2,7 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,8 +23,12 @@ type IMAP struct {
 	// Folder is the mailbox to read. Empty: all the mail when the server says where it
 	// is (Gmail does), else INBOX.
 	Folder string
-	// Sender is the only address looked at.
+	// Sender is the address of the shop that sends its receipts itself.
 	Sender string
+	// Forward is where the household sends other receipts. Empty: nothing is looked for.
+	Forward string
+	// Allows tells whether an address belongs to the household.
+	Allows func(email string) bool
 	// MaxDays limits the search to the mails received in the last days. 0: no limit.
 	MaxDays int
 	// Dial replaces the TLS connection in tests.
@@ -35,6 +40,10 @@ type session struct {
 	box    IMAP
 	client *imapclient.Client
 	unbind func() bool
+	// main is the folder to read, sent that of the mails sent, "" when the server has none.
+	main, sent string
+	// opened is the folder selected.
+	opened string
 }
 
 // Open signs in and opens the folder.
@@ -49,24 +58,33 @@ func (b IMAP) Open(ctx context.Context) (domain.MailSession, error) {
 	}
 	// The client has no context: closing it is what interrupts a command.
 	s := &session{box: b, client: client, unbind: context.AfterFunc(ctx, func() { _ = client.Close() })}
-	if err := b.enter(client); err != nil {
+	if err := s.enter(); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
-func (b IMAP) enter(client *imapclient.Client) error {
-	if err := client.Login(b.User, b.Password).Wait(); err != nil {
-		return fmt.Errorf("sign in to the mailbox: %s", b.refusal(err))
+func (s *session) enter() error {
+	if err := s.client.Login(s.box.User, s.box.Password).Wait(); err != nil {
+		return fmt.Errorf("sign in to the mailbox: %s", s.box.refusal(err))
 	}
-	folder, err := b.folder(client)
-	if err != nil {
+	if err := s.findFolders(); err != nil {
 		return err
 	}
-	if _, err := client.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
+	return s.open(s.main)
+}
+
+// open selects a folder, unless it is the current one.
+func (s *session) open(folder string) error {
+	if folder == s.opened {
+		return nil
+	}
+	s.opened = ""
+	if _, err := s.client.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
 		return fmt.Errorf("open %q: %w", folder, err)
 	}
+	s.opened = folder
 	return nil
 }
 
@@ -83,11 +101,49 @@ func (b IMAP) refusal(err error) string {
 	return strings.ReplaceAll(err.Error(), b.Password, "***")
 }
 
-// Search lists the mails of the sender, within MaxDays.
+// Search lists the mails of the shop, and those the household sent to Forward, within
+// MaxDays. A mail in two folders is given once, from the one that proves who sent it.
 func (s *session) Search(context.Context) ([]domain.MailRef, error) {
-	criteria := &imap.SearchCriteria{
-		Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: s.box.Sender}},
+	var refs []domain.MailRef
+	seen := map[string]bool{}
+	add := func(folder, key, value string, wanted func(*imap.Envelope) bool) error {
+		found, err := s.search(folder, key, value, wanted)
+		for _, ref := range found {
+			if !seen[ref.MessageID] {
+				seen[ref.MessageID] = true
+				refs = append(refs, ref)
+			}
+		}
+		return err
 	}
+	if s.box.Forward != "" && s.box.Allows != nil {
+		folders := []string{s.main}
+		if s.sent != "" && s.sent != s.main {
+			folders = []string{s.sent, s.main}
+		}
+		for _, folder := range folders {
+			if err := add(folder, "To", s.box.Forward, s.forwarded); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := add(s.main, "From", s.box.Sender, func(*imap.Envelope) bool { return true }); err != nil {
+		return nil, err
+	}
+	return refs, nil
+}
+
+// forwarded checks the addresses exactly: a server may search them loosely.
+func (s *session) forwarded(e *imap.Envelope) bool {
+	return len(e.From) == 1 && s.box.Allows(e.From[0].Addr()) &&
+		slices.ContainsFunc(e.To, func(a imap.Address) bool { return strings.EqualFold(a.Addr(), s.box.Forward) })
+}
+
+func (s *session) search(folder, key, value string, wanted func(*imap.Envelope) bool) ([]domain.MailRef, error) {
+	if err := s.open(folder); err != nil {
+		return nil, err
+	}
+	criteria := &imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: value}}}
 	if s.box.MaxDays > 0 {
 		criteria.Since = time.Now().AddDate(0, 0, -s.box.MaxDays)
 	}
@@ -105,8 +161,9 @@ func (s *session) Search(context.Context) ([]domain.MailRef, error) {
 	}
 	refs := make([]domain.MailRef, 0, len(heads))
 	for _, head := range heads {
-		if head.Envelope != nil && head.Envelope.MessageID != "" {
-			refs = append(refs, domain.MailRef{MessageID: head.Envelope.MessageID, UID: uint32(head.UID)})
+		if head.Envelope != nil && head.Envelope.MessageID != "" && wanted(head.Envelope) {
+			refs = append(refs, domain.MailRef{MessageID: head.Envelope.MessageID, Folder: folder,
+				UID: uint32(head.UID), Sent: s.sent != "" && folder == s.sent})
 		}
 	}
 	return refs, nil
@@ -114,6 +171,9 @@ func (s *session) Search(context.Context) ([]domain.MailRef, error) {
 
 // Read downloads one mail: the first collection may read years of receipts.
 func (s *session) Read(_ context.Context, ref domain.MailRef) (domain.Mail, bool, error) {
+	if err := s.open(ref.Folder); err != nil {
+		return domain.Mail{}, false, err
+	}
 	section := &imap.FetchItemBodySection{Peek: true}
 	bodies, err := s.client.Fetch(imap.UIDSetNum(imap.UID(ref.UID)), &imap.FetchOptions{
 		UID: true, BodySection: []*imap.FetchItemBodySection{section},
@@ -124,7 +184,7 @@ func (s *session) Read(_ context.Context, ref domain.MailRef) (domain.Mail, bool
 	if len(bodies) == 0 {
 		return domain.Mail{}, false, nil
 	}
-	return domain.Mail{MessageID: ref.MessageID, Raw: bodies[0].FindBodySection(section)}, true, nil
+	return domain.Mail{MessageID: ref.MessageID, Raw: bodies[0].FindBodySection(section), Sent: ref.Sent}, true, nil
 }
 
 // Close ends the connection.
@@ -133,18 +193,20 @@ func (s *session) Close() error {
 	return s.client.Close()
 }
 
-func (b IMAP) folder(client *imapclient.Client) (string, error) {
-	if b.Folder != "" {
-		return b.Folder, nil
-	}
-	folders, err := client.List("", "*", nil).Collect()
+// findFolders finds the folder to read and that of the mails sent.
+func (s *session) findFolders() error {
+	folders, err := s.client.List("", "*", nil).Collect()
 	if err != nil {
-		return "", errors.Join(errors.New("list folders"), err)
+		return errors.Join(errors.New("list folders"), err)
 	}
-	for _, f := range folders {
-		if slices.Contains(f.Attrs, imap.MailboxAttrAll) {
-			return f.Mailbox, nil
+	marked := func(attr imap.MailboxAttr) string {
+		for _, f := range folders {
+			if slices.Contains(f.Attrs, attr) {
+				return f.Mailbox
+			}
 		}
+		return ""
 	}
-	return "INBOX", nil
+	s.main, s.sent = cmp.Or(s.box.Folder, marked(imap.MailboxAttrAll), "INBOX"), marked(imap.MailboxAttrSent)
+	return nil
 }

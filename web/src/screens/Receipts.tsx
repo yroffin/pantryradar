@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { ClientResponseError } from 'pocketbase'
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
+import { useScans } from '../api/scans'
 import { dayWithYear, department, money, t } from '../i18n'
 import { BackLink, Button, ButtonLink, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
@@ -71,8 +73,9 @@ export function Receipts() {
                         <span className="flex-1">
                           <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
                           <span className="block text-sm text-slate">
-                            {t.receipts.lines(r.lineCount)}
+                            {t.receipts.shop(r)}, {t.receipts.lines(r.lineCount)}
                             {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
+                            {r.problem && !r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.notReread}</span>}
                           </span>
                         </span>
                         <span className={`tabular-nums ${r.invalidated ? 'text-slate line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
@@ -82,6 +85,7 @@ export function Receipts() {
                   ))}
                 </ul>
               </section>
+              <RereadAll />
             </>
           )}
         </>
@@ -104,11 +108,47 @@ export function Receipts() {
   )
 }
 
+/** Starts a collection that reads every receipt again, and shows it. */
+export function RereadAll() {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, staleTime: Infinity })
+  const scans = useScans()
+  const start = useMutation({
+    mutationFn: api.rereadAll,
+    onSuccess: ({ id }) => void navigate(`/administration/collectes/${id}`),
+    onError: () => void scans.refetch(),
+  })
+  if (!me.data || !scans.data) return null
+  if (!me.data.canScan) return <p className="text-slate">{t.scans.noMailbox}</p>
+  const running = scans.data.some((s) => s.status === 'running')
+  // Someone, or the schedule, was faster: the sentence about the collection in progress tells it.
+  const busy = start.error instanceof ClientResponseError && start.error.status === 409
+  return (
+    <section className="flex flex-col gap-3">
+      {asking && !running ? (
+        <>
+          <p>{t.receipts.rereadAllText}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Button autoFocus disabled={start.isPending} onClick={() => start.mutate()}>{t.receipts.rereadAllConfirm}</Button>
+            <Button tone="plain" onClick={() => setAsking(false)}>{t.receipts.cancel}</Button>
+          </div>
+        </>
+      ) : (
+        <Button tone="plain" className="self-start" disabled={running} onClick={() => setAsking(true)}>{t.receipts.rereadAll}</Button>
+      )}
+      <p role="status" className="text-slate empty:hidden">{running && t.scans.busy}</p>
+      <Problem show={start.isError && !busy} />
+    </section>
+  )
+}
+
 /** A mail as recorded, with the files kept of it. */
 function Mail({ mail }: { mail: MailTrace }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="font-semibold">{t.receipts.readOn(mail.at, mail.readerVersion)}</p>
+      <p className="text-sm text-slate">{t.receipts.source(mail)}</p>
       {mail.error && <p className="break-words text-tomato">{mail.error}</p>}
       <p className="font-mono text-xs break-all text-slate">{mail.messageId}</p>
       {mail.kept.length > 0 ? (
@@ -169,6 +209,12 @@ export function ReceiptPage() {
           {r.problem && <p className="break-words">{t.receipts.problem(r.problem)}</p>}
         </div>
       )}
+      {!r.invalidated && r.problem && (
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold break-words text-tomato">{t.receipts.problem(r.problem)}</p>
+          <p>{t.receipts.kept}</p>
+        </div>
+      )}
       <Paper receipt={r} />
       <section className="flex flex-col gap-2">
         <h2>{t.receipts.check}</h2>
@@ -187,6 +233,7 @@ export function ReceiptPage() {
       <section className="flex flex-col gap-2">
         <h2>{t.receipts.capture}</h2>
         <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
+        <p>{t.receipts.source(r)}</p>
         {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
         <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
         {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
@@ -212,7 +259,7 @@ function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
     <article className="drop-shadow-paper">
       <div className="flex flex-col gap-4 bg-porcelain px-5 pt-6 pb-9 paper">
         <header className="text-center">
-          <p className="font-semibold">{t.receipts.store(r.store)}</p>
+          <p className="font-semibold">{t.receipts.store(r)}</p>
           <p className="text-slate">{t.scans.date(r.purchasedAt)}</p>
         </header>
         {sections(r.lines).map((s, i) => (

@@ -89,6 +89,8 @@ func Fill(ctx context.Context, app core.App, now time.Time, loc *time.Location) 
 			Number:      fmt.Sprintf("demo-%04d", trip),
 			PurchasedAt: time.Date(y, m, d-days+day, 18, 10, 0, 0, loc),
 			Store:       "demo",
+			Retailer:    domain.RetailerU,
+			Channel:     domain.ChannelShopMail,
 		}
 		for i, p := range products {
 			if due[i] > day+3 {

@@ -1,7 +1,7 @@
 # Placard
 
 Ce qu'il reste à la maison, et ce qu'il faut racheter, d'après les tickets de caisse que
-Magasins U envoie par mail.
+Magasins U envoie par mail, et ceux de Carrefour que le foyer transfère.
 
 Un seul binaire Go : PocketBase comme base de données, les règles métier, le scan des mails et
 la PWA React.
@@ -22,6 +22,8 @@ Tester un vrai ticket, sans donner accès à la boîte mail :
 ```sh
 ./bin/placard import --dir demo_data mon-ticket.eml
 ```
+
+Pour un ticket transféré, ajouter devant `ALLOWED_EMAILS=<adresse de l'expéditeur>`.
 
 ## Installer pour de vrai
 
@@ -51,6 +53,11 @@ configuration de l'issuer à chaque démarrage.
 ### 3. Boîte mail
 Créer un [mot de passe d'application](https://myaccount.google.com/apppasswords) (la validation
 en deux étapes doit être active), puis remplir `IMAP_USER` et `IMAP_PASSWORD`.
+
+Les tickets de Magasins U arrivent seuls. Carrefour n'en envoie pas : télécharger le PDF, puis l'envoyer
+depuis une adresse de `ALLOWED_EMAILS` à la boîte mail suivie de `+tickets`, par exemple
+`vous+tickets@gmail.com`. Un ticket par mail, l'objet est inutile. Un mail refusé apparaît avec sa raison
+dans Administration, « Tous les tickets ».
 
 ### 4. Démarrer
 ```sh

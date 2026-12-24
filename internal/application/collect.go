@@ -42,6 +42,16 @@ func (u *Collect) HasMailbox() bool { return u.mailbox != nil }
 // Start begins a collection and returns at once. ended, when given, receives its result,
 // and the error met while saving its history.
 func (u *Collect) Start(ctx context.Context, origin domain.ScanOrigin, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
+	return u.start(ctx, origin, false, ended)
+}
+
+// StartRereadingAll begins a collection that first reads every receipt again (ADR 0018). A receipt
+// counts as before until its new reading takes its place.
+func (u *Collect) StartRereadingAll(ctx context.Context, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
+	return u.start(ctx, domain.ScanFromApp, true, ended)
+}
+
+func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, everyReceipt bool, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
 	if u.mailbox == nil {
 		return domain.ScanRun{}, domain.ErrNoMailbox
 	}
@@ -64,7 +74,7 @@ func (u *Collect) Start(ctx context.Context, origin domain.ScanOrigin, ended fun
 		// The request that started it may end: only the server and the clock stop it.
 		ctx, cancel := context.WithTimeoutCause(u.life, collectTimeout, errCollectTimeout)
 		defer cancel()
-		c := collection{Collect: u, run: run}
+		c := collection{Collect: u, run: run, everyReceipt: everyReceipt}
 		c.collect(ctx)
 		if ended != nil {
 			ended(c.run, c.saveErr)
@@ -118,8 +128,10 @@ func (u *Collect) Get(ctx context.Context, id string) (domain.ScanRun, error) {
 // collection is a collection in progress.
 type collection struct {
 	*Collect
-	run     domain.ScanRun
-	saveErr error
+	run domain.ScanRun
+	// everyReceipt asks to read the valid receipts again too.
+	everyReceipt bool
+	saveErr      error
 }
 
 func (c *collection) collect(ctx context.Context) {
@@ -161,7 +173,7 @@ func (c *collection) readMails(ctx context.Context) {
 		if err != nil {
 			return err
 		}
-		if toReread, err = c.importer.toReread(ctx); err != nil {
+		if toReread, err = c.importer.toReread(ctx, c.everyReceipt); err != nil {
 			return err
 		}
 		found, err := session.Search(ctx)
@@ -197,14 +209,14 @@ func (c *collection) readMails(ctx context.Context) {
 	c.save(ctx)
 }
 
-// reread reads an invalidated receipt again. A receipt that stays invalidated is not an error.
+// reread reads a stored receipt again. A receipt that cannot be read is not an error.
 func (c *collection) reread(ctx context.Context, number string) error {
 	return c.step(ctx, domain.StepRead, func(ctx context.Context) error {
-		valid, err := c.importer.reread(ctx, number)
+		replaced, err := c.importer.reread(ctx, number)
 		switch {
 		case err != nil:
 			return err
-		case valid:
+		case replaced:
 			c.run.Counts.Reread++
 		default:
 			c.run.Counts.StillInvalid++

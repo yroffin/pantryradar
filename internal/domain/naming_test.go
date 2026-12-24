@@ -31,6 +31,9 @@ func TestNamesReadInLabels(t *testing.T) {
 		{"EMMENTAL RAPE 29%MG 200G", "FROMAGE LS", "emmental râpé 29% 200g", "emmental", ""},
 		{"TIRAMISU X2+1 OFFERT", "ULTRA FRAIS", "tiramisu x2", "tiramisu", ""},
 		{"CHOUCROUTE EN SEAU 1KG", "TRAITEUR", "choucroute 1kg", "choucroute", ""},
+		// Sold by weight.
+		{"CLEMENTINE KG", "", "clementine", "clementine", ""},
+		{"1KG CROQ MIX CHIEN", "", "croq mix chien 1kg", "croq", ""},
 		// Nothing to name.
 		{"PLAQ.250G (T)", "DIVERS", "", "", ""},
 		{"X12 30%", "DIVERS", "", "", ""},
@@ -39,7 +42,7 @@ func TestNamesReadInLabels(t *testing.T) {
 		if got := read.String(); got != tt.product || strings.Join(read.ToCheck, " ") != tt.toCheck {
 			t.Errorf("%s: got %q, to check %v", tt.label, got, read.ToCheck)
 		}
-		if got := (NewCatalog(nil, nil, nil)).Suggest(tt.label, tt.department); got.Product != tt.product || len(got.Similar) != 0 {
+		if got := (NewCatalog(nil, nil, nil)).Suggest(tt.label, tt.department, false); got.Product != tt.product || len(got.Similar) != 0 {
 			t.Errorf("%s: suggested %+v", tt.label, got)
 		}
 		if got := FamilyName(tt.product); got != tt.family {
@@ -117,7 +120,7 @@ func TestSuggestFromWhatIsFollowed(t *testing.T) {
 		// An ignored label suggests nothing.
 		{"SAC X2", "sac x2", "laits et derives", nil},
 	} {
-		got := c.Suggest(tt.label, dairy)
+		got := c.Suggest(tt.label, dairy, false)
 		if got.Product != tt.product || got.Family != tt.family || !slices.Equal(got.Similar, tt.similar) {
 			t.Errorf("%s: got %+v", tt.label, got)
 		}
@@ -141,7 +144,7 @@ func TestTheDepartmentIsTheFirstFamily(t *testing.T) {
 		if tt.existing != "" {
 			families = []Item{{ID: "f", Name: tt.existing}}
 		}
-		if got := NewCatalog(nil, families, nil).Suggest(tt.label, tt.department); got.Family != tt.family {
+		if got := NewCatalog(nil, families, nil).Suggest(tt.label, tt.department, false); got.Family != tt.family {
 			t.Errorf("%s in %q with %q: got %q", tt.label, tt.department, tt.existing, got.Family)
 		}
 	}
@@ -149,10 +152,10 @@ func TestTheDepartmentIsTheFirstFamily(t *testing.T) {
 
 func TestTheFamilyFollowsTheSameProductInAnotherSize(t *testing.T) {
 	c := NewCatalog([]Product{{"p", "gouda jeune 200g", "f"}}, []Item{{ID: "f", Name: "fromage à croque"}, {ID: "g", Name: "gouda"}}, nil)
-	if got := c.Suggest("GOUDA JEUNE 400G", "FROMAGE LS"); got.Family != "fromage à croque" {
+	if got := c.Suggest("GOUDA JEUNE 400G", "FROMAGE LS", false); got.Family != "fromage à croque" {
 		t.Errorf("another size: got %+v", got)
 	}
-	if got := c.Suggest("GOUDA JEUNE 200G", "FROMAGE LS"); got.Family != "fromage à croque" {
+	if got := c.Suggest("GOUDA JEUNE 200G", "FROMAGE LS", false); got.Family != "fromage à croque" {
 		t.Errorf("the same product: got %+v", got)
 	}
 }

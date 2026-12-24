@@ -66,3 +66,23 @@ func TestLoadTheCollectionSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestForwardAddress(t *testing.T) {
+	for user, want := range map[string]string{"ann@example.com": "ann+tickets@example.com", "ann": "", "": "", "@example.com": ""} {
+		if got := (Settings{IMAPUser: user}).ForwardAddress(); got != want {
+			t.Errorf("%q: got %q, want %q", user, got, want)
+		}
+	}
+}
+
+func TestHouseholdNeedsNothingElse(t *testing.T) {
+	if s, err := Household(env("ALLOWED_EMAILS", "Ann@example.com")); err != nil || !s.Allows("ann@example.com") {
+		t.Errorf("got %+v, %v", s, err)
+	}
+	if s, err := Household(env()); err != nil || s.Allows("ann@example.com") {
+		t.Errorf("got %+v, %v", s, err)
+	}
+	if _, err := Household(env("ALLOWED_EMAILS", "nobody")); err == nil {
+		t.Error("must be refused")
+	}
+}

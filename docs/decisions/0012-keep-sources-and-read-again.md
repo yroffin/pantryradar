@@ -1,6 +1,6 @@
 # ADR 0012: Keep the sources of each reading, and read again by invalidation
 
-Status: accepted (2026-12-24). Completes ADR 0004.
+Status: accepted (2026-12-24). Completes ADR 0004. Amended by ADR 0018.
 
 ## Context
 The parser may refuse a receipt, or misread one that still adds up. Nothing was kept of a

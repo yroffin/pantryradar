@@ -30,7 +30,7 @@ func ReadFiles(paths []string) ([]domain.Mail, error) {
 			sum := sha256.Sum256(raw)
 			id = "sha256:" + hex.EncodeToString(sum[:])
 		}
-		mails = append(mails, domain.Mail{MessageID: id, Raw: raw})
+		mails = append(mails, domain.Mail{MessageID: id, Raw: raw, File: true})
 	}
 	return mails, nil
 }

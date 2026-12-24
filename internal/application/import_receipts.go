@@ -88,6 +88,7 @@ func (u *ImportReceipts) read(ctx context.Context, mail domain.Mail) (readOutcom
 	out := readOutcome{trace: domain.MailImport{MessageID: mail.MessageID, ReaderVersion: u.reader.Version(), At: u.clock.Now()}}
 	receipt, sources, err := u.reader.Read(ctx, mail)
 	out.sources = sources
+	out.trace.Retailer, out.trace.Channel = receipt.Retailer, receipt.Channel
 	if err != nil {
 		if ctx.Err() != nil {
 			return out, ctx.Err()
@@ -172,9 +173,17 @@ func (u *ImportReceipts) invalidated(ctx context.Context, number string) (bool, 
 	return receipt.Invalidated, err
 }
 
-// replace returns false when the new number belongs to another receipt.
+// replace returns false when the new number belongs to another receipt. The receipt keeps the
+// channel it first came by.
 func (u *ImportReceipts) replace(ctx context.Context, number string, reading domain.Reading) (bool, error) {
-	err := u.archive.Replace(ctx, number, reading)
+	old, err := u.archive.Get(ctx, number)
+	if err != nil {
+		return false, err
+	}
+	if old.Channel != "" {
+		reading.Receipt.Channel = old.Channel
+	}
+	err = u.archive.Replace(ctx, number, reading)
 	if errors.Is(err, domain.ErrNumberTaken) {
 		return false, u.archive.Refuse(ctx, number, err.Error(), reading.ReaderVersion, reading.At)
 	}
@@ -190,15 +199,15 @@ func (u *ImportReceipts) refuse(ctx context.Context, number, reason string) erro
 	return u.archive.Refuse(ctx, number, reason, u.reader.Version(), u.clock.Now())
 }
 
-// toReread lists the invalidated receipts this reader has to read again.
-func (u *ImportReceipts) toReread(ctx context.Context) ([]string, error) {
+// toReread lists the invalidated receipts this reader has to read again, or every receipt.
+func (u *ImportReceipts) toReread(ctx context.Context, every bool) ([]string, error) {
 	all, err := u.archive.All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var numbers []string
 	for _, r := range all {
-		if r.ToRead(u.reader.Version()) {
+		if every || r.ToRead(u.reader.Version()) {
 			numbers = append(numbers, r.Number)
 		}
 	}
@@ -206,11 +215,14 @@ func (u *ImportReceipts) toReread(ctx context.Context) ([]string, error) {
 }
 
 // reread reads a receipt again from its stored PDF: its mail may be gone. It returns false
-// when the receipt stays invalidated; the archive tells why.
+// when the receipt stays as it was; the archive tells why.
 func (u *ImportReceipts) reread(ctx context.Context, number string) (bool, error) {
+	refuse := func(reason string) error {
+		return u.archive.Refuse(ctx, number, reason, u.reader.Version(), u.clock.Now())
+	}
 	pdf, err := u.archive.PDF(ctx, number)
 	if errors.Is(err, domain.ErrNotFound) {
-		return false, u.refuse(ctx, number, "no PDF was stored for this receipt")
+		return false, refuse("no PDF was stored for this receipt")
 	}
 	if err != nil {
 		return false, err
@@ -220,7 +232,7 @@ func (u *ImportReceipts) reread(ctx context.Context, number string) (bool, error
 		return false, ctx.Err()
 	}
 	if err != nil {
-		return false, u.refuse(ctx, number, err.Error())
+		return false, refuse(err.Error())
 	}
 	return u.replace(ctx, number, domain.Reading{Receipt: receipt, Sources: sources,
 		ReaderVersion: u.reader.Version(), At: u.clock.Now()})

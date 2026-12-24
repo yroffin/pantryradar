@@ -69,6 +69,9 @@ func write(tx core.App, record *core.Record, reading domain.Reading) error {
 	record.Set("number", receipt.Number)
 	record.Set("purchased_at", receipt.PurchasedAt.UTC())
 	record.Set("store", receipt.Store)
+	record.Set("retailer", string(receipt.Retailer))
+	record.Set("banner", string(receipt.Banner))
+	record.Set("channel", string(receipt.Channel))
 	record.Set("total_cents", receipt.TotalCents)
 	record.Set("text", reading.Sources.Text)
 	record.Set("reader_version", reading.ReaderVersion)
@@ -210,6 +213,9 @@ func toArchived(r *core.Record, lines []domain.Line) domain.ArchivedReceipt {
 			Number:      r.GetString("number"),
 			PurchasedAt: at(r, "purchased_at"),
 			Store:       r.GetString("store"),
+			Retailer:    domain.Retailer(r.GetString("retailer")),
+			Banner:      domain.Banner(r.GetString("banner")),
+			Channel:     domain.Channel(r.GetString("channel")),
 			TotalCents:  r.GetInt("total_cents"),
 			Lines:       lines,
 		},
@@ -328,6 +334,8 @@ func toMailImport(r *core.Record) domain.MailImport {
 		Status:        domain.ImportStatus(r.GetString("status")),
 		Error:         r.GetString("error"),
 		ReceiptNumber: r.GetString("receipt_number"),
+		Retailer:      domain.Retailer(r.GetString("retailer")),
+		Channel:       domain.Channel(r.GetString("channel")),
 		ReaderVersion: r.GetInt("reader_version"),
 		At:            at(r, "at"),
 	}
@@ -349,6 +357,8 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport, sources doma
 	record.Set("status", string(trace.Status))
 	record.Set("error", trace.Error)
 	record.Set("receipt_number", trace.ReceiptNumber)
+	record.Set("retailer", string(trace.Retailer))
+	record.Set("channel", string(trace.Channel))
 	record.Set("reader_version", trace.ReaderVersion)
 	record.Set("at", trace.At.UTC())
 	if sources.Text != "" {

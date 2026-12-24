@@ -1,4 +1,4 @@
-import type { ReceiptLine, Refusal, Scan, ScanStep, SourceKind } from './api/client'
+import type { Banner, Channel, LabelSource, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
@@ -37,8 +37,8 @@ export const shortDate = (iso: string) => axisDay.format(new Date(`${iso.slice(0
 export const monthLabel = (iso: string) => monthName(iso.slice(0, 7))
 export const monthName = (yearMonth: string) => month.format(new Date(`${yearMonth}-01T00:00:00Z`))
 
-/** Shops print departments in capitals. */
-export const department = (name: string) => name.charAt(0) + name.slice(1).toLocaleLowerCase('fr')
+/** Shops print departments in capitals. Some print none. */
+export const department = (name: string): string => name === '' ? t.pantry.noDepartment : name.charAt(0) + name.slice(1).toLocaleLowerCase('fr')
 
 /** A duration in the unit people would use. */
 export function duration(days: number): string {
@@ -141,8 +141,8 @@ export const t = {
       const state = s.steps.find((step) => step.name === name)?.state
       if (state === 'failed') return s.error
       const again = [
-        s.reread > 0 && plural(s.reread, 'ticket invalidé relu', 'tickets invalidés relus'),
-        s.stillInvalid > 0 && plural(s.stillInvalid, 'ticket invalidé reste illisible', 'tickets invalidés restent illisibles'),
+        s.reread > 0 && plural(s.reread, 'ticket relu', 'tickets relus'),
+        s.stillInvalid > 0 && plural(s.stillInvalid, 'ticket n’a pas pu être relu', 'tickets n’ont pas pu être relus'),
       ].filter(Boolean).map((p) => `, ${p}`).join('')
       const read = `${plural(s.read, 'lu', 'lus')}, ${plural(s.unreadable, 'illisible', 'illisibles')}${again}`
       switch (name) {
@@ -151,7 +151,7 @@ export const t = {
         case 'search':
           return state === 'running' ? '' : `${plural(s.found, 'ticket trouvé', 'tickets trouvés')}, ${plural(s.new, 'nouveau', 'nouveaux')}`
         case 'read':
-          return state === 'running' ? `${s.read + s.unreadable} sur ${s.new}` : read
+          return state === 'running' ? `${s.read + s.unreadable} sur ${s.new}${again}` : read
         case 'save':
           return `${plural(s.imported, 'importé', 'importés')}, ${plural(s.known, 'déjà connu', 'déjà connus')}`
         case 'settle':
@@ -195,7 +195,13 @@ export const t = {
     nothingKept: 'Aucun fichier conservé pour ce mail.',
     downloadFailed: 'Le téléchargement a échoué. Réessayez.',
     one: (iso: string) => `Ticket du ${parisLongDay.format(new Date(iso))}`,
-    store: (code: string) => `Magasin ${code}`,
+    retailers: { '': 'Enseigne inconnue', u: 'Magasins U', carrefour: 'Carrefour' } satisfies Record<Retailer, string>,
+    banners: { '': '', contact: 'Contact', market: 'Market', express: 'Express' } satisfies Record<Banner, string>,
+    /** The retailer, with its banner when there is one. */
+    shop: (r: { retailer: Retailer; banner?: Banner }) => [t.receipts.retailers[r.retailer], t.receipts.banners[r.banner ?? '']].filter(Boolean).join(' '),
+    channels: { '': 'Provenance inconnue', shop_mail: 'Envoyé par l’enseigne', forwarded: 'Transféré par le foyer' } satisfies Record<Channel, string>,
+    store: (r: { retailer: Retailer; banner?: Banner; store: string }) => `${t.receipts.shop(r)}, magasin ${r.store}`,
+    source: (from: { retailer: Retailer; banner?: Banner; channel: Channel }) => `${t.receipts.shop(from)}. ${t.receipts.channels[from.channel]}.`,
     quantity: (l: ReceiptLine) =>
       l.weightGrams > 0
         ? `${kilos.format(l.weightGrams / 1000)} kg × ${money(l.unitPriceCents)} le kilo`
@@ -220,6 +226,11 @@ export const t = {
     waiting: 'Ticket invalidé : il ne compte plus.',
     queued: 'La prochaine collecte relira ce ticket.',
     problem: (reason: string) => `La dernière lecture a échoué : ${reason}`,
+    kept: 'Le ticket garde sa lecture précédente et compte toujours.',
+    notReread: 'relecture échouée',
+    rereadAll: 'Relire tous les tickets',
+    rereadAllText: 'Chaque ticket sera relu depuis son PDF, puis les nouveaux mails seront collectés. Un ticket qui ne peut pas être relu reste tel quel. Vos rangements et votre liste ne changent pas.',
+    rereadAllConfirm: 'Tout relire',
   },
   review: {
     title: 'Avant de commander',
@@ -293,12 +304,14 @@ export const t = {
     saved: 'Enregistré',
     products: 'Produits suivis',
     productShown: 'Produit affiché',
+    source: (s: LabelSource) => `${t.receipts.retailers[s.retailer]}, ${plural(s.count, 'achat', 'achats')}, dernier ticket le ${dayWithYear(s.at)}`,
     redoText: '« Refaire » renvoie les libellés au rangement. Vos tickets ne changent pas.',
   },
   sort: {
     title: 'Ranger les libellés',
     text: 'Le produit garde sa marque et sa quantité, pour suivre son prix. La famille dit ce qui manque au placard.',
-    seen: (n: number, dept: string) => `Acheté ${n} fois, rayon ${department(dept)}`,
+    seen: (n: number, dept: string) => `Acheté ${n} fois, ${dept ? `rayon ${department(dept)}` : 'sans rayon'}`,
+    seenAt: (retailers: Retailer[]) => enumerate(retailers.map((r) => t.receipts.retailers[r])),
     product: 'Produit',
     productPlaceholder: 'beurre doux 250g',
     family: 'Famille',

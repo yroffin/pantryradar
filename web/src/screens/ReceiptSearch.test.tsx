@@ -6,7 +6,7 @@ import type { FoundPlace, FoundPurchase } from '../api/client'
 import { FoundPurchases, searchable, summary } from './ReceiptSearch'
 
 const purchase = (number: string, invalidated = false): FoundPurchase => ({
-  number, purchasedAt: '2026-12-01T10:00:00Z', invalidated, department: 'D', label: 'L', cents: 300, quantity: 1, weightGrams: 0, unitPriceCents: 300,
+  number, retailer: 'carrefour', banner: 'market', purchasedAt: '2026-12-01T10:00:00Z', invalidated, department: 'D', label: 'L', cents: 300, quantity: 1, weightGrams: 0, unitPriceCents: 300,
 })
 const places: FoundPlace[] = [
   { place: 'jar', itemId: 'i1', item: 'hygiène', count: 1, cents: 300, labels: [
@@ -34,6 +34,7 @@ describe('search of purchases', () => {
     const html = shown(places)
     for (const link of ['/habitudes/i1', '/administration/tickets/r-1', '/ranger?libelle=PAPIER%20A4']) expect(html).toContain(`href="${link}"`)
     expect(html).toContain('invalidé')
+    expect(html).toContain('Carrefour Market, 1 ×')
     expect(html).toContain('dans 1 bocal')
   })
   it('says when nothing is found', () => {

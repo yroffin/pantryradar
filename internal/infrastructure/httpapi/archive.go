@@ -19,6 +19,9 @@ type receiptJSON struct {
 	Number      string           `json:"number"`
 	PurchasedAt string           `json:"purchasedAt"`
 	Store       string           `json:"store"`
+	Retailer    domain.Retailer  `json:"retailer"`
+	Banner      domain.Banner    `json:"banner"`
+	Channel     domain.Channel   `json:"channel"`
 	TotalCents  int              `json:"totalCents"`
 	LineCount   int              `json:"lineCount"`
 	Pieces      int              `json:"pieces"`
@@ -42,11 +45,14 @@ type mailJSON struct {
 	Error         string              `json:"error"`
 	At            string              `json:"at"`
 	ReaderVersion int                 `json:"readerVersion"`
+	Retailer      domain.Retailer     `json:"retailer"`
+	Channel       domain.Channel      `json:"channel"`
 	Kept          []domain.SourceKind `json:"kept"`
 }
 
 func toReceipt(r domain.ArchivedReceipt) receiptJSON {
 	out := receiptJSON{Number: r.Number, PurchasedAt: r.PurchasedAt.Format(time.RFC3339), Store: r.Store,
+		Retailer: r.Retailer, Banner: r.Banner, Channel: r.Channel,
 		TotalCents: r.TotalCents, LineCount: len(r.Lines), Pieces: r.Pieces(), Invalidated: r.Invalidated,
 		Problem: r.Problem, Departments: []departmentJSON{}}
 	for _, d := range r.Departments() {
@@ -62,7 +68,7 @@ func toLine(l domain.Line) lineJSON {
 
 func toMail(t domain.MailImport) mailJSON {
 	return mailJSON{ID: t.ID, MessageID: t.MessageID, Error: t.Error, At: t.At.Format(time.RFC3339),
-		ReaderVersion: t.ReaderVersion, Kept: append([]domain.SourceKind{}, t.Kept...)}
+		ReaderVersion: t.ReaderVersion, Retailer: t.Retailer, Channel: t.Channel, Kept: append([]domain.SourceKind{}, t.Kept...)}
 }
 
 func (a API) receipts(e *core.RequestEvent) error {
