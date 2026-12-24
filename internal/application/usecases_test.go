@@ -175,7 +175,7 @@ func TestItemInsightFollowsThePriceOfOneProduct(t *testing.T) {
 	}
 	i, err := h.insights.Item(ctx, h.items[0].ID)
 	must(t, err)
-	if len(i.Products) != 2 || i.Products[0].Name != "beurre a" || len(i.Products[0].Prices) != 2 || len(i.Products[1].Prices) != 1 || len(i.Bought) != 3 {
+	if len(i.Products) != 2 || i.Products[0].Name != "beurre a" || len(i.Products[0].Prices) != 2 || len(i.Products[1].Prices) != 1 || len(i.Products[0].Bought) != 2 {
 		t.Errorf("got %+v", i)
 	}
 }

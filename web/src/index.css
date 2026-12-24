@@ -46,6 +46,10 @@
     outline: 3px solid var(--color-cobalt);
     outline-offset: 2px;
   }
+  /* The charts take the focus when touched: only the keyboard needs to see it. */
+  .recharts-surface:focus:not(:focus-visible) {
+    outline: none;
+  }
   h1 {
     font-size: 1.875rem;
     line-height: 1.12;

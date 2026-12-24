@@ -9,6 +9,8 @@ import (
 type ProductPurchase struct {
 	On        Day
 	ProductID string
+	// Department is the one printed on the receipt, "" when there is none.
+	Department string
 	// Content is what one package of the product holds.
 	Content  Content
 	Quantity int
@@ -28,15 +30,32 @@ func UsualProduct(bought []ProductPurchase) string {
 
 // RankProducts lists the products, the most bought first, then the latest bought.
 func RankProducts(bought []ProductPurchase) []string {
+	return rank(bought, func(p ProductPurchase) string { return p.ProductID })
+}
+
+// UsualDepartment is the department with the most purchases, the latest when equal, then the
+// first by name. It is "" when no purchase has one.
+func UsualDepartment(bought []ProductPurchase) string {
+	for _, name := range rank(bought, func(p ProductPurchase) string { return p.Department }) {
+		if name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// rank lists the keys of the purchases, the most bought first, then the latest bought.
+func rank(bought []ProductPurchase, key func(ProductPurchase) string) []string {
 	count, last := map[string]int{}, map[string]Day{}
 	var out []string
 	for _, p := range bought {
-		if count[p.ProductID] == 0 {
-			out = append(out, p.ProductID)
-			last[p.ProductID] = p.On
+		k := key(p)
+		if count[k] == 0 {
+			out = append(out, k)
+			last[k] = p.On
 		}
-		count[p.ProductID]++
-		last[p.ProductID] = max(last[p.ProductID], p.On)
+		count[k]++
+		last[k] = max(last[k], p.On)
 	}
 	slices.SortFunc(out, func(a, b string) int {
 		return cmp.Or(cmp.Compare(count[b], count[a]), cmp.Compare(last[b], last[a]), cmp.Compare(a, b))

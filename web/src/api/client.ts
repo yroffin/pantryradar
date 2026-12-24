@@ -30,6 +30,8 @@ export interface Shelf {
 /** A shelf of the pantry, with the products bought, the usual one first. */
 export interface PantryShelf extends Shelf {
   products: { id: string; name: string }[]
+  /** Where it is usually bought, as printed. Empty when not known. */
+  department: string
 }
 
 export interface ListEntry {
@@ -78,6 +80,8 @@ export interface ProductInsight {
   id: string
   name: string
   labels: string[]
+  /** One entry per day, in packs of this product. */
+  bought: { on: string; quantity: number }[]
   perKilo: boolean
   prices: { on: string; cents: number }[]
 }
@@ -85,8 +89,6 @@ export interface ProductInsight {
 export interface Insight {
   shelf: Shelf
   trend: '' | 'faster' | 'slower'
-  /** In packs of the usual product. */
-  bought: { on: string; quantity: number }[]
   /** The usual one first. */
   products: ProductInsight[]
   /** The product the list asks for, by its ID. Empty when there is none. */

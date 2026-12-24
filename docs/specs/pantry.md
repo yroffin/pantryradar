@@ -9,6 +9,11 @@ The products followed in a family are those bought at least once, on receipts th
 one comes first, then the most bought, the latest when equal. `GET /pantry` gives their IDs and names
 with each family (`products`, empty when there is none).
 
+The department of a family is the one printed on the receipts for most of its purchases, the latest
+when equal, then the first by name. Every purchase that counts is used, however old. It is computed,
+never stored, and only places the jar on screen. `GET /pantry` gives it as printed (`department`, empty
+when never bought or bought without department).
+
 Names of families and products are in lower case, wherever they are typed. Each is unique among its
 kind, whatever the case and accents. A family and a product may share a name.
 

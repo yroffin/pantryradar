@@ -152,7 +152,8 @@ func (a API) pantry(e *core.RequestEvent) error {
 	type jar struct {
 		shelfJSON
 		// Products has the usual one first.
-		Products []product `json:"products"`
+		Products   []product `json:"products"`
+		Department string    `json:"department"`
 	}
 	out := make([]jar, 0, len(shelves))
 	for _, s := range shelves {
@@ -160,7 +161,7 @@ func (a API) pantry(e *core.RequestEvent) error {
 		for _, p := range s.Products {
 			products = append(products, product{ID: p.ID, Name: p.Name})
 		}
-		out = append(out, jar{toShelf(s), products})
+		out = append(out, jar{toShelf(s), products, s.Department})
 	}
 	return answer(e, out, err)
 }
@@ -339,7 +340,7 @@ func (a API) forgetLabels(e *core.RequestEvent) error {
 func (a API) itemInsight(e *core.RequestEvent) error {
 	type bought struct {
 		On string `json:"on"`
-		// Quantity is in packs of the usual product.
+		// Quantity is in packs of the product.
 		Quantity float64 `json:"quantity"`
 	}
 	type price struct {
@@ -350,6 +351,7 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 		ID      string   `json:"id"`
 		Name    string   `json:"name"`
 		Labels  []string `json:"labels"`
+		Bought  []bought `json:"bought"`
 		PerKilo bool     `json:"perKilo"`
 		Prices  []price  `json:"prices"`
 	}
@@ -357,20 +359,20 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 	if err != nil {
 		return answer(e, nil, err)
 	}
-	purchases := make([]bought, 0, len(i.Bought))
-	for _, p := range i.Bought {
-		purchases = append(purchases, bought{On: p.On.String(), Quantity: p.Quantity})
-	}
 	products := make([]product, 0, len(i.Products))
 	for _, p := range i.Products {
+		purchases := make([]bought, 0, len(p.Bought))
+		for _, b := range p.Bought {
+			purchases = append(purchases, bought{On: b.On.String(), Quantity: b.Quantity})
+		}
 		prices := make([]price, 0, len(p.Prices))
 		for _, at := range p.Prices {
 			prices = append(prices, price{On: at.On.String(), Cents: at.Cents})
 		}
-		products = append(products, product{ID: p.ID, Name: p.Name, Labels: p.Labels, PerKilo: p.PerKilo, Prices: prices})
+		products = append(products, product{ID: p.ID, Name: p.Name, Labels: p.Labels, Bought: purchases, PerKilo: p.PerKilo, Prices: prices})
 	}
 	return e.JSON(http.StatusOK, map[string]any{
-		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend), "bought": purchases,
+		"shelf": toShelf(application.Shelf{Forecast: i.Forecast}), "trend": string(i.Trend),
 		"products": products, "listed": i.Listed,
 	})
 }

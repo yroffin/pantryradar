@@ -15,12 +15,14 @@ export function saveAnswer({ item, products }: PantryShelf, how: Answer, chosen:
   return how === 'take' ? api.add(item.id, productToOrder(products, '', chosen)) : api.signal(item.id, 'still_have')
 }
 
-/** Every product bought, with what to say of its price. */
-export function pricedProducts(products: ProductInsight[]) {
-  return products.flatMap((p) => {
-    const [first, last] = [p.prices[0], p.prices.at(-1)]
-    if (!first || !last) return []
-    const once = p.prices.length === 1
-    return [{ ...p, once, text: once ? t.item.boughtOnce(last.cents, last.on) : t.item.priceChange(first.cents, last.cents, first.on) }]
-  })
+/** The product whose purchases and price are shown: the one chosen, else the usual one. */
+export function productShown(products: ProductInsight[], chosen: string): ProductInsight | undefined {
+  return products.find((p) => p.id === chosen) ?? products[0]
+}
+
+/** What to say of the price of a product. "" when it was never bought. */
+export function priceText({ prices }: ProductInsight): string {
+  const [first, last] = [prices[0], prices.at(-1)]
+  if (!first || !last) return ''
+  return prices.length === 1 ? t.item.boughtOnce(last.cents, last.on) : t.item.priceChange(first.cents, last.cents, first.on)
 }

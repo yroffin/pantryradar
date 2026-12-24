@@ -3,8 +3,9 @@
 Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
 
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
-  to sort when there are some; the jars, three to a shelf, what runs out first; the items
-  without rhythm; those that left the habits; the number of unreadable mails, as a link to
+  to sort when there are some; the jars by department (pantry.md), in alphabetical order, "Sans
+  rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
+  a list, whatever their department, those that left the habits; the number of unreadable mails, as a link to
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap
   on it, the mouse over it or the keyboard focus opens a tip with their names, the usual one first. One
   tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens
@@ -15,11 +16,25 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
-  product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
+- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months and price of
+  one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
   item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
-  product, or one of them, back to Ranger, which opens on it.
+  product, or one of them, back to Ranger, which opens on it. "Produit affiché", above
+  the purchases and the price, selects the product both are about, the usual one at first, whatever the
+  list asks for; it changes nothing else. With a single product, its name stands there. Its two charts:
+  - purchases: a bar per shopping day, at its date, as high as its quantity, from zero. Without any in 12
+    months, a sentence gives the date of the last one;
+  - price: steps from one purchase to the next, a point on each up to 40 purchases, the lowest and the
+    highest written unless the price never changed. The scale has round values, does not start at zero
+    and spans 10 % of the price at least;
+  - both have a grid. Its vertical lines are the starts of months; for prices, Mondays under 2 months of
+    history, quarters beyond 18 months, both ends under 2 weeks. Seven dates at most are written, the
+    year under the first one and each time it changes;
+  - touch, mouse or arrow keys select a day: a marker, and its date and values above the plot. "Voir le
+    détail" unfolds the same as a list, newest first;
+  - they load when the screen opens, their place kept. If they cannot, a sentence says so and the list
+    stays.
 - **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
   batch of the ten most bought at most. Each row shows the label, then the product and the family
   suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button sorts the ticked rows, then the
