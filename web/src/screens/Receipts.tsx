@@ -1,0 +1,256 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
+import { dayWithYear, department, money, t } from '../i18n'
+import { BackLink, Button, ButtonLink, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
+import { Rail } from '../ui/Rail'
+
+/** What each department cost, on the receipts that count, by name. */
+export function spending(receipts: Receipt[]): { name: string; cents: number }[] {
+  const totals = new Map<string, number>()
+  for (const r of receipts) {
+    for (const d of r.departments) totals.set(d.name, (totals.get(d.name) ?? 0) + (r.invalidated ? 0 : d.cents))
+  }
+  return [...totals].map(([name, cents]) => ({ name, cents })).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+}
+
+export function Receipts() {
+  const receipts = useQuery({ queryKey: ['receipts'], queryFn: api.receipts })
+  const imports = useQuery({ queryKey: ['imports'], queryFn: api.imports })
+  const [chosen, setChosen] = useState('')
+  if (receipts.isPending || imports.isPending) return <Loading />
+  if (receipts.isError || imports.isError) {
+    return <Screen><BackLink to="/administration" /><Failure retry={() => { void receipts.refetch(); void imports.refetch() }} /></Screen>
+  }
+  const all = receipts.data
+  const oldest = all.at(-1)
+  const counting = all.filter((r) => !r.invalidated)
+  const departments = spending(all)
+  const picked = departments.find((d) => d.name === chosen)
+  return (
+    <Screen>
+      <BackLink to="/administration" />
+      {oldest ? (
+        <>
+          <div className="flex flex-col gap-3">
+            <h1>{t.receipts.title(all.length, counting.reduce((sum, r) => sum + r.totalCents, 0))}</h1>
+            <p className="text-slate">
+              {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
+            </p>
+          </div>
+          <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
+            <Rail receipts={all} department={picked?.name ?? ''} />
+            <label className="flex flex-col gap-1">
+              {t.receipts.highlight}
+              <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
+                <option value="">{t.receipts.noDepartment}</option>
+                {departments.filter((d) => d.name).map((d) => <option key={d.name} value={d.name}>{department(d.name)}</option>)}
+              </select>
+            </label>
+            <p role="status" className="empty:hidden">
+              {picked && (
+                <>
+                  <span aria-hidden="true" className="mr-2 inline-block size-3 bg-butter ring-1 ring-cobalt" />
+                  {t.receipts.spent(picked.name, picked.cents)}
+                </>
+              )}
+            </p>
+          </section>
+          <section>
+            <h2>{t.receipts.all}</h2>
+            <ul>
+              {all.map((r) => (
+                <li key={r.number} className="border-b border-mist">
+                  <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
+                    <span className="flex-1">
+                      <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
+                      <span className="block text-sm text-slate">
+                        {t.receipts.lines(r.lineCount)}
+                        {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
+                      </span>
+                    </span>
+                    <span className={`tabular-nums ${r.invalidated ? 'text-slate line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
+                    <Icon name="next" size={20} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : (
+        <div className="flex flex-col items-start gap-4">
+          <h1>{t.receipts.empty}</h1>
+          <p>{t.receipts.emptyText}</p>
+          <ButtonLink to="/administration">{t.receipts.collect}</ButtonLink>
+        </div>
+      )}
+      {imports.data.failed.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h2>{t.receipts.unreadable}</h2>
+          <ul>
+            {imports.data.failed.map((m) => <li key={m.id} className="border-b border-mist py-3"><Mail mail={m} /></li>)}
+          </ul>
+        </section>
+      )}
+    </Screen>
+  )
+}
+
+/** A mail as recorded, with the files kept of it. */
+function Mail({ mail }: { mail: MailTrace }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="font-semibold">{t.receipts.readOn(mail.at, mail.readerVersion)}</p>
+      {mail.error && <p className="break-words text-tomato">{mail.error}</p>}
+      <p className="font-mono text-xs break-all text-slate">{mail.messageId}</p>
+      {mail.kept.length > 0 ? (
+        <div className="flex flex-wrap gap-x-5">
+          {mail.kept.map((kind) => (
+            <Download key={kind} path={`imports/${mail.id}/${kind}`} name={`${mail.id}${extensions[kind]}`}>{t.receipts.files[kind]}</Download>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-slate">{t.receipts.nothingKept}</p>
+      )}
+    </div>
+  )
+}
+
+const extensions: Record<SourceKind, string> = { pdf: '.pdf', text: '.txt', mail: '.eml' }
+
+function Download({ path, name, children }: { path: string; name: string; children: ReactNode }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  // Not a mutation: nothing changes, no screen has to refresh.
+  const save = async () => {
+    setState('busy')
+    try {
+      const url = URL.createObjectURL(await api.file(path))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setState('idle')
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <span className="flex flex-col items-start">
+      <Button tone="quiet" disabled={state === 'busy'} onClick={() => void save()}>{children}</Button>
+      <span role="alert" className="text-sm font-semibold text-tomato empty:hidden">{state === 'failed' ? t.receipts.downloadFailed : ''}</span>
+    </span>
+  )
+}
+
+export function ReceiptPage() {
+  const { number = '' } = useParams()
+  const receipt = useQuery({ queryKey: ['receipts', number], queryFn: () => api.receipt(number) })
+  if (receipt.isPending) return <Loading />
+  if (receipt.isError) {
+    return <Screen><BackLink to="/administration/tickets" /><Failure retry={() => void receipt.refetch()} /></Screen>
+  }
+  const r = receipt.data
+  return (
+    <Screen>
+      <BackLink to="/administration/tickets" />
+      <h1>{t.receipts.one(r.purchasedAt)}</h1>
+      {r.invalidated && (
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold text-tomato">{t.receipts.waiting}</p>
+          {r.problem && <p className="break-words">{t.receipts.problem(r.problem)}</p>}
+        </div>
+      )}
+      <Paper receipt={r} />
+      <section className="flex flex-col gap-2">
+        <h2>{t.receipts.check}</h2>
+        <p className="text-slate">{t.receipts.checkText}</p>
+        {r.text ? (
+          <pre tabIndex={0} aria-label={t.receipts.text} className="max-h-96 overflow-auto rounded-2xl bg-porcelain p-4 font-mono text-xs ring-2 ring-mist ring-inset">{r.text}</pre>
+        ) : (
+          <p>{t.receipts.noText}</p>
+        )}
+        {r.hasPdf ? (
+          <Download path={`receipts/${encodeURIComponent(r.number)}/pdf`} name={`${r.number}.pdf`}>{t.receipts.pdf}</Download>
+        ) : (
+          <p>{t.receipts.noPdf}</p>
+        )}
+      </section>
+      <section className="flex flex-col gap-2">
+        <h2>{t.receipts.capture}</h2>
+        <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
+        {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
+        <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
+        {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
+      </section>
+      <Invalidate key={String(r.invalidated && !r.problem)} receipt={r} />
+    </Screen>
+  )
+}
+
+/** Consecutive lines of a department, in printed order. */
+export function sections(lines: ReceiptLine[]): { department: string; lines: ReceiptLine[] }[] {
+  const out: { department: string; lines: ReceiptLine[] }[] = []
+  for (const l of lines) {
+    const last = out.at(-1)
+    if (last?.department === l.department) last.lines.push(l)
+    else out.push({ department: l.department, lines: [l] })
+  }
+  return out
+}
+
+function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
+  return (
+    <article className="drop-shadow-paper">
+      <div className="flex flex-col gap-4 bg-porcelain px-5 pt-6 pb-9 paper">
+        <header className="text-center">
+          <p className="font-semibold">{t.receipts.store(r.store)}</p>
+          <p className="text-slate">{t.scans.date(r.purchasedAt)}</p>
+        </header>
+        {sections(r.lines).map((s, i) => (
+          <section key={i} className="border-t-2 border-dashed border-mist pt-3">
+            {s.department && <h2 className="text-sm text-slate">{department(s.department)}</h2>}
+            <ul>
+              {s.lines.map((l, n) => (
+                <li key={n} className="py-1">
+                  <div className="flex justify-between gap-4">
+                    <span className="min-w-0 break-words">{l.label}</span>
+                    <span className="tabular-nums">{money(l.cents)}</span>
+                  </div>
+                  <p className="text-sm text-slate">{t.receipts.quantity(l)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <footer className="border-t-3 border-cobalt pt-3">
+          <p className={`flex justify-between text-2xl font-bold ${r.invalidated ? 'text-slate line-through' : ''}`}>
+            <span>{t.receipts.total}</span>
+            <span className="tabular-nums">{money(r.totalCents)}</span>
+          </p>
+          <p className="text-slate">{t.receipts.pieces(r.lineCount, r.pieces)}</p>
+        </footer>
+      </div>
+    </article>
+  )
+}
+
+function Invalidate({ receipt }: { receipt: ReceiptDetail }) {
+  const [asking, setAsking] = useState(false)
+  const invalidate = useMutation({ mutationFn: api.invalidate })
+  if (receipt.invalidated && !receipt.problem) return <p role="status" className="font-semibold">{t.receipts.queued}</p>
+  if (!asking) {
+    return <Button tone="plain" className="self-start" onClick={() => setAsking(true)}>{receipt.invalidated ? t.receipts.again : t.receipts.invalidate}</Button>
+  }
+  return (
+    <section className="flex flex-col gap-3">
+      <p>{t.receipts.confirmText}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Button autoFocus disabled={invalidate.isPending} onClick={() => invalidate.mutate(receipt.number)}>{t.receipts.confirm}</Button>
+        <Button tone="plain" onClick={() => setAsking(false)}>{t.receipts.cancel}</Button>
+      </div>
+      <Problem show={invalidate.isError} />
+    </section>
+  )
+}

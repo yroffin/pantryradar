@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router'
 import { pb } from './api/client'
+import { useRefreshAfterScans } from './api/scans'
 import { t } from './i18n'
+import { Administration, ScanPage } from './screens/Administration'
 import { Habits } from './screens/Habits'
 import { ItemPage } from './screens/ItemPage'
 import { List } from './screens/List'
 import { Pantry } from './screens/Pantry'
+import { ReceiptPage, Receipts } from './screens/Receipts'
 import { Review } from './screens/Review'
 import { Callback, SignIn } from './screens/SignIn'
 import { SortLabels } from './screens/SortLabels'
@@ -26,6 +29,10 @@ export function App() {
           <Route path="liste" element={<List />} />
           <Route path="habitudes" element={<Habits />} />
           <Route path="habitudes/:id" element={<ItemPage />} />
+          <Route path="administration" element={<Administration />} />
+          <Route path="administration/collectes/:id" element={<ScanPage />} />
+          <Route path="administration/tickets" element={<Receipts />} />
+          <Route path="administration/tickets/:number" element={<ReceiptPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       ) : (
@@ -39,18 +46,20 @@ const tabs = [
   { to: '/', icon: 'pantry', label: t.tabs.pantry },
   { to: '/liste', icon: 'list', label: t.tabs.list },
   { to: '/habitudes', icon: 'habits', label: t.tabs.habits },
+  { to: '/administration', icon: 'admin', label: t.tabs.admin },
 ] as const
 
 function Tabs() {
+  useRefreshAfterScans()
   return (
     // Clipped: a card being swiped must not widen the page.
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <Outlet />
       <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto grid max-w-lg grid-cols-3">
+        <ul className="mx-auto grid max-w-lg grid-cols-4">
           {tabs.map((tab) => (
             <li key={tab.to}>
-              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-sm font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
+              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-xs font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
                 <Icon name={tab.icon} />
                 {tab.label}
               </NavLink>

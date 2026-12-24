@@ -19,27 +19,31 @@ const (
 	KindOccasional Kind = "occasional"
 )
 
+// Untouched tells that nobody set anything on the item: it is only a name.
+func (i Item) Untouched() bool { return i.Kind == KindCyclic && i.ManualDays == 0 }
+
 // Valid tells whether the kind is known.
 func (k Kind) Valid() bool {
 	return k == KindCyclic || k == KindAlways || k == KindOccasional
 }
 
-// Item is a generic product of the household: "Beurre", whatever its brand.
+// Item is a family of products of the household: "beurre", whatever its brand and size. It is
+// what runs out: it carries the rhythm, the signals and the place on the list.
 type Item struct {
 	ID   string
 	Name string
 	Kind Kind
-	// ManualDays is how long one unit lasts, given by a person while there are too
+	// ManualDays is how long one pack of the usual product lasts, given by a person while there are too
 	// few purchases to compute it. 0 when not given.
 	ManualDays int
 }
 
-// MaxNameLength is the longest name of an item, in characters.
+// MaxNameLength is the longest name of an item or a product, in characters.
 const MaxNameLength = 60
 
-// CleanName trims a name and collapses its spaces. It refuses an empty or too long name.
+// CleanName trims a name, collapses its spaces and puts it in lower case. It refuses an empty or too long name.
 func CleanName(name string) (string, error) {
-	name = strings.Join(strings.Fields(name), " ")
+	name = strings.ToLower(strings.Join(strings.Fields(name), " "))
 	if name == "" {
 		return "", Invalid("name is empty")
 	}
@@ -59,8 +63,10 @@ type LabelUse struct {
 
 // ListEntry is an item to buy.
 type ListEntry struct {
-	ItemID  string
-	AddedAt time.Time
+	ItemID string
+	// ProductID is the product asked for by its name, "" for the usual one.
+	ProductID string
+	AddedAt   time.Time
 	// Done is set while ordering, once the item is in the cart of the shop.
 	Done bool
 }

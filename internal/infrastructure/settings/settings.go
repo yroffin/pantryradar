@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -21,7 +22,10 @@ type Settings struct {
 	IMAPUser         string
 	IMAPPassword     string
 	IMAPMailbox      string
-	ScanCron         string
+	// ScanCron is empty when the scheduled collection is off.
+	ScanCron string
+	// ScanMaxDays limits the age of the mails collected. 0: no limit.
+	ScanMaxDays int
 	// Demo opens a password login and is refused together with OIDC.
 	Demo bool
 }
@@ -47,6 +51,16 @@ func Load(getenv func(string) string) (Settings, error) {
 		IMAPMailbox:  get("IMAP_MAILBOX", ""),
 		ScanCron:     get("SCAN_CRON", "7 * * * *"),
 		Demo:         get("DEMO", "") == "1",
+	}
+	if s.ScanCron == "off" {
+		s.ScanCron = ""
+	}
+	if raw := get("SCAN_MAX_DAYS", ""); raw != "" {
+		days, err := strconv.Atoi(raw)
+		if err != nil || days < 1 {
+			return s, fmt.Errorf("SCAN_MAX_DAYS: %q is not a number of days above 0", raw)
+		}
+		s.ScanMaxDays = days
 	}
 	for _, raw := range strings.Split(get("ALLOWED_EMAILS", ""), ",") {
 		if raw = strings.TrimSpace(raw); raw == "" {

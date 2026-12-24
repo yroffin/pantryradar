@@ -26,8 +26,14 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Secrets and personal data (ADR 0003): settings, mails, receipts, the database
 .env
+.env.*
+!.env.example
+*.eml
+*.pdf
+!**/testdata/*.eml
+pb_data/
 
 # Editor/IDE
 # .idea/
@@ -35,6 +41,9 @@ go.work.sum
 
 # ignore demo data
 demo_data/**
+
+# the database of make dev: real receipts
+dev_data/
 
 # ignore web build output, but keep the folder: web/embed.go needs it to compile
 web/dist/*

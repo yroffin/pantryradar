@@ -8,5 +8,6 @@
 
 ## Item
 - Stock and rhythm (pantry.md), trend, every shopping day with its quantity.
-- Price: one unit, or one kilogram for weighed products, of the most bought label only.
-  Prices of different products are never mixed.
+- Products of the family, the most bought first, with their labels.
+- Price: one unit, or one kilogram for weighed products, of one product at a time, all its labels
+  together. The usual product comes first. Prices of different products are never mixed.

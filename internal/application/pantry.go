@@ -17,25 +17,24 @@ type Shelf struct {
 
 // Pantry estimates what is left at home.
 type Pantry struct {
-	receipts domain.Receipts
-	items    domain.Items
-	labels   domain.Labels
-	signals  domain.Signals
-	list     domain.ShoppingList
-	clock    domain.Clock
+	purchases Purchases
+	items     domain.Items
+	signals   domain.Signals
+	list      domain.ShoppingList
+	clock     domain.Clock
 }
 
 // NewPantry builds the use case.
-func NewPantry(receipts domain.Receipts, items domain.Items, labels domain.Labels, signals domain.Signals,
-	list domain.ShoppingList, clock domain.Clock) *Pantry {
-	return &Pantry{receipts: receipts, items: items, labels: labels, signals: signals, list: list, clock: clock}
+func NewPantry(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
+	clock domain.Clock) *Pantry {
+	return &Pantry{purchases: purchases, items: items, signals: signals, list: list, clock: clock}
 }
 
 var statusOrder = []domain.Status{domain.StatusLow, domain.StatusOK, domain.StatusUnknown, domain.StatusForgotten}
 
 // Shelves returns every item, what runs out first at the top.
 func (u *Pantry) Shelves(ctx context.Context) ([]Shelf, error) {
-	h, err := loadHistory(ctx, u.receipts, u.labels)
+	h, err := u.purchases.load(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -37,7 +37,9 @@ Copilot...). CLAUDE.md only imports it.
 - Code, identifiers, collections, comments and docs are in English. Texts on screen are
   in French, all of them in web/src/i18n.ts.
 - PocketBase is the source of truth. A mail is an input, never a place to look things up.
-- A receipt is never changed after its import. A mistake is fixed in `label`, not there.
+- A receipt is never edited. It is only replaced whole, by a new reading, after someone
+  invalidated it (ADR 0012). A name is fixed in `product` or `item`, not there.
+- Whatever counts purchases uses `Receipts.List`, which leaves the invalidated ones out.
 - Rhythms, stock levels and trends are computed from receipts and signals. Never store them.
 - An import is all or nothing, happens once per receipt number, and a mail that cannot be
   read shows in `mail_import`: never guess, never skip silently.
@@ -46,7 +48,7 @@ Copilot...). CLAUDE.md only imports it.
 
 ## Stack and conventions
 - One Go binary: PocketBase used as a library, our routes under /api/placard, the built
-  React app embedded, the mail scan as a cron job.
+  React app embedded, the collection of mails in the background (cron job or button).
 - Layers under internal/ (ADR 0002), checked by internal/architecture:
   - `domain/`: entities, rules, ports. Standard library only, no I/O.
   - `application/`: use cases. Imports `domain` only. Tested with the in-memory fakes of
@@ -57,7 +59,8 @@ Copilot...). CLAUDE.md only imports it.
   - `main.go`: composition root, the only place that builds adapters.
 - A route reads the request, calls one use case and shapes the answer.
 - Amounts are integer cents, weights integer grams, rhythms calendar days in Europe/Paris.
-- Collections: receipt, receipt_line, mail_import, item, label, stock_signal, list_entry.
+- Collections: receipt, receipt_line, mail_import, item (a family), product, label, stock_signal,
+  list_entry, scan_run.
   Their API rules stay nil: the web app only talks to /api/placard.
 - A released migration is never edited: a schema change is a new file in migrations/.
 - web/: React, TypeScript strict, Tailwind (tokens in src/index.css), react-query for every

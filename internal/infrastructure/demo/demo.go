@@ -15,26 +15,30 @@ import (
 	"github.com/yroffin/placard/internal/infrastructure/pocketbase"
 )
 
+// product is what the household buys. An empty name is a label left to sort.
 type product struct {
-	name, label, department string
-	cents, every, quantity  int
-	unsorted                bool
+	family, name, label, department string
+	cents, every, quantity          int
 }
 
 var products = []product{
-	{"Beurre", "BEURRE DX PLAQ.250G", "LAITS ET DERIVES", 265, 18, 1, false},
-	{"Café", "CAFE MOULU ARABICA 250G", "EPICERIE SUCREE", 389, 24, 2, false},
-	{"Crème liquide", "CR.UHT ENT.30% 2X25CL", "LAITS ET DERIVES", 280, 20, 1, false},
-	{"Lait", "LAIT 1/2 ECR.UHT 6X1L", "LAITS ET DERIVES", 594, 13, 1, false},
-	{"Roquefort", "ROQ.AOP PART 100G", "FROMAGE LS", 239, 27, 1, false},
-	{"Lessive", "LESSIVE LIQ.30 LAV.1,5L", "ENTRETIEN", 352, 62, 1, false},
-	{"Pâtes", "PENNE RIGATE 500G", "EPICERIE SALEE", 119, 16, 2, false},
-	{"Salade", "JEUNE POUSSE SACH.145G", "LEGUMES", 229, 12, 1, false},
-	{"Frites", "FRITES FOUR 650G", "SURGELE SALE", 268, 33, 1, false},
-	{"Éponges", "EPONGES GRATT.X3", "ENTRETIEN", 175, 58, 1, false},
-	{"", "MOUTARDE DIJON 370G", "EPICERIE SALEE", 185, 70, 1, true},
-	{"", "OEUFS PL.AIR X12", "OEUFS", 389, 17, 1, true},
-	{"", "SAC CABAS REUTILISABLE", "DIVERS", 100, 90, 1, true},
+	{"beurre", "beurre doux 250g", "BEURRE DX PLAQ.250G", "LAITS ET DERIVES", 265, 26, 1},
+	{"beurre", "beurre doux 500g", "BEURRE DX PLAQ.500G", "LAITS ET DERIVES", 499, 70, 1},
+	{"café", "café moulu arabica 250g", "CAFE MOULU ARABICA 250G", "EPICERIE SUCREE", 389, 24, 2},
+	{"crème", "crème entière 30% 2x25cl", "CR.UHT ENT.30% 2X25CL", "LAITS ET DERIVES", 280, 20, 1},
+	{"lait", "lait demi-écrémé 6x1l", "LAIT 1/2 ECR.UHT 6X1L", "LAITS ET DERIVES", 594, 13, 1},
+	{"roquefort", "roquefort aop part 100g", "ROQ.AOP PART 100G", "FROMAGE LS", 239, 27, 1},
+	{"lessive", "lessive liquide 30 lavages 1,5l", "LESSIVE LIQ.30 LAV.1,5L", "ENTRETIEN", 352, 62, 1},
+	{"pâtes", "penne rigate 500g", "PENNE RIGATE 500G", "EPICERIE SALEE", 119, 16, 2},
+	{"salade", "jeune pousse 145g", "JEUNE POUSSE SACH.145G", "LEGUMES", 229, 12, 1},
+	{"frites", "frites four 650g", "FRITES FOUR 650G", "SURGELE SALE", 268, 33, 1},
+	{"éponges", "éponges grattantes x3", "EPONGES GRATT.X3", "ENTRETIEN", 175, 58, 1},
+	{"œufs", "œufs plein air x6", "OEUFS PL.AIR X6", "OEUFS", 215, 19, 1},
+	{"", "", "OEUFS PL.AIR X12", "OEUFS", 389, 40, 1},
+	{"", "", "PENNE RIGATE 500G (T)", "EPICERIE SALEE", 119, 50, 1},
+	{"", "", "MOUTARDE DIJON 370G", "EPICERIE SALEE", 185, 70, 1},
+	{"", "", "GRATIN DAUPH.400G", "TRAITEUR", 345, 60, 1},
+	{"", "", "SAC CABAS REUTILISABLE", "DIVERS", 100, 90, 1},
 }
 
 // Email is the account of the demo.
@@ -50,16 +54,24 @@ func Fill(ctx context.Context, app core.App, now time.Time, loc *time.Location) 
 	if len(existing) > 0 {
 		return "", errors.New("the database is not empty: use another --dir")
 	}
-	items, labels := pocketbase.Items{App: app}, pocketbase.Labels{App: app}
+	items, named, labels := pocketbase.Items{App: app}, pocketbase.Products{App: app}, pocketbase.Labels{App: app}
+	families := map[string]string{}
 	for _, p := range products {
-		if p.unsorted {
+		if p.name == "" {
 			continue
 		}
-		item, err := items.Save(ctx, domain.Item{Name: p.name, Kind: domain.KindCyclic})
+		if families[p.family] == "" {
+			item, err := items.Save(ctx, domain.Item{Name: p.family, Kind: domain.KindCyclic})
+			if err != nil {
+				return "", err
+			}
+			families[p.family] = item.ID
+		}
+		saved, err := named.Save(ctx, domain.Product{Name: p.name, ItemID: families[p.family]})
 		if err != nil {
 			return "", err
 		}
-		if err := labels.Assign(ctx, p.label, item.ID); err != nil {
+		if err := labels.Assign(ctx, p.label, saved.ID); err != nil {
 			return "", err
 		}
 	}
@@ -91,7 +103,7 @@ func Fill(ctx context.Context, app core.App, now time.Time, loc *time.Location) 
 		if len(r.Lines) == 0 {
 			continue
 		}
-		if _, err := receipts.Save(ctx, r, nil); err != nil {
+		if _, err := receipts.Save(ctx, domain.Reading{Receipt: r}); err != nil {
 			return "", err
 		}
 	}

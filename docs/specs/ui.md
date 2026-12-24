@@ -1,15 +1,39 @@
 # Spec: Screens
 
-Three tabs: Placard, Liste, Habitudes. French, phone first, 390 px wide without side scroll.
+Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
 
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
   to sort when there are some; the jars, three to a shelf, what runs out first; the items
-  without rhythm; those that left the habits; the scan and the number of unreadable mails.
+  without rhythm; those that left the habits; the number of unreadable mails, as a link to
+  Administration.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
   "J'en ai encore". A card leaves once its answer is saved.
-- **Liste** (`/liste`): add by name, check, remove, copy as text.
+- **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
 - **Habitudes** (`/habitudes`): overview, then every item.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price, signals, kind,
-  name, duration, labels.
-- **Ranger** (`/ranger`): one label at a time, with the names already used.
+- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months, price of one
+  product, signals, kind, name, duration, products with their labels. "Refaire" sends the labels of a
+  product, or one of them, back to Ranger, which opens on it.
+- **Ranger** (`/ranger`): one label at a time, with its product and family already filled in: one tap
+  sorts it. It tells the words to check and whether a product is created or joined. The products
+  already followed fill both fields when tapped, without sorting. What a person typed survives a
+  refresh. The ignored labels are at the bottom, with "Refaire".
+- **Administration** (`/administration`): the button that collects the receipts, the outcome of the
+  last collection or that one is running, the number of unreadable mails, a link to the receipts, the
+  last 20 collections.
+  It tells the age limit when there is one, and the variables to set when there is no mailbox.
+- **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
+  on a line, with their state, counts and duration. The reason of a failure is shown as received.
+- **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of
+  the first. Then:
+  - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
+    length is its total, its slices are its departments. An invalidated one is hatched and crossed
+    out. A strip opens its receipt; the arrow keys go from one to the next;
+  - the choice of a department, which highlights its slices and gives its total;
+  - the list, newest first;
+  - the unreadable mails: date, reason as received, identifier, files kept.
+- **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
+  its PDF to compare with, the PDF, its number, its readings and its mails with their files. A
+  button invalidates it, after confirmation. What is missing is told.
+- While a collection runs, Administration and Collecte refresh every second. When it
+  ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.

@@ -2,8 +2,10 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/yroffin/placard/internal/domain"
@@ -12,11 +14,18 @@ import (
 // store is an in-memory fake of every storage port.
 type store struct {
 	receipts []domain.Receipt
+	// archived holds what the archive knows of some receipts, by number.
+	archived map[string]domain.ArchivedReceipt
+	pdfs     map[string]string
 	imports  []domain.MailImport
 	items    []domain.Item
+	products []domain.Product
 	labels   map[string]string
 	signals  []domain.Signal
 	entries  []domain.ListEntry
+	scans    []domain.ScanRun
+	// lock guards scans: a collection runs beside the test.
+	lock sync.Mutex
 }
 
 type (
@@ -24,12 +33,69 @@ type (
 	fakeImports  struct{ *store }
 	fakeItems    struct{ *store }
 	fakeLabels   struct{ *store }
+	fakeProducts struct{ *store }
 	fakeSignals  struct{ *store }
 	fakeList     struct{ *store }
+	fakeScans    struct{ *store }
 )
 
-func (f fakeReceipts) List(context.Context) ([]domain.Receipt, error) { return f.receipts, nil }
-func (f fakeReceipts) Save(_ context.Context, r domain.Receipt, _ []byte) (bool, error) {
+func (f fakeReceipts) List(context.Context) ([]domain.Receipt, error) {
+	var out []domain.Receipt
+	for _, r := range f.receipts {
+		if !f.archived[r.Number].Invalidated {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+func (f fakeReceipts) All(ctx context.Context) ([]domain.ArchivedReceipt, error) {
+	var out []domain.ArchivedReceipt
+	for _, r := range slices.Backward(f.receipts) {
+		a, _ := f.Get(ctx, r.Number)
+		out = append(out, a)
+	}
+	return out, nil
+}
+func (f fakeReceipts) Get(_ context.Context, number string) (domain.ArchivedReceipt, error) {
+	for _, r := range f.receipts {
+		if r.Number == number {
+			a := f.archived[number]
+			a.Receipt = r
+			return a, nil
+		}
+	}
+	return domain.ArchivedReceipt{}, domain.ErrNotFound
+}
+func (f fakeReceipts) PDF(_ context.Context, number string) ([]byte, error) {
+	if pdf, ok := f.pdfs[number]; ok {
+		return []byte(pdf), nil
+	}
+	return nil, domain.ErrNotFound
+}
+func (f fakeReceipts) Invalidate(ctx context.Context, number string) error {
+	a, err := f.Get(ctx, number)
+	a.Invalidated, a.Problem = true, ""
+	f.archived[number] = a
+	return err
+}
+func (f fakeReceipts) Refuse(ctx context.Context, number, reason string, version int, at time.Time) error {
+	a, err := f.Get(ctx, number)
+	a.Problem, a.ReaderVersion, a.ReadAt = reason, version, at
+	f.archived[number] = a
+	return err
+}
+func (f fakeReceipts) Replace(ctx context.Context, number string, reading domain.Reading) error {
+	if _, err := f.Get(ctx, reading.Receipt.Number); err == nil && reading.Receipt.Number != number {
+		return domain.ErrNumberTaken
+	}
+	f.store.receipts = slices.DeleteFunc(f.receipts, func(r domain.Receipt) bool { return r.Number == number })
+	delete(f.archived, number)
+	_, err := f.Save(ctx, reading)
+	return err
+}
+func (f fakeReceipts) Save(_ context.Context, reading domain.Reading) (bool, error) {
+	r := reading.Receipt
+	f.pdfs[r.Number] = string(reading.Sources.PDF)
 	if slices.ContainsFunc(f.receipts, func(o domain.Receipt) bool { return o.Number == r.Number }) {
 		return false, nil
 	}
@@ -38,7 +104,18 @@ func (f fakeReceipts) Save(_ context.Context, r domain.Receipt, _ []byte) (bool,
 }
 
 func (f fakeImports) List(context.Context) ([]domain.MailImport, error) { return f.imports, nil }
-func (f fakeImports) Record(_ context.Context, t domain.MailImport) error {
+func (f fakeImports) Find(_ context.Context, id string) (domain.MailImport, error) {
+	for _, t := range f.imports {
+		if t.MessageID == id {
+			return t, nil
+		}
+	}
+	return domain.MailImport{}, domain.ErrNotFound
+}
+func (fakeImports) Source(context.Context, string, domain.SourceKind) ([]byte, error) {
+	return nil, domain.ErrNotFound
+}
+func (f fakeImports) Record(_ context.Context, t domain.MailImport, _ domain.Sources) error {
 	f.store.imports = slices.DeleteFunc(f.imports, func(o domain.MailImport) bool { return o.MessageID == t.MessageID })
 	f.store.imports = append(f.store.imports, t)
 	return nil
@@ -64,6 +141,23 @@ func (f fakeLabels) Assign(_ context.Context, label, id string) error {
 	f.labels[label] = id
 	return nil
 }
+func (f fakeLabels) Forget(_ context.Context, r domain.Removal) error {
+	for _, label := range r.Labels {
+		delete(f.labels, label)
+	}
+	f.store.products = slices.DeleteFunc(f.products, func(p domain.Product) bool { return slices.Contains(r.ProductIDs, p.ID) })
+	f.store.items = slices.DeleteFunc(f.items, func(i domain.Item) bool { return slices.Contains(r.ItemIDs, i.ID) })
+	return nil
+}
+
+func (f fakeProducts) List(context.Context) ([]domain.Product, error) {
+	return slices.Clone(f.products), nil
+}
+func (f fakeProducts) Save(_ context.Context, p domain.Product) (domain.Product, error) {
+	p.ID = "product " + p.Name
+	f.store.products = append(f.store.products, p)
+	return p, nil
+}
 
 func (f fakeSignals) List(context.Context) ([]domain.Signal, error) { return f.signals, nil }
 func (f fakeSignals) Add(_ context.Context, s domain.Signal) error {
@@ -84,37 +178,95 @@ func (f fakeList) Remove(_ context.Context, id string) error {
 	return nil
 }
 
-// fakeReader reads mails whose raw content is the number of a known receipt.
+func (f fakeScans) Save(_ context.Context, r domain.ScanRun) (domain.ScanRun, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if r.ID == "" {
+		r.ID = fmt.Sprintf("scan-%d", len(f.scans)+1)
+		f.store.scans = append(f.store.scans, r)
+		return r, nil
+	}
+	for n := range f.scans {
+		if f.scans[n].ID == r.ID {
+			f.scans[n] = r
+		}
+	}
+	return r, nil
+}
+func (f fakeScans) Get(_ context.Context, id string) (domain.ScanRun, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	for _, r := range f.scans {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	return domain.ScanRun{}, domain.ErrNotFound
+}
+func (f fakeScans) List(_ context.Context, limit int) ([]domain.ScanRun, error) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	out := slices.Clone(f.scans)
+	slices.Reverse(out)
+	return out[:min(limit, len(out))], nil
+}
+func (f fakeScans) Prune(_ context.Context, keep int) error {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.store.scans = f.scans[max(0, len(f.scans)-keep):]
+	return nil
+}
+
+// fakeReader reads mails and PDFs whose raw content is the number of a known receipt.
 type fakeReader struct {
 	version  int
 	receipts map[string]domain.Receipt
 }
 
 func (f *fakeReader) Version() int { return f.version }
-func (f *fakeReader) Read(_ context.Context, m domain.Mail) (domain.Receipt, []byte, error) {
-	r, ok := f.receipts[string(m.Raw)]
+func (f *fakeReader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain.Sources, error) {
+	return f.ReadPDF(ctx, m.Raw)
+}
+func (f *fakeReader) ReadPDF(_ context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {
+	r, ok := f.receipts[string(pdf)]
 	if !ok {
-		return r, nil, fmt.Errorf("cannot read %s", m.MessageID)
+		return r, domain.Sources{PDF: pdf}, fmt.Errorf("cannot read %s", pdf)
 	}
-	return r, []byte("pdf"), nil
+	return r, domain.Sources{PDF: pdf}, nil
 }
 
 type fakeMailbox struct {
 	mails []domain.Mail
 	read  []string
+	// openErr refuses the sign-in; failAt fails the reading of this mail.
+	openErr error
+	failAt  string
+	// gate, when set, holds each reading until it receives, or until ctx ends.
+	gate chan struct{}
 }
 
-func (f *fakeMailbox) Each(_ context.Context, skip func(string) bool, handle func(domain.Mail) error) error {
-	for _, m := range f.mails {
-		if skip(m.MessageID) {
-			continue
-		}
-		f.read = append(f.read, m.MessageID)
-		if err := handle(m); err != nil {
-			return err
+func (f *fakeMailbox) Open(context.Context) (domain.MailSession, error) { return f, f.openErr }
+func (*fakeMailbox) Close() error                                       { return nil }
+func (f *fakeMailbox) Search(context.Context) ([]domain.MailRef, error) {
+	var refs []domain.MailRef
+	for i, m := range f.mails {
+		refs = append(refs, domain.MailRef{MessageID: m.MessageID, UID: uint32(i)})
+	}
+	return refs, nil
+}
+func (f *fakeMailbox) Read(ctx context.Context, ref domain.MailRef) (domain.Mail, bool, error) {
+	if f.gate != nil {
+		select {
+		case <-f.gate:
+		case <-ctx.Done():
+			return domain.Mail{}, false, errors.New("connection closed")
 		}
 	}
-	return nil
+	if ref.MessageID == f.failAt {
+		return domain.Mail{}, false, errors.New("connection lost")
+	}
+	f.read = append(f.read, ref.MessageID)
+	return f.mails[ref.UID], true, nil
 }
 
 type fakeClock struct{ now time.Time }
@@ -139,6 +291,7 @@ type house struct {
 	reader   *fakeReader
 	mailbox  *fakeMailbox
 	importer *ImportReceipts
+	collect  *Collect
 	pantry   *Pantry
 	shopping *Shopping
 	sorting  *Sorting
@@ -146,15 +299,18 @@ type house struct {
 }
 
 func newHouse(today int, receipts ...domain.Receipt) *house {
-	s := &store{receipts: receipts, labels: map[string]string{}}
+	s := &store{receipts: receipts, labels: map[string]string{},
+		archived: map[string]domain.ArchivedReceipt{}, pdfs: map[string]string{}}
 	h := &house{store: s, clock: &fakeClock{now: day(today).Add(time.Hour)},
 		reader: &fakeReader{version: 1, receipts: map[string]domain.Receipt{}}, mailbox: &fakeMailbox{}}
-	settle := NewSettleList(fakeList{s}, fakeReceipts{s}, fakeLabels{s})
-	h.importer = NewImportReceipts(h.mailbox, h.reader, fakeReceipts{s}, fakeImports{s}, settle, h.clock)
-	h.pantry = NewPantry(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, fakeSignals{s}, fakeList{s}, h.clock)
-	h.shopping = NewShopping(fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
-	h.sorting = NewSorting(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, settle)
-	h.insights = NewInsights(fakeReceipts{s}, fakeItems{s}, fakeLabels{s}, fakeSignals{s}, h.clock)
+	purchases := Purchases{Receipts: fakeReceipts{s}, Labels: fakeLabels{s}, Products: fakeProducts{s}}
+	settle := NewSettleList(fakeList{s}, purchases)
+	h.importer = NewImportReceipts(h.reader, fakeReceipts{s}, fakeReceipts{s}, fakeImports{s}, settle, h.clock)
+	h.collect = NewCollect(h.mailbox, h.importer, fakeScans{s}, h.clock)
+	h.pantry = NewPantry(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
+	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
+	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
+	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, h.clock)
 	return h
 }
 

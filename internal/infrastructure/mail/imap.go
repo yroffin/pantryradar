@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -22,32 +24,41 @@ type IMAP struct {
 	Folder string
 	// Sender is the only address looked at.
 	Sender string
+	// MaxDays limits the search to the mails received in the last days. 0: no limit.
+	MaxDays int
 	// Dial replaces the TLS connection in tests.
 	Dial func(address string) (*imapclient.Client, error)
 }
 
-// Each calls handle for each mail of the sender that is not skipped.
-func (b IMAP) Each(ctx context.Context, skip func(string) bool, handle func(domain.Mail) error) (err error) {
+// session is a signed-in connection.
+type session struct {
+	box    IMAP
+	client *imapclient.Client
+	unbind func() bool
+}
+
+// Open signs in and opens the folder.
+func (b IMAP) Open(ctx context.Context) (domain.MailSession, error) {
 	dial := b.Dial
 	if dial == nil {
 		dial = func(address string) (*imapclient.Client, error) { return imapclient.DialTLS(address, nil) }
 	}
 	client, err := dial(b.Address)
 	if err != nil {
-		return fmt.Errorf("connect to %s: %w", b.Address, err)
+		return nil, fmt.Errorf("connect to %s: %w", b.Address, err)
 	}
-	defer func() { _ = client.Close() }()
 	// The client has no context: closing it is what interrupts a command.
-	stop := context.AfterFunc(ctx, func() { _ = client.Close() })
-	defer stop()
-	defer func() {
-		if ctx.Err() != nil {
-			err = ctx.Err()
-		}
-	}()
+	s := &session{box: b, client: client, unbind: context.AfterFunc(ctx, func() { _ = client.Close() })}
+	if err := b.enter(client); err != nil {
+		_ = s.Close()
+		return nil, err
+	}
+	return s, nil
+}
 
+func (b IMAP) enter(client *imapclient.Client) error {
 	if err := client.Login(b.User, b.Password).Wait(); err != nil {
-		return fmt.Errorf("sign in to the mailbox: %w", err)
+		return fmt.Errorf("sign in to the mailbox: %s", b.refusal(err))
 	}
 	folder, err := b.folder(client)
 	if err != nil {
@@ -56,41 +67,70 @@ func (b IMAP) Each(ctx context.Context, skip func(string) bool, handle func(doma
 	if _, err := client.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
 		return fmt.Errorf("open %q: %w", folder, err)
 	}
-	found, err := client.UIDSearch(&imap.SearchCriteria{
-		Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: b.Sender}},
-	}, nil).Wait()
+	return nil
+}
+
+// refusal gives the reason of a refused sign-in. It is shown on screen: the password must
+// not be in it, whatever the server answers.
+func (b IMAP) refusal(err error) string {
+	var refused *imap.Error
+	if errors.As(err, &refused) && refused.Code == imap.ResponseCodeAuthenticationFailed {
+		return fmt.Sprintf("refused by the server (%s)", refused.Code)
+	}
+	if b.Password == "" {
+		return err.Error()
+	}
+	return strings.ReplaceAll(err.Error(), b.Password, "***")
+}
+
+// Search lists the mails of the sender, within MaxDays.
+func (s *session) Search(context.Context) ([]domain.MailRef, error) {
+	criteria := &imap.SearchCriteria{
+		Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: s.box.Sender}},
+	}
+	if s.box.MaxDays > 0 {
+		criteria.Since = time.Now().AddDate(0, 0, -s.box.MaxDays)
+	}
+	found, err := s.client.UIDSearch(criteria, nil).Wait()
 	if err != nil {
-		return fmt.Errorf("search receipts: %w", err)
+		return nil, fmt.Errorf("search receipts: %w", err)
 	}
 	uids := found.AllUIDs()
 	if len(uids) == 0 {
-		return nil
+		return nil, nil
 	}
-	heads, err := client.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, Envelope: true}).Collect()
+	heads, err := s.client.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, Envelope: true}).Collect()
 	if err != nil {
-		return fmt.Errorf("read headers: %w", err)
+		return nil, fmt.Errorf("read headers: %w", err)
 	}
-	// One body at a time: the first scan may read years of receipts.
+	refs := make([]domain.MailRef, 0, len(heads))
 	for _, head := range heads {
-		if head.Envelope == nil || head.Envelope.MessageID == "" || skip(head.Envelope.MessageID) {
-			continue
-		}
-		section := &imap.FetchItemBodySection{Peek: true}
-		bodies, err := client.Fetch(imap.UIDSetNum(head.UID), &imap.FetchOptions{
-			UID: true, BodySection: []*imap.FetchItemBodySection{section},
-		}).Collect()
-		if err != nil {
-			return fmt.Errorf("read a mail: %w", err)
-		}
-		if len(bodies) == 0 {
-			continue // deleted meanwhile
-		}
-		raw := bodies[0].FindBodySection(section)
-		if err := handle(domain.Mail{MessageID: head.Envelope.MessageID, Raw: raw}); err != nil {
-			return err
+		if head.Envelope != nil && head.Envelope.MessageID != "" {
+			refs = append(refs, domain.MailRef{MessageID: head.Envelope.MessageID, UID: uint32(head.UID)})
 		}
 	}
-	return client.Logout().Wait()
+	return refs, nil
+}
+
+// Read downloads one mail: the first collection may read years of receipts.
+func (s *session) Read(_ context.Context, ref domain.MailRef) (domain.Mail, bool, error) {
+	section := &imap.FetchItemBodySection{Peek: true}
+	bodies, err := s.client.Fetch(imap.UIDSetNum(imap.UID(ref.UID)), &imap.FetchOptions{
+		UID: true, BodySection: []*imap.FetchItemBodySection{section},
+	}).Collect()
+	if err != nil {
+		return domain.Mail{}, false, fmt.Errorf("read a mail: %w", err)
+	}
+	if len(bodies) == 0 {
+		return domain.Mail{}, false, nil
+	}
+	return domain.Mail{MessageID: ref.MessageID, Raw: bodies[0].FindBodySection(section)}, true, nil
+}
+
+// Close ends the connection.
+func (s *session) Close() error {
+	s.unbind()
+	return s.client.Close()
 }
 
 func (b IMAP) folder(client *imapclient.Client) (string, error) {

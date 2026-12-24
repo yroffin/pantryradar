@@ -4,60 +4,64 @@ import (
 	"cmp"
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/yroffin/placard/internal/domain"
 )
 
 // SettleList removes from the list what was bought since it was added.
 type SettleList struct {
-	list     domain.ShoppingList
-	receipts domain.Receipts
-	labels   domain.Labels
+	list      domain.ShoppingList
+	purchases Purchases
 }
 
 // NewSettleList builds the use case.
-func NewSettleList(list domain.ShoppingList, receipts domain.Receipts, labels domain.Labels) *SettleList {
-	return &SettleList{list: list, receipts: receipts, labels: labels}
+func NewSettleList(list domain.ShoppingList, purchases Purchases) *SettleList {
+	return &SettleList{list: list, purchases: purchases}
 }
 
-// Run settles the list.
-func (u *SettleList) Run(ctx context.Context) error {
+// Run settles the list and returns the number of entries removed.
+func (u *SettleList) Run(ctx context.Context) (int, error) {
 	entries, err := u.list.List(ctx)
 	if err != nil || len(entries) == 0 {
-		return err
+		return 0, err
 	}
-	h, err := loadHistory(ctx, u.receipts, u.labels)
+	h, err := u.purchases.load(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	removed := 0
 	for _, e := range entries {
 		if slices.ContainsFunc(h.byItem[e.ItemID], func(l boughtLine) bool { return e.BoughtBy(l.At) }) {
 			if err := u.list.Remove(ctx, e.ItemID); err != nil {
-				return err
+				return removed, err
 			}
+			removed++
 		}
 	}
-	return nil
+	return removed, nil
 }
 
 // ListedItem is an entry of the list with its item.
 type ListedItem struct {
 	Item domain.Item
-	Done bool
+	// Product is the name of the product asked for, else of the usual one. It may be "".
+	Product string
+	Done    bool
 }
 
 // Shopping manages the shopping list and what people say about the stock.
 type Shopping struct {
-	items   domain.Items
-	list    domain.ShoppingList
-	signals domain.Signals
-	clock   domain.Clock
+	purchases Purchases
+	items     domain.Items
+	list      domain.ShoppingList
+	signals   domain.Signals
+	clock     domain.Clock
 }
 
 // NewShopping builds the use case.
-func NewShopping(items domain.Items, list domain.ShoppingList, signals domain.Signals, clock domain.Clock) *Shopping {
-	return &Shopping{items: items, list: list, signals: signals, clock: clock}
+func NewShopping(purchases Purchases, items domain.Items, list domain.ShoppingList, signals domain.Signals,
+	clock domain.Clock) *Shopping {
+	return &Shopping{purchases: purchases, items: items, list: list, signals: signals, clock: clock}
 }
 
 // List returns the shopping list: to buy first, then by name.
@@ -70,10 +74,18 @@ func (u *Shopping) List(ctx context.Context) ([]ListedItem, error) {
 	if err != nil {
 		return nil, err
 	}
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := []ListedItem{}
 	for _, e := range entries {
 		if i := slices.IndexFunc(items, func(i domain.Item) bool { return i.ID == e.ItemID }); i >= 0 {
-			out = append(out, ListedItem{Item: items[i], Done: e.Done})
+			product := h.productName(e.ProductID)
+			if product == "" {
+				product = h.productName(domain.UsualProduct(h.lines(e.ItemID, u.clock.Location())))
+			}
+			out = append(out, ListedItem{Item: items[i], Product: product, Done: e.Done})
 		}
 	}
 	slices.SortFunc(out, func(a, b ListedItem) int {
@@ -83,7 +95,7 @@ func (u *Shopping) List(ctx context.Context) ([]ListedItem, error) {
 			}
 			return -1
 		}
-		return cmp.Compare(strings.ToLower(a.Item.Name), strings.ToLower(b.Item.Name))
+		return cmp.Compare(domain.Fold(a.Item.Name), domain.Fold(b.Item.Name))
 	})
 	return out, nil
 }
@@ -103,17 +115,49 @@ func (u *Shopping) Add(ctx context.Context, itemID string) error {
 	return u.list.Put(ctx, domain.ListEntry{ItemID: itemID, AddedAt: u.clock.Now()})
 }
 
-// AddByName puts an item on the list from its name, and says there is none left. The
-// item is created when nobody has this name yet.
+// AddByName puts an item on the list from its name, and says there is none left. The name
+// may be that of a product: its item goes on the list, which remembers the product. The item
+// is created when nobody has this name yet.
 func (u *Shopping) AddByName(ctx context.Context, name string) error {
-	item, err := itemNamed(ctx, u.items, name)
+	itemID, productID, err := u.named(ctx, name)
 	if err != nil {
 		return err
 	}
-	if err := u.Tell(ctx, item.ID, domain.SignalRanOut); err != nil {
+	if err := u.Tell(ctx, itemID, domain.SignalRanOut); err != nil {
 		return err
 	}
-	return u.Add(ctx, item.ID)
+	if err := u.Add(ctx, itemID); err != nil || productID == "" {
+		return err
+	}
+	entries, err := u.list.List(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID })
+	if i < 0 {
+		return domain.ErrNotFound
+	}
+	entries[i].ProductID = productID
+	return u.list.Put(ctx, entries[i])
+}
+
+// named finds an item, else a product, else creates an item.
+func (u *Shopping) named(ctx context.Context, name string) (itemID, productID string, err error) {
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	if !slices.ContainsFunc(items, func(i domain.Item) bool { return domain.SameName(i.Name, name) }) {
+		products, err := u.purchases.Products.List(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		if i := slices.IndexFunc(products, func(p domain.Product) bool { return domain.SameName(p.Name, name) }); i >= 0 {
+			return products[i].ItemID, products[i].ID, nil
+		}
+	}
+	item, err := itemNamed(ctx, u.items, name)
+	return item.ID, "", err
 }
 
 // SetDone checks or unchecks an entry.
@@ -165,7 +209,7 @@ func findItem(ctx context.Context, items domain.Items, id string) (domain.Item, 
 	return all[i], nil
 }
 
-// itemNamed finds an item by its name, whatever the case, or creates it.
+// itemNamed finds an item by its name, whatever the case and the accents, or creates it.
 func itemNamed(ctx context.Context, items domain.Items, name string) (domain.Item, error) {
 	name, err := domain.CleanName(name)
 	if err != nil {
@@ -175,7 +219,7 @@ func itemNamed(ctx context.Context, items domain.Items, name string) (domain.Ite
 	if err != nil {
 		return domain.Item{}, err
 	}
-	if i := slices.IndexFunc(all, func(i domain.Item) bool { return strings.EqualFold(i.Name, name) }); i >= 0 {
+	if i := slices.IndexFunc(all, func(i domain.Item) bool { return domain.SameName(i.Name, name) }); i >= 0 {
 		return all[i], nil
 	}
 	return items.Save(ctx, domain.Item{Name: name, Kind: domain.KindCyclic})

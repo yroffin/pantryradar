@@ -5,33 +5,70 @@ import (
 	"time"
 )
 
-// Receipts stores receipts. They are never changed once written.
+// Receipts stores the receipts that count.
 type Receipts interface {
 	// Save writes the receipt and its lines, all or nothing. It returns false when
 	// the receipt is already there.
-	Save(ctx context.Context, receipt Receipt, pdf []byte) (bool, error)
-	// List returns every receipt, oldest first.
+	Save(ctx context.Context, reading Reading) (bool, error)
+	// List returns the receipts, oldest first, without the invalidated ones.
 	List(ctx context.Context) ([]Receipt, error)
+}
+
+// ReceiptArchive gives the receipts as captured, invalidated ones included. A receipt is
+// never edited: it is replaced whole by a new reading.
+type ReceiptArchive interface {
+	// All returns every receipt, newest first.
+	All(ctx context.Context) ([]ArchivedReceipt, error)
+	Get(ctx context.Context, number string) (ArchivedReceipt, error)
+	PDF(ctx context.Context, number string) ([]byte, error)
+	// Invalidate also forgets the failure of a previous reading.
+	Invalidate(ctx context.Context, number string) error
+	// Replace puts a new reading in place of the receipt of this number, all or nothing,
+	// and makes it valid. It returns ErrNumberTaken when the new number is another's.
+	Replace(ctx context.Context, number string, reading Reading) error
+	// Refuse notes why a new reading failed. The receipt stays invalidated.
+	Refuse(ctx context.Context, number, reason string, readerVersion int, at time.Time) error
 }
 
 // Imports remembers the mails already read.
 type Imports interface {
 	List(ctx context.Context) ([]MailImport, error)
-	Record(ctx context.Context, trace MailImport) error
+	// Find returns the trace of a mail.
+	Find(ctx context.Context, messageID string) (MailImport, error)
+	Record(ctx context.Context, trace MailImport, sources Sources) error
+	Source(ctx context.Context, id string, kind SourceKind) ([]byte, error)
 }
 
-// Items stores the generic products.
+// Items stores the families of products.
 type Items interface {
 	List(ctx context.Context) ([]Item, error)
 	// Save creates the item when its ID is empty, and returns it with its ID.
 	Save(ctx context.Context, item Item) (Item, error)
 }
 
-// Labels links receipt labels to items.
+// Products stores what is bought.
+type Products interface {
+	// List returns the products, by name.
+	List(ctx context.Context) ([]Product, error)
+	// Save creates the product when its ID is empty, and returns it with its ID.
+	Save(ctx context.Context, product Product) (Product, error)
+}
+
+// Labels links receipt labels to products.
 type Labels interface {
-	// List returns the item ID of each sorted label, "" for an ignored label.
+	// List returns the product ID of each sorted label, "" for an ignored label.
 	List(ctx context.Context) (map[string]string, error)
-	Assign(ctx context.Context, label, itemID string) error
+	Assign(ctx context.Context, label, productID string) error
+	// Forget undoes links, all or nothing.
+	Forget(ctx context.Context, removal Removal) error
+}
+
+// Removal is what goes when labels are sorted again: their links, and the products and
+// families that nothing uses any more.
+type Removal struct {
+	Labels     []string
+	ProductIDs []string
+	ItemIDs    []string
 }
 
 // Signals stores what people say about the stock.
@@ -54,10 +91,37 @@ type Mail struct {
 	Raw       []byte
 }
 
+// MailRef points to a mail of a mailbox.
+type MailRef struct {
+	MessageID string
+	// UID is the number of the mail in its mailbox.
+	UID uint32
+}
+
 // Mailbox gives access to the receipt mails.
 type Mailbox interface {
-	// Each calls handle for every receipt mail whose message ID is not skipped.
-	Each(ctx context.Context, skip func(messageID string) bool, handle func(Mail) error) error
+	// Open signs in. The session must be closed, and ends with ctx.
+	Open(ctx context.Context) (MailSession, error)
+}
+
+// MailSession is an open mailbox.
+type MailSession interface {
+	// Search lists the receipt mails.
+	Search(ctx context.Context) ([]MailRef, error)
+	// Read returns false when the mail was deleted meanwhile.
+	Read(ctx context.Context, ref MailRef) (Mail, bool, error)
+	Close() error
+}
+
+// Scans keeps the history of the collections.
+type Scans interface {
+	// Save creates the collection when its ID is empty, and returns it with its ID.
+	Save(ctx context.Context, run ScanRun) (ScanRun, error)
+	Get(ctx context.Context, id string) (ScanRun, error)
+	// List returns the last collections, newest first.
+	List(ctx context.Context, limit int) ([]ScanRun, error)
+	// Prune deletes all but the last ones.
+	Prune(ctx context.Context, keep int) error
 }
 
 // ReceiptReader extracts the receipt of a mail.
@@ -65,7 +129,10 @@ type ReceiptReader interface {
 	// Version grows each time the reader learns something: failed mails are then
 	// read again.
 	Version() int
-	Read(ctx context.Context, mail Mail) (receipt Receipt, pdf []byte, err error)
+	// Read returns the sources it reached, even when it fails.
+	Read(ctx context.Context, mail Mail) (Receipt, Sources, error)
+	// ReadPDF reads a stored receipt again.
+	ReadPDF(ctx context.Context, pdf []byte) (Receipt, Sources, error)
 }
 
 // Clock gives the time and the location of the household.

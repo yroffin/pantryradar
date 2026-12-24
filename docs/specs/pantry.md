@@ -1,7 +1,20 @@
 # Spec: Pantry
 
-An item is a generic product of the household ("Beurre"), whatever its brand. Its stock is
-estimated each time, never stored.
+An item is a family of products ("beurre"), whatever their brand and size: it is what runs out. Its
+stock is estimated each time, never stored. A product ("beurre doux 250g") is what is bought: it
+belongs to one family and carries the labels and the prices.
+
+Names of families and products are in lower case, wherever they are typed. Each is unique among its
+kind, whatever the case and accents. A family and a product may share a name.
+
+## Units
+- The content of a product is read in its name: `x12` is 12 pieces, `2x25cl` 500 millilitres. A
+  product sold by weight uses the weight of each line.
+- A family counts in the first of weight, volume and pieces that all its purchases have. Without
+  one, each package counts for one.
+- The usual product is the most bought, the latest when equal. One unit is one pack of it: with
+  "œufs x12" as usual, "œufs x6" counts for 0.5. When it is sold by weight, one unit is the median
+  weight of its purchases.
 
 ## Rhythm
 - Purchases of the same day count as one shopping day.

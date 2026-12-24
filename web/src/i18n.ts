@@ -1,3 +1,5 @@
+import type { ReceiptLine, Scan, ScanStep, SourceKind } from './api/client'
+
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -5,6 +7,11 @@ const roundEuros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency:
 const decimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const shortDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const longDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const parisDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+const parisTime = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
+const parisLongDay = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })
+const parisMonth = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'Europe/Paris' })
+const kilos = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3 })
 const month = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
 
 /** French plural: 0 and 1 are singular. */
@@ -32,7 +39,7 @@ export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 
 
 export const t = {
   appName: 'Placard',
-  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes' },
+  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', admin: 'Administration' },
   loading: 'Chargement',
   retry: 'Réessayer',
   offline: 'Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.',
@@ -60,15 +67,135 @@ export const t = {
     otherText: 'Il faut trois achats pour connaître le rythme d’un produit.',
     forgotten: 'Plus dans vos habitudes',
     empty: 'Le placard est vide',
-    emptyText: 'Importez vos tickets de caisse, puis rangez leurs libellés : le placard se remplit tout seul.',
-    scan: 'Chercher les tickets',
-    scanning: 'Recherche en cours',
-    scanned: (n: number) => (n === 0 ? 'Aucun nouveau ticket' : plural(n, 'ticket importé', 'tickets importés')),
-    failedMails: (n: number) => `${plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus')}`,
+    emptyText: 'Collectez vos tickets de caisse depuis Administration, puis rangez leurs libellés : le placard se remplit tout seul.',
     ranOut: 'fini',
     left: (days: number) => duration(days),
     onList: 'sur la liste',
     toBuy: 'à racheter',
+  },
+  scans: {
+    title: 'Collecte des tickets',
+    text: 'L’application lit les nouveaux tickets de votre boîte mail, sans rien y modifier.',
+    limit: (days: number) => (days === 1 ? 'Limité aux tickets du dernier jour.' : `Limité aux tickets des ${days} derniers jours.`),
+    start: 'Chercher les tickets',
+    noMailbox: 'Aucune boîte mail n’est configurée. Renseignez IMAP_USER et IMAP_PASSWORD, puis redémarrez le serveur.',
+    busy: 'Une collecte est déjà en cours. Ses tickets arriveront tout seuls.',
+    unreadableMails: (n: number) => plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus'),
+    history: 'Dernières collectes',
+    date: (iso: string) => {
+      const at = new Date(iso)
+      return `${parisDay.format(at)} à ${parisTime.format(at)}`
+    },
+    duration: (ms: number) => {
+      const seconds = Math.floor(ms / 1000)
+      if (seconds < 1) return 'moins d’une seconde'
+      if (seconds < 60) return plural(seconds, 'seconde', 'secondes')
+      const rest = seconds % 60
+      return plural(Math.floor(seconds / 60), 'minute', 'minutes') + (rest ? ` ${plural(rest, 'seconde', 'secondes')}` : '')
+    },
+    status: { running: 'En cours', done: 'Réussie', incomplete: 'Incomplète', failed: 'Échouée' },
+    origin: { app: 'depuis l’application', schedule: 'automatique' },
+    /** What the last collection brought, under the button. */
+    latest: (s: Scan) => {
+      if (s.imported > 0) return plural(s.imported, 'ticket importé', 'tickets importés')
+      if (s.reread > 0) return plural(s.reread, 'ticket relu', 'tickets relus')
+      return s.status === 'failed' ? 'La dernière collecte a échoué.' : 'Aucun nouveau ticket'
+    },
+    /** What follows the result in the history. */
+    outcome: (s: Scan) => {
+      if (s.status === 'running') return ''
+      const parts = []
+      if (s.imported > 0) parts.push(plural(s.imported, 'ticket importé', 'tickets importés'))
+      else if (s.status !== 'failed') parts.push('aucun nouveau ticket')
+      if (s.reread > 0) parts.push(plural(s.reread, 'relu', 'relus'))
+      if (s.unreadable > 0) parts.push(plural(s.unreadable, 'illisible', 'illisibles'))
+      if (s.stillInvalid > 0) parts.push(`${s.stillInvalid} à revoir`)
+      return parts.map((p) => `, ${p}`).join('')
+    },
+    steps: {
+      open: 'Ouvrir la boîte mail',
+      search: 'Chercher les tickets',
+      read: 'Lire les tickets',
+      save: 'Enregistrer les achats',
+      settle: 'Mettre la liste à jour',
+    },
+    state: { waiting: 'En attente', running: 'En cours', done: 'Terminée', failed: 'Échec', skipped: 'Non exécutée' },
+    /** The counts of a step, or the reason of its failure as received. */
+    detail: (name: ScanStep['name'], s: Scan) => {
+      const state = s.steps.find((step) => step.name === name)?.state
+      if (state === 'failed') return s.error
+      const again = [
+        s.reread > 0 && plural(s.reread, 'ticket invalidé relu', 'tickets invalidés relus'),
+        s.stillInvalid > 0 && plural(s.stillInvalid, 'ticket invalidé reste illisible', 'tickets invalidés restent illisibles'),
+      ].filter(Boolean).map((p) => `, ${p}`).join('')
+      const read = `${plural(s.read, 'lu', 'lus')}, ${plural(s.unreadable, 'illisible', 'illisibles')}${again}`
+      switch (name) {
+        case 'open':
+          return ''
+        case 'search':
+          return state === 'running' ? '' : `${plural(s.found, 'ticket trouvé', 'tickets trouvés')}, ${plural(s.new, 'nouveau', 'nouveaux')}`
+        case 'read':
+          return state === 'running' ? `${s.read + s.unreadable} sur ${s.new}` : read
+        case 'save':
+          return `${plural(s.imported, 'importé', 'importés')}, ${plural(s.known, 'déjà connu', 'déjà connus')}`
+        case 'settle':
+          return state === 'running' ? '' : plural(s.removed, 'produit retiré', 'produits retirés')
+      }
+    },
+  },
+  receipts: {
+    link: 'Tous les tickets',
+    linkText: 'Voir, contrôler et faire relire chaque ticket collecté',
+    title: (n: number, cents: number) => `${plural(n, 'ticket', 'tickets')}, ${money(cents)}`,
+    since: (iso: string) => `Depuis le ${parisLongDay.format(new Date(iso))}.`,
+    setAside: (n: number) => (n > 0 ? `${plural(n, 'ticket invalidé n’est pas compté', 'tickets invalidés ne sont pas comptés')}.` : ''),
+    rail: 'Les tickets par date, du plus ancien au plus récent',
+    month: (iso: string) => parisMonth.format(new Date(iso)),
+    strip: (r: { purchasedAt: string; totalCents: number; lineCount: number; invalidated: boolean }) =>
+      `${parisLongDay.format(new Date(r.purchasedAt))}, ${money(r.totalCents)}, ${plural(r.lineCount, 'ligne', 'lignes')}${r.invalidated ? ', invalidé' : ''}`,
+    highlight: 'Repérer un rayon',
+    noDepartment: 'Aucun',
+    spent: (name: string, cents: number) => `${department(name)} : ${money(cents)} en tout`,
+    all: 'Du plus récent au plus ancien',
+    lines: (n: number) => plural(n, 'ligne', 'lignes'),
+    invalidated: 'invalidé',
+    empty: 'Aucun ticket pour l’instant',
+    emptyText: 'Les tickets apparaîtront ici après la première collecte.',
+    collect: 'Aller à la collecte',
+    unreadable: 'Mails illisibles',
+    readOn: (iso: string, version: number) => {
+      const at = new Date(iso)
+      return `Lu le ${parisLongDay.format(at)} à ${parisTime.format(at)}, lecteur version ${version}`
+    },
+    files: { pdf: 'PDF', text: 'Texte', mail: 'Mail' } satisfies Record<SourceKind, string>,
+    nothingKept: 'Aucun fichier conservé pour ce mail.',
+    downloadFailed: 'Le téléchargement a échoué. Réessayez.',
+    one: (iso: string) => `Ticket du ${parisLongDay.format(new Date(iso))}`,
+    store: (code: string) => `Magasin ${code}`,
+    quantity: (l: ReceiptLine) =>
+      l.weightGrams > 0
+        ? `${kilos.format(l.weightGrams / 1000)} kg × ${money(l.unitPriceCents)} le kilo`
+        : `${l.quantity} × ${money(l.unitPriceCents)}`,
+    total: 'Total',
+    pieces: (lines: number, pieces: number) => `${plural(lines, 'ligne', 'lignes')}, ${plural(pieces, 'article', 'articles')}`,
+    check: 'Contrôle',
+    checkText: 'Le texte extrait du PDF, tel que l’application l’a lu.',
+    text: 'Texte extrait du PDF',
+    noText: 'Le texte n’a pas été conservé. Il le sera à la prochaine lecture de ce ticket.',
+    pdf: 'Télécharger le PDF',
+    noPdf: 'Aucun PDF n’a été conservé pour ce ticket.',
+    capture: 'Capture',
+    number: 'Numéro',
+    mails: 'Mails d’origine',
+    noMail: 'Aucun mail connu pour ce ticket.',
+    invalidate: 'Invalider ce ticket',
+    again: 'Demander une nouvelle lecture',
+    confirmText: 'Ses achats ne compteront plus jusqu’à la prochaine collecte, qui relira le ticket depuis son PDF.',
+    confirm: 'Invalider',
+    cancel: 'Annuler',
+    waiting: 'Ticket invalidé : il ne compte plus.',
+    queued: 'La prochaine collecte relira ce ticket.',
+    problem: (reason: string) => `La dernière lecture a échoué : ${reason}`,
   },
   review: {
     title: 'Avant de commander',
@@ -92,6 +219,7 @@ export const t = {
     remove: (name: string) => `Retirer ${name}`,
     copy: 'Copier la liste',
     copied: 'Liste copiée',
+    line: (name: string, product: string) => (product && product !== name ? `${name} (${product})` : name),
     hint: 'Cochez au fur et à mesure de la commande. Le ticket videra la liste.',
   },
   habits: {
@@ -122,19 +250,32 @@ export const t = {
     kind: 'Quand le proposer',
     kinds: { cyclic: 'Quand il en manque', always: 'À chaque fois', occasional: 'Jamais' },
     name: 'Nom',
-    manualDays: 'Durée d’une unité, en jours',
+    manualDays: 'Durée du produit habituel, en jours',
     save: 'Enregistrer',
     saved: 'Enregistré',
-    labels: 'Sur vos tickets',
+    products: 'Produits suivis',
+    productPrice: 'Produit affiché',
+    redoText: '« Refaire » renvoie les libellés au rangement. Vos tickets ne changent pas.',
   },
   sort: {
     title: 'Ranger les libellés',
-    text: 'Donnez à chaque libellé le nom que vous utilisez à la maison. Plusieurs marques peuvent partager un nom.',
+    text: 'Le produit garde sa marque et sa quantité, pour suivre son prix. La famille dit ce qui manque au placard.',
     seen: (n: number, dept: string) => `Acheté ${n} fois, rayon ${department(dept)}`,
-    placeholder: 'Beurre, café…',
+    product: 'Produit',
+    productPlaceholder: 'beurre doux 250g',
+    family: 'Famille',
+    familyPlaceholder: 'beurre',
+    toCheck: (words: string[]) => `À vérifier, peut-être abrégé : ${enumerate(words)}`,
+    joins: 'Ce libellé rejoindra un produit déjà suivi, dans sa famille.',
+    creates: 'Un nouveau produit sera créé.',
+    similar: 'Déjà suivis',
+    more: (n: number) => `et ${plural(n, 'autre', 'autres')}`,
     assign: 'Ranger',
     ignore: 'Ignorer',
     done: 'Tous les libellés sont rangés',
     left: (n: number) => plural(n, 'libellé restant', 'libellés restants'),
+    ignored: 'Libellés ignorés',
+    redo: 'Refaire',
+    redoLabel: (label: string) => `Refaire le nom de ${label}`,
   },
 }

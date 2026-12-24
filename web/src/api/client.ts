@@ -29,6 +29,8 @@ export interface Shelf {
 
 export interface ListEntry {
   item: Item
+  /** The product asked for, else the usual one. It may be empty. */
+  product: string
   done: boolean
 }
 
@@ -37,16 +39,35 @@ export interface LabelUse {
   department: string
   count: number
   last: string
+  /** The names suggested; empty when the label holds no word. */
+  product: string
+  family: string
+  /** Words of the product that may be cut short. */
+  toCheck: string[]
+  similar: Followed[]
+}
+
+/** A product already followed, with the name of its family. */
+export interface Followed {
+  product: string
+  family: string
+}
+
+export interface ProductInsight {
+  id: string
+  name: string
+  labels: string[]
+  perKilo: boolean
+  prices: { on: string; cents: number }[]
 }
 
 export interface Insight {
   shelf: Shelf
   trend: '' | 'faster' | 'slower'
+  /** In packs of the usual product. */
   bought: { on: string; quantity: number }[]
-  priceLabel: string
-  perKilo: boolean
-  prices: { on: string; cents: number }[]
-  labels: string[]
+  /** The usual one first. */
+  products: ProductInsight[]
 }
 
 export interface Amount {
@@ -67,6 +88,77 @@ export interface Me {
   email: string
   name: string
   canScan: boolean
+  /** 0 when the age of the mails is not limited. */
+  scanMaxDays: number
+}
+
+export interface ScanStep {
+  name: 'open' | 'search' | 'read' | 'save' | 'settle'
+  state: 'waiting' | 'running' | 'done' | 'failed' | 'skipped'
+  ms: number
+}
+
+export interface Scan {
+  id: string
+  origin: 'app' | 'schedule'
+  status: 'running' | 'done' | 'incomplete' | 'failed'
+  startedAt: string
+  ms: number
+  error: string
+  steps: ScanStep[]
+  found: number
+  new: number
+  read: number
+  unreadable: number
+  imported: number
+  known: number
+  removed: number
+  reread: number
+  stillInvalid: number
+}
+
+export type SourceKind = 'pdf' | 'text' | 'mail'
+
+export interface MailTrace {
+  id: string
+  messageId: string
+  error: string
+  at: string
+  readerVersion: number
+  kept: SourceKind[]
+}
+
+export interface Receipt {
+  number: string
+  purchasedAt: string
+  store: string
+  totalCents: number
+  lineCount: number
+  pieces: number
+  invalidated: boolean
+  /** Why the last new reading failed. */
+  problem: string
+  departments: Amount[]
+}
+
+export interface ReceiptLine {
+  department: string
+  label: string
+  cents: number
+  quantity: number
+  weightGrams: number
+  /** For one piece, or one kilogram when there is a weight. */
+  unitPriceCents: number
+}
+
+export interface ReceiptDetail extends Receipt {
+  lines: ReceiptLine[]
+  text: string
+  hasPdf: boolean
+  /** 0 and '' when the reading is not known. */
+  readerVersion: number
+  readAt: string
+  mails: MailTrace[]
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -77,6 +169,14 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     if (error instanceof ClientResponseError && (error.status === 401 || error.status === 403)) pb.authStore.clear()
     throw error
   }
+}
+
+/** The routes want the session in a header, which a plain link cannot send. */
+async function file(path: string): Promise<Blob> {
+  const answer = await fetch(`/api/placard/${path}`, { headers: { Authorization: pb.authStore.token } })
+  if (answer.status === 401 || answer.status === 403) pb.authStore.clear()
+  if (!answer.ok) throw new Error(`${path}: ${answer.status}`)
+  return answer.blob()
 }
 
 const id = encodeURIComponent
@@ -94,9 +194,18 @@ export const api = {
   check: (itemId: string, done: boolean) => send<void>('PATCH', `list/${id(itemId)}`, { done }),
   remove: (itemId: string) => send<void>('DELETE', `list/${id(itemId)}`),
   labels: () => send<LabelUse[]>('GET', 'labels'),
-  assign: (label: string, name: string) => send<Item>('POST', 'labels', { label, name }),
+  products: () => send<Followed[]>('GET', 'products'),
+  assign: (label: string, product: string, family: string) => send<void>('POST', 'labels', { label, product, family }),
   ignore: (label: string) => send<void>('POST', 'labels', { label, ignore: true }),
+  ignoredLabels: () => send<string[]>('GET', 'labels/ignored'),
+  forget: (labels: string[]) => send<void>('POST', 'labels/forget', { labels }),
   overview: () => send<Overview>('GET', 'overview'),
-  imports: () => send<{ last: string; failed: { messageId: string; error: string; at: string }[] }>('GET', 'imports'),
-  scan: () => send<{ imported: number; known: number; failed: number }>('POST', 'scan'),
+  imports: () => send<{ last: string; failed: MailTrace[] }>('GET', 'imports'),
+  receipts: () => send<Receipt[]>('GET', 'receipts'),
+  receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
+  invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
+  file,
+  scan: () => send<{ id: string }>('POST', 'scan'),
+  scans: () => send<Scan[]>('GET', 'scans'),
+  scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),
 }

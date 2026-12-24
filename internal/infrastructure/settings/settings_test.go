@@ -48,3 +48,21 @@ func TestLoadNamesTheMissingVariable(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadTheCollectionSettings(t *testing.T) {
+	load := func(pairs ...string) (Settings, error) {
+		return Load(env(append([]string{"ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", issuer,
+			"OIDC_CLIENT_ID", "id", "OIDC_CLIENT_SECRET", "dummy"}, pairs...)...))
+	}
+	if s, err := load(); err != nil || s.ScanMaxDays != 0 || s.ScanCron != "7 * * * *" {
+		t.Errorf("defaults: %+v, %v", s, err)
+	}
+	if s, err := load("SCAN_MAX_DAYS", "90", "SCAN_CRON", "off"); err != nil || s.ScanMaxDays != 90 || s.ScanCron != "" {
+		t.Errorf("got %+v, %v", s, err)
+	}
+	for _, bad := range []string{"0", "-1", "abc"} {
+		if _, err := load("SCAN_MAX_DAYS", bad); err == nil || !strings.Contains(err.Error(), "SCAN_MAX_DAYS") {
+			t.Errorf("%s: got %v", bad, err)
+		}
+	}
+}
