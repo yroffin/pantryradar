@@ -38,6 +38,18 @@
 - `GET /receipts/{number}`: every stored field, its lines, its text and its mails.
 - `GET /receipts/{number}/pdf`, `GET /imports/{id}/pdf`, `/text` and `/mail`: the files.
 
+## Search
+- `GET /receipts/search?q=`: the purchases whose label or product has the words typed, computed on
+  each request.
+- Each word must start a word of the label as printed, of the name read in it, or of the name of its
+  product, in any order, whatever the case and accents. A plural in `s` or `x` finds the singular. Under two
+  letters or digits: 400. The names of families and departments are not searched: a family as wide as
+  a department would bring everything it holds.
+- Results are grouped by place: the families, the most bought first, then the labels to sort, then the
+  ignored ones. Each gives its labels, the most bought first, with their product and their purchases,
+  newest first, and each purchase its receipt.
+- Purchases on invalidated receipts are given and marked, but are in no count nor total.
+
 ## Collection
 - Starts on `SCAN_CRON` (every hour by default, `off` for never) and on demand (`POST /scan`,
   which answers 202 with its id at once). It runs in the server, whatever becomes of the request.

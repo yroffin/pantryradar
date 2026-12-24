@@ -186,6 +186,34 @@ export interface ReceiptDetail extends Receipt {
   mails: MailTrace[]
 }
 
+/** A line of a receipt found by a search. */
+export interface FoundPurchase extends ReceiptLine {
+  number: string
+  purchasedAt: string
+  /** Shown, but in no count nor total. */
+  invalidated: boolean
+}
+
+export interface FoundLabel {
+  label: string
+  /** Empty when the label is not sorted. */
+  product: string
+  count: number
+  cents: number
+  purchases: FoundPurchase[]
+}
+
+/** A jar, the labels to sort or the ignored ones, with what a search found there. */
+export interface FoundPlace {
+  place: 'jar' | 'unsorted' | 'ignored'
+  /** The family of the jar, empty for the other places. */
+  itemId: string
+  item: string
+  count: number
+  cents: number
+  labels: FoundLabel[]
+}
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   try {
     return await pb.send<T>(`/api/placard/${path}`, { method, body: body as Record<string, unknown> })
@@ -228,6 +256,7 @@ export const api = {
   overview: () => send<Overview>('GET', 'overview'),
   imports: () => send<{ last: string; failed: MailTrace[] }>('GET', 'imports'),
   receipts: () => send<Receipt[]>('GET', 'receipts'),
+  searchReceipts: (words: string) => send<FoundPlace[]>('GET', `receipts/search?q=${encodeURIComponent(words)}`),
   receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
   file,

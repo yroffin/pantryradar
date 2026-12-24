@@ -136,6 +136,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox) httpapi.API {
 		Import:   importer,
 		Collect:  application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),
+		Search:   application.NewSearch(receipts, labels, products, items),
 		Items:    items,
 		Products: products,
 		Imports:  imports,

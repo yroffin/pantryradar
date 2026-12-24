@@ -121,6 +121,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Import:   importer,
 		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Archive:  application.NewArchive(receipts, imports),
+		Search:   application.NewSearch(receipts, labels, products, items),
 		Items:    items, Products: products, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
 	}
@@ -134,7 +135,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
-		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
+		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
 		run(t, "", r[0], "/api/placard/"+r[1], http.StatusUnauthorized, `"status":401`)
@@ -196,6 +197,19 @@ func TestReceiptAnswers(t *testing.T) {
 	for _, kind := range []string{"pdf", "text", "mail", "other"} {
 		run(t, ann, "GET", "/api/placard/imports/ghost/"+kind, http.StatusNotFound, `"status":404`)
 	}
+}
+
+func TestSearchAnswers(t *testing.T) {
+	const at = "/api/placard/receipts/search"
+	run(t, ann, "GET", at+"?q=beurre", http.StatusOK, `"place":"unsorted"`, `"itemId":""`, `"count":1`, `"cents":265`,
+		`"label":"BEURRE"`, `"number":"1"`, `"invalidated":false`)
+	run(t, ann, "GET", at+"?q=papier", http.StatusOK, "[]")
+	run(t, ann, "GET", at, http.StatusBadRequest, `"status":400`)
+	runPrepared(t, func(tb testing.TB, app core.App) {
+		if _, err := build(app, nil).Sorting.Assign(tb.Context(), "BEURRE", "beurre doux 250g", "crèmerie"); err != nil {
+			tb.Fatal(err)
+		}
+	}, nil, "", ann, "GET", at+"?q=doux", http.StatusOK, `"place":"jar"`, `"item":"crèmerie"`, `"product":"beurre doux 250g"`)
 }
 
 func TestDownload(t *testing.T) {
