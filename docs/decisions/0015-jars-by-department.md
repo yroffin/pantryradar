@@ -1,6 +1,6 @@
 # ADR 0015: Jars grouped by department on screen
 
-Status: accepted (2026-12-24). Amends ADR 0014.
+Status: accepted (2026-12-24). Amends ADR 0014. Amended by ADR 0021.
 
 ## Context
 Placard showed every jar in one run, by run-out day: a jar was never in the same place. ADR 0014

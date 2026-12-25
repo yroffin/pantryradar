@@ -523,7 +523,7 @@ func (s Items) List(context.Context) ([]domain.Item, error) {
 	out := make([]domain.Item, 0, len(records))
 	for _, r := range records {
 		out = append(out, domain.Item{ID: r.Id, Name: r.GetString("name"),
-			Kind: domain.Kind(r.GetString("kind")), ManualDays: r.GetInt("manual_days")})
+			Kind: domain.Kind(r.GetString("kind")), ManualDays: r.GetInt("manual_days"), AisleID: r.GetString("aisle")})
 	}
 	return out, nil
 }
@@ -560,6 +560,7 @@ func (s Items) Save(_ context.Context, item domain.Item) (domain.Item, error) {
 	record.Set("name", item.Name)
 	record.Set("kind", string(item.Kind))
 	record.Set("manual_days", item.ManualDays)
+	record.Set("aisle", item.AisleID)
 	if err := s.App.Save(record); err != nil {
 		return item, err
 	}
@@ -611,6 +612,94 @@ func (s Products) Save(ctx context.Context, product domain.Product) (domain.Prod
 	}
 	product.ID = record.Id
 	return product, nil
+}
+
+// Move writes the family when it is new, then the product, and deletes the family left empty.
+func (s Products) Move(ctx context.Context, move domain.ProductMove) (domain.Item, error) {
+	family := move.Family
+	err := s.App.RunInTransaction(func(tx core.App) error {
+		if family.ID == "" {
+			var err error
+			if family, err = (Items{App: tx}).Save(ctx, family); err != nil {
+				return err
+			}
+		}
+		move.Product.ItemID = family.ID
+		if _, err := (Products{App: tx}).Save(ctx, move.Product); err != nil {
+			return err
+		}
+		if move.Emptied == "" {
+			return nil
+		}
+		record, err := tx.FindRecordById("item", move.Emptied)
+		if err != nil {
+			return notFound(err)
+		}
+		return tx.Delete(record)
+	})
+	return family, err
+}
+
+// Aisles implements domain.Aisles.
+type Aisles struct{ App core.App }
+
+// List returns every aisle, by column then rank.
+func (s Aisles) List(context.Context) ([]domain.Aisle, error) {
+	records, err := all(s.App, "aisle", "map_column,map_rank,name")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Aisle, 0, len(records))
+	for _, r := range records {
+		out = append(out, domain.Aisle{ID: r.Id, Name: r.GetString("name"), Column: r.GetInt("map_column"), Rank: r.GetInt("map_rank")})
+	}
+	return out, nil
+}
+
+// Change writes a change of the map in one transaction.
+func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		c, err := tx.FindCollectionByNameOrId("aisle")
+		if err != nil {
+			return err
+		}
+		into := change.Into
+		for _, a := range change.Save {
+			record := core.NewRecord(c)
+			if a.ID != "" {
+				if record, err = tx.FindRecordById("aisle", a.ID); err != nil {
+					return notFound(err)
+				}
+			}
+			record.Set("name", a.Name)
+			record.Set("map_column", a.Column)
+			record.Set("map_rank", a.Rank)
+			if err := tx.Save(record); err != nil {
+				return err
+			}
+			if a.ID == "" {
+				into = record.Id
+			}
+		}
+		for _, id := range change.ItemIDs {
+			record, err := tx.FindRecordById("item", id)
+			if err != nil {
+				return notFound(err)
+			}
+			record.Set("aisle", into)
+			if err := tx.Save(record); err != nil {
+				return err
+			}
+		}
+		if change.Delete == "" {
+			return nil
+		}
+		record, err := tx.FindRecordById("aisle", change.Delete)
+		if err != nil {
+			return notFound(err)
+		}
+		return tx.Delete(record)
+	})
 }
 
 // Labels implements domain.Labels.

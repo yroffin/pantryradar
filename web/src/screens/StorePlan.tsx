@@ -1,0 +1,402 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { api, takenName, type Aisle, type PantryShelf } from '../api/client'
+import { department, t } from '../i18n'
+import { BackLink, Button, Failure, fieldClass, Icon, Loading, Screen } from '../ui/kit'
+import { drawPlan, familiesOf, find, freePlace, type Piece, type Plan, type Target } from './plan'
+
+// React Flow comes with this screen only (ADR 0021).
+const StoreMap = lazy(() => import('../ui/StoreMap'))
+
+const wide = '(min-width: 1024px)'
+/** Rearranging takes room: a phone only consults the map. */
+const useWide = () => useSyncExternalStore(
+  (changed) => {
+    const query = window.matchMedia(wide)
+    query.addEventListener('change', changed)
+    return () => query.removeEventListener('change', changed)
+  },
+  () => window.matchMedia(wide).matches,
+  () => true,
+)
+
+/** A name to give before a move that creates something. */
+interface Naming { title: string; name: string; save: (name: string) => Promise<Done> }
+/** What was done, and how to undo it. */
+interface Done { text: string; undo?: () => Promise<unknown> }
+
+export function StorePlan() {
+  const client = useQueryClient()
+  const isWide = useWide()
+  const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
+  const aisles = useQuery({ queryKey: ['aisles'], queryFn: api.aisles })
+  const plan = useMemo(() => drawPlan(aisles.data ?? [], pantry.data ?? [], !isWide), [aisles.data, pantry.data, isWide])
+  const [chosen, setChosen] = useState<Piece | null>(null)
+  const [look, setLook] = useState(0)
+  const [version, setVersion] = useState(0)
+  const [naming, setNaming] = useState<Naming | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
+
+  const write = useMutation({
+    mutationFn: (action: () => Promise<Done>) => action(),
+    onSuccess: (result) => {
+      setNaming(null)
+      setDone(result)
+    },
+    onError: () => {
+      // Back to what the server holds.
+      setVersion((v) => v + 1)
+      void client.invalidateQueries()
+    },
+  })
+  const run = (action: () => Promise<Done>) => {
+    setDone(null)
+    write.mutate(action)
+  }
+  const ask = (next: Naming) => {
+    write.reset()
+    setNaming(next)
+  }
+
+  if (pantry.isPending || aisles.isPending) return <Loading />
+  if (pantry.isError || aisles.isError) {
+    return <Screen><Failure retry={() => { void pantry.refetch(); void aisles.refetch() }} /></Screen>
+  }
+
+  // What was selected may be gone.
+  const selected = chosen && find(plan, chosen) ? chosen : null
+
+  const createAisle = (aisle: Omit<Aisle, 'id'>, families: PantryShelf[]): Promise<Done> => {
+    const text = t.plan.aisleCreated(aisle.name)
+    if (families.length === 0) {
+      return api.createAisle(aisle).then(({ id }) => ({ text, undo: () => api.deleteAisle(id) }))
+    }
+    return api.place(families.map((f) => f.item.id), { aisle }).then(({ aisleId }) => ({
+      text, undo: async () => {
+        await putBack(families)
+        await api.deleteAisle(aisleId)
+      },
+    }))
+  }
+
+  const move = (piece: Piece, target: Target) => {
+    const found = find(plan, piece)
+    if (!found) return
+    if (piece.kind === 'product' && found.bay && found.lid) {
+      const [{ shelf }, { product }] = [found.bay, found.lid]
+      const undo = () => rejoin(product.id, shelf)
+      if (target.kind === 'family') {
+        const to = pantry.data.find((s) => s.item.id === target.itemId)?.item.name ?? ''
+        run(() => api.moveProduct(product.id, { itemId: target.itemId }).then(() => ({ text: t.plan.moved(product.name, to), undo })))
+      } else if (target.kind === 'newFamily') {
+        ask({
+          title: t.plan.nameFamily, name: product.family,
+          save: (family) => api.moveProduct(product.id, { family, aisleId: target.aisleId }).then(() => ({ text: t.plan.moved(product.name, family), undo })),
+        })
+      }
+      return
+    }
+    if (target.kind === 'place' && found.block.kind === 'aisle' && piece.kind === 'aisle') {
+      const { aisle } = found.block
+      run(() => api.updateAisle({ ...aisle, column: target.column, rank: target.rank })
+        .then(() => ({ text: t.plan.aisleMoved(aisle.name), undo: () => api.updateAisle(aisle) })))
+      return
+    }
+    const families = familiesOf(plan, piece)
+    if (target.kind === 'aisle') {
+      const to = aisles.data.find((a) => a.id === target.aisleId)?.name ?? ''
+      run(() => api.place(families.map((f) => f.item.id), { aisleId: target.aisleId })
+        .then(() => ({ text: t.plan.placed(families.map((f) => f.item.name), to), undo: () => putBack(families) })))
+    } else if (target.kind === 'place') {
+      ask({
+        title: t.plan.nameAisle, name: (families[0]?.department ?? '').toLocaleLowerCase('fr'),
+        save: (name) => createAisle({ name, column: target.column, rank: target.rank }, families),
+      })
+    }
+  }
+
+  /** Puts a product back in its former family, made again when the move had deleted it. */
+  const rejoin = async (productId: string, shelf: PantryShelf) => {
+    const families = await api.items()
+    const to = families.some((i) => i.id === shelf.item.id)
+      ? { itemId: shelf.item.id } : { family: shelf.item.name, aisleId: storedAisle(shelf) }
+    await api.moveProduct(productId, to)
+  }
+
+  const show = (piece: Piece | null) => {
+    setChosen(piece)
+    setLook((n) => n + 1)
+  }
+  const failed = write.isError && !naming
+
+  return (
+    <main className="flex h-[calc(100dvh-var(--header)-4.25rem-env(safe-area-inset-bottom))] flex-col">
+      <div className="flex flex-wrap items-center gap-x-5 px-5 py-1">
+        <BackLink to="/administration" />
+        <h1 className="text-xl">{t.plan.title}</h1>
+        <div className="ml-auto flex gap-5">
+          {isWide && (
+            <Button tone="quiet" disabled={write.isPending} onClick={() => ask({ title: t.plan.nameAisle, name: '', save: (name) => createAisle({ name, ...freePlace(plan) }, []) })}>
+              {t.plan.addAisle}
+            </Button>
+          )}
+          <Button tone="quiet" onClick={() => show(null)}>{t.plan.seeAll}</Button>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col border-t border-mist lg:flex-row">
+        <section aria-label={t.plan.title} className="min-h-0 min-w-0 flex-1">
+          <MapBoundary>
+            <Suspense fallback={<Loading />}>
+              <StoreMap plan={plan} version={version} movable={isWide && !write.isPending && !naming} selected={selected} look={look} onSelect={setChosen} onDrop={move} />
+            </Suspense>
+          </MapBoundary>
+        </section>
+        <aside className="flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t-3 border-cobalt bg-porcelain p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l-3">
+          <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-mist px-4 py-2 empty:hidden">
+            {done && (
+              <>
+                <span className="min-w-0 break-words">{done.text}</span>
+                {done.undo && (
+                  <Button tone="quiet" disabled={write.isPending} onClick={() => run(async () => { await done.undo?.(); return { text: t.plan.undone } })}>{t.plan.undo}</Button>
+                )}
+              </>
+            )}
+          </div>
+          <p role="alert" className="font-semibold text-tomato empty:hidden">{failed ? t.plan.failed : ''}</p>
+          <Picker plan={plan} selected={selected} onPick={show} />
+          {!isWide && <p className="text-sm text-slate">{t.plan.readOnly}</p>}
+          {selected ? (
+            <Details
+              key={`${selected.kind}/${selected.id}`} plan={plan} aisles={aisles.data} shelves={pantry.data} piece={selected}
+              editable={isWide} busy={write.isPending} onMove={move} onWrite={run}
+            />
+          ) : (
+            <p className="text-slate">{aisles.data.length === 0 && isWide ? t.plan.start : t.plan.pick}</p>
+          )}
+        </aside>
+      </div>
+      {naming && (
+        <NameDialog
+          naming={naming} busy={write.isPending} problem={write.isError ? refusal(write.error, pantry.data) : ''}
+          onSave={(name) => run(() => naming.save(name))}
+          onCancel={() => { write.reset(); setNaming(null); setVersion((v) => v + 1) }}
+        />
+      )}
+    </main>
+  )
+}
+
+const storedAisle = (shelf: PantryShelf) => (shelf.placed ? shelf.aisleId : '')
+
+/** Puts families back where someone had placed them. They all come from one place. */
+const putBack = (families: PantryShelf[]) => {
+  const [first] = families
+  return first ? api.place(families.map((f) => f.item.id), { aisleId: storedAisle(first) }) : Promise.resolve()
+}
+
+/** Why a name was refused, and where the one that has it stands. */
+function refusal(error: unknown, shelves: PantryShelf[]): string {
+  const name = takenName(error)
+  if (name === null) return t.actionFailed
+  const family = shelves.find((s) => s.item.name === name)
+  return family ? t.plan.familyTaken(name, family.aisle) : t.plan.aisleTaken(name)
+}
+
+function NameDialog({ naming, busy, problem, onSave, onCancel }: { naming: Naming; busy: boolean; problem: string; onSave: (name: string) => void; onCancel: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [name, setName] = useState(naming.name)
+  useEffect(() => dialog.current?.showModal(), [])
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (name.trim() && !busy) onSave(name.trim())
+  }
+  return (
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className="m-auto w-96 max-w-[90vw] rounded-3xl bg-porcelain p-6 text-ink backdrop:bg-ink/40">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-2 font-semibold">
+          {naming.title}
+          <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} className={`${fieldClass} font-normal`} />
+        </label>
+        <p role="alert" className="text-tomato empty:hidden">{problem}</p>
+        <div className="flex justify-end gap-3">
+          <Button tone="plain" disabled={busy} onClick={onCancel}>{t.plan.cancel}</Button>
+          <Button type="submit" disabled={busy || !name.trim()}>{t.plan.create}</Button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
+const keyOf = (piece: Piece) => `${piece.kind}/${piece.id}`
+
+/** Every piece of the map, by its name: to find it, and to reach it with the keyboard. */
+function Picker({ plan, selected, onPick }: { plan: Plan; selected: Piece | null; onPick: (piece: Piece | null) => void }) {
+  const groups = useMemo(() => {
+    const bays = plan.blocks.flatMap((b) => b.bays)
+    const all: [string, Piece['kind'], { id: string; name: string }[]][] = [
+      [t.plan.aisles, 'aisle', plan.blocks.flatMap((b) => (b.kind === 'aisle' ? [{ id: b.id, name: department(b.aisle.name) }] : []))],
+      [t.plan.crates, 'crate', plan.blocks.flatMap((b) => (b.kind === 'crate' ? [{ id: b.id, name: department(b.department) }] : []))],
+      [t.plan.families, 'family', bays.map((b) => b.shelf.item)],
+      [t.plan.products, 'product', bays.flatMap((b) => b.lids.map((l) => l.product))],
+    ]
+    return all.map(([label, kind, pieces]) => ({ label, kind, pieces: [...pieces].sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
+  }, [plan])
+  const pick = (value: string) => {
+    const at = value.indexOf('/')
+    onPick(value === '' ? null : { kind: value.slice(0, at) as Piece['kind'], id: value.slice(at + 1) })
+  }
+  return (
+    <label className="flex flex-col gap-1 text-sm font-semibold">
+      {t.plan.find}
+      <select value={selected ? keyOf(selected) : ''} onChange={(e) => pick(e.target.value)} className={`${fieldClass} font-normal`}>
+        <option value="">{t.plan.nothing}</option>
+        {groups.map((g) => g.pieces.length > 0 && (
+          <optgroup key={g.kind} label={g.label}>
+            {g.pieces.map((p) => <option key={p.id} value={keyOf({ kind: g.kind, id: p.id })}>{p.name}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+interface DetailsProps {
+  plan: Plan
+  aisles: Aisle[]
+  shelves: PantryShelf[]
+  piece: Piece
+  editable: boolean
+  busy: boolean
+  onMove: (piece: Piece, target: Target) => void
+  onWrite: (action: () => Promise<Done>) => void
+}
+
+/** What is selected, and the moves of the map without dragging. */
+export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, onWrite }: DetailsProps) {
+  const found = find(plan, piece)
+  if (!found) return null
+  const { block, bay, lid } = found
+  const standsIn = block.kind === 'aisle' ? department(block.aisle.name) : t.plan.inReserve
+  const others = aisles.filter((a) => a.id !== block.id)
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h2 className="break-words">{lid?.product.name ?? bay?.shelf.item.name ?? (block.kind === 'aisle' ? department(block.aisle.name) : department(block.department))}</h2>
+        {bay ? (
+          <dl className="mt-1 text-slate">
+            {lid && <div><dt className="inline">{t.plan.family}</dt> <dd className="inline text-ink">{bay.shelf.item.name}</dd></div>}
+            <div><dt className="inline">{t.plan.aisle}</dt> <dd className="inline text-ink">{standsIn}</dd></div>
+          </dl>
+        ) : (
+          <p className="mt-1 text-slate">{t.plan.holds(block.bays.length, block.bays.reduce((n, b) => n + b.lids.length, 0))}</p>
+        )}
+        {bay && (
+          <Link to={`/habitudes/${bay.shelf.item.id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-cobalt">
+            {t.plan.open} <Icon name="next" size={18} />
+          </Link>
+        )}
+      </div>
+      {editable && piece.kind === 'product' && (
+        <>
+          <Choice
+            label={t.plan.toFamily} action={t.plan.move} busy={busy}
+            options={shelves.filter((s) => s.item.id !== bay?.shelf.item.id).map((s) => s.item).sort((a, b) => a.name.localeCompare(b.name, 'fr'))}
+            onChoose={(itemId) => onMove(piece, { kind: 'family', itemId })}
+          />
+          {aisles.length > 0 && (
+            <Choice
+              label={t.plan.toNewFamily} action={t.plan.createFamily} busy={busy} options={aisles.map((a) => ({ id: a.id, name: department(a.name) }))}
+              onChoose={(aisleId) => onMove(piece, { kind: 'newFamily', aisleId })}
+            />
+          )}
+        </>
+      )}
+      {editable && (piece.kind === 'family' || piece.kind === 'crate') && (
+        <>
+          {others.length > 0 && (
+            <Choice
+              label={t.plan.toAisle} action={t.plan.move} busy={busy} options={others.map((a) => ({ id: a.id, name: department(a.name) }))}
+              onChoose={(aisleId) => onMove(piece, { kind: 'aisle', aisleId })}
+            />
+          )}
+          <Button tone="plain" disabled={busy} onClick={() => onMove(piece, { kind: 'place', ...freePlace(plan) })}>{t.plan.toNewAisle}</Button>
+        </>
+      )}
+      {editable && block.kind === 'aisle' && piece.kind === 'aisle' && (
+        <AisleActions aisle={block.aisle} aisles={aisles} empty={block.bays.length === 0} busy={busy} onMove={(column, rank) => onMove(piece, { kind: 'place', column, rank })} onWrite={onWrite} />
+      )}
+    </div>
+  )
+}
+
+function Choice({ label, action, options, busy, onChoose }: { label: string; action: string; options: { id: string; name: string }[]; busy: boolean; onChoose: (id: string) => void }) {
+  const [id, setId] = useState('')
+  const valid = options.some((o) => o.id === id)
+  return (
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) onChoose(id) }}>
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        {label}
+        <select value={valid ? id : ''} onChange={(e) => setId(e.target.value)} className={`${fieldClass} font-normal`}>
+          <option value="">{t.plan.choose}</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
+      <Button type="submit" tone="plain" disabled={busy || !valid}>{action}</Button>
+    </form>
+  )
+}
+
+function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: Aisle; aisles: Aisle[]; empty: boolean; busy: boolean; onMove: (column: number, rank: number) => void; onWrite: DetailsProps['onWrite'] }) {
+  const [name, setName] = useState(aisle.name)
+  const [taken, setTaken] = useState('')
+  const last = aisles.filter((a) => a.column === aisle.column).length - 1
+  const rename = (event: FormEvent) => {
+    event.preventDefault()
+    setTaken('')
+    onWrite(async () => {
+      try {
+        await api.updateAisle({ ...aisle, name: name.trim() })
+      } catch (error) {
+        const other = takenName(error)
+        if (other !== null) setTaken(t.plan.aisleTaken(other))
+        throw error
+      }
+      return { text: t.plan.renamed }
+    })
+  }
+  const steps = [
+    { label: t.plan.left, off: aisle.column === 0, to: [aisle.column - 1, aisle.rank] },
+    { label: t.plan.right, off: aisle.column >= 99, to: [aisle.column + 1, aisle.rank] },
+    { label: t.plan.up, off: aisle.rank === 0, to: [aisle.column, aisle.rank - 1] },
+    { label: t.plan.down, off: aisle.rank >= last, to: [aisle.column, aisle.rank + 1] },
+  ] as const
+  return (
+    <>
+      <form onSubmit={rename} className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          {t.plan.aisleName}
+          <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} font-normal`} />
+        </label>
+        <p role="alert" className="text-tomato empty:hidden">{taken}</p>
+        <Button type="submit" tone="plain" disabled={busy || !name.trim() || name.trim() === aisle.name}>{t.plan.rename}</Button>
+      </form>
+      <fieldset className="grid grid-cols-2 gap-2">
+        <legend className="mb-1 text-sm font-semibold">{t.plan.moveAisle}</legend>
+        {steps.map((s) => <Button key={s.label} tone="plain" disabled={busy || s.off} onClick={() => onMove(s.to[0], s.to[1])}>{s.label}</Button>)}
+      </fieldset>
+      {empty && (
+        <Button tone="quiet" disabled={busy} onClick={() => onWrite(() => api.deleteAisle(aisle.id).then(() => ({ text: t.plan.aisleDeleted(aisle.name) })))}>{t.plan.deleteAisle}</Button>
+      )}
+    </>
+  )
+}
+
+/** Without the drawing, after an update of the app for instance, the panel still works. */
+class MapBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError = () => ({ failed: true })
+  override render() {
+    return this.state.failed ? <p role="alert" className="p-5">{t.plan.mapFailed}</p> : this.props.children
+  }
+}

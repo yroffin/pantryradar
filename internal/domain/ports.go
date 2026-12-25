@@ -52,6 +52,15 @@ type Products interface {
 	List(ctx context.Context) ([]Product, error)
 	// Save creates the product when its ID is empty, and returns it with its ID.
 	Save(ctx context.Context, product Product) (Product, error)
+	// Move changes the family of a product, all or nothing, and returns that family with its ID.
+	Move(ctx context.Context, move ProductMove) (Item, error)
+}
+
+// Aisles stores the map of the shop.
+type Aisles interface {
+	// List returns the aisles, by column then rank.
+	List(ctx context.Context) ([]Aisle, error)
+	Change(ctx context.Context, change AisleChange) error
 }
 
 // Labels links receipt labels to products.

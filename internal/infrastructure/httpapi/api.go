@@ -16,17 +16,18 @@ import (
 
 // API holds the use cases behind the routes.
 type API struct {
-	Pantry   *application.Pantry
-	Shopping *application.Shopping
-	Sorting  *application.Sorting
-	Insights *application.Insights
-	Import   *application.ImportReceipts
-	Collect  *application.Collect
-	Archive  *application.Archive
-	Search   *application.Search
-	Items    domain.Items
-	Products domain.Products
-	Imports  domain.Imports
+	Pantry    *application.Pantry
+	Shopping  *application.Shopping
+	Sorting   *application.Sorting
+	Arranging *application.Arranging
+	Insights  *application.Insights
+	Import    *application.ImportReceipts
+	Collect   *application.Collect
+	Archive   *application.Archive
+	Search    *application.Search
+	Items     domain.Items
+	Products  domain.Products
+	Imports   domain.Imports
 	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
 	ScanMaxDays int
 	// Ended receives the result of the collections started from the app.
@@ -55,6 +56,12 @@ func (a API) Register(se *core.ServeEvent) {
 	g.PATCH("/items/{id}", a.updateItem)
 	g.GET("/items/{id}/insight", a.itemInsight)
 	g.POST("/items/{id}/signals", a.signal)
+	g.POST("/items/place", a.placeItems)
+	g.GET("/aisles", a.aisles)
+	g.POST("/aisles", a.createAisle)
+	g.PATCH("/aisles/{id}", a.updateAisle)
+	g.DELETE("/aisles/{id}", a.deleteAisle)
+	g.POST("/products/{id}/move", a.moveProduct)
 	g.GET("/list", a.list)
 	g.POST("/list", a.addToList)
 	g.PATCH("/list/{id}", a.checkEntry)
@@ -115,6 +122,7 @@ func toShelf(s application.Shelf) shelfJSON {
 func answer(e *core.RequestEvent, body any, err error) error {
 	var invalid domain.InvalidError
 	var refused domain.LabelError
+	var taken domain.TakenError
 	switch {
 	case err == nil && body == nil:
 		return e.NoContent(http.StatusNoContent)
@@ -129,6 +137,8 @@ func answer(e *core.RequestEvent, body any, err error) error {
 			status = http.StatusConflict
 		}
 		return e.JSON(status, map[string]any{"status": status, "message": refused.Error(), "label": refused.Label, "reason": refused.Reason})
+	case errors.As(err, &taken):
+		return e.JSON(http.StatusConflict, map[string]any{"status": http.StatusConflict, "message": taken.Error(), "taken": taken.Name})
 	case errors.As(err, &invalid):
 		return e.BadRequestError(invalid.Reason, nil)
 	case errors.Is(err, domain.ErrNotFound):
@@ -151,20 +161,28 @@ func (a API) pantry(e *core.RequestEvent) error {
 	type product struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
+		// Family is the name suggested for a family of its own.
+		Family string `json:"family"`
 	}
 	type jar struct {
 		shelfJSON
 		// Products has the usual one first.
 		Products   []product `json:"products"`
 		Department string    `json:"department"`
+		// AisleID and Aisle tell where it stands on the map, empty in the reserve. Placed tells that
+		// someone put it there.
+		AisleID string `json:"aisleId"`
+		Aisle   string `json:"aisle"`
+		Placed  bool   `json:"placed"`
 	}
 	out := make([]jar, 0, len(shelves))
 	for _, s := range shelves {
 		products := make([]product, 0, len(s.Products))
 		for _, p := range s.Products {
-			products = append(products, product{ID: p.ID, Name: p.Name})
+			products = append(products, product{ID: p.ID, Name: p.Name, Family: domain.FamilyName(p.Name)})
 		}
-		out = append(out, jar{toShelf(s), products, s.Department})
+		out = append(out, jar{toShelf(s), products, s.Department, s.Aisle.ID, s.Aisle.Name,
+			s.Aisle.ID != "" && s.Item.AisleID == s.Aisle.ID})
 	}
 	return answer(e, out, err)
 }

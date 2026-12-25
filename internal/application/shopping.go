@@ -81,7 +81,8 @@ func (u *Shopping) List(ctx context.Context) ([]ListedItem, error) {
 	out := []ListedItem{}
 	for _, e := range entries {
 		if i := slices.IndexFunc(items, func(i domain.Item) bool { return i.ID == e.ItemID }); i >= 0 {
-			product := h.productName(e.ProductID)
+			// A product moved to another family is no longer the one to buy here.
+			product := h.productOf(e.ItemID, e.ProductID)
 			if product == "" {
 				product = h.productName(domain.UsualProduct(h.lines(e.ItemID, u.clock.Location())))
 			}

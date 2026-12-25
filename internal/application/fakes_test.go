@@ -20,6 +20,7 @@ type store struct {
 	imports  []domain.MailImport
 	items    []domain.Item
 	products []domain.Product
+	aisles   []domain.Aisle
 	labels   map[string]string
 	signals  []domain.Signal
 	entries  []domain.ListEntry
@@ -34,6 +35,7 @@ type (
 	fakeItems    struct{ *store }
 	fakeLabels   struct{ *store }
 	fakeProducts struct{ *store }
+	fakeAisles   struct{ *store }
 	fakeSignals  struct{ *store }
 	fakeList     struct{ *store }
 	fakeScans    struct{ *store }
@@ -175,6 +177,41 @@ func (f fakeProducts) Save(_ context.Context, p domain.Product) (domain.Product,
 	return p, nil
 }
 
+func (f fakeProducts) Move(ctx context.Context, m domain.ProductMove) (domain.Item, error) {
+	family := m.Family
+	if family.ID == "" {
+		family, _ = fakeItems(f).Save(ctx, family)
+	}
+	for n := range f.products {
+		if f.products[n].ID == m.Product.ID {
+			f.products[n].ItemID = family.ID
+		}
+	}
+	f.store.items = slices.DeleteFunc(f.items, func(i domain.Item) bool { return i.ID == m.Emptied })
+	return family, nil
+}
+
+func (f fakeAisles) List(context.Context) ([]domain.Aisle, error) { return slices.Clone(f.aisles), nil }
+func (f fakeAisles) Change(_ context.Context, c domain.AisleChange) error {
+	into := c.Into
+	if c.Save != nil {
+		f.store.aisles = slices.Clone(c.Save)
+		for n := range f.aisles {
+			if f.aisles[n].ID == "" {
+				f.aisles[n].ID = "aisle " + f.aisles[n].Name
+				into = f.aisles[n].ID
+			}
+		}
+	}
+	for n := range f.items {
+		if slices.Contains(c.ItemIDs, f.items[n].ID) {
+			f.items[n].AisleID = into
+		}
+	}
+	f.store.aisles = slices.DeleteFunc(f.aisles, func(a domain.Aisle) bool { return a.ID == c.Delete })
+	return nil
+}
+
 func (f fakeSignals) List(context.Context) ([]domain.Signal, error) { return f.signals, nil }
 func (f fakeSignals) Add(_ context.Context, s domain.Signal) error {
 	f.store.signals = append(f.store.signals, s)
@@ -303,15 +340,16 @@ func receipt(n int, labels ...string) domain.Receipt {
 
 type house struct {
 	*store
-	clock    *fakeClock
-	reader   *fakeReader
-	mailbox  *fakeMailbox
-	importer *ImportReceipts
-	collect  *Collect
-	pantry   *Pantry
-	shopping *Shopping
-	sorting  *Sorting
-	insights *Insights
+	clock     *fakeClock
+	reader    *fakeReader
+	mailbox   *fakeMailbox
+	importer  *ImportReceipts
+	collect   *Collect
+	pantry    *Pantry
+	shopping  *Shopping
+	sorting   *Sorting
+	arranging *Arranging
+	insights  *Insights
 }
 
 func newHouse(today int, receipts ...domain.Receipt) *house {
@@ -323,9 +361,10 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	settle := NewSettleList(fakeList{s}, purchases)
 	h.importer = NewImportReceipts(h.reader, fakeReceipts{s}, fakeReceipts{s}, fakeImports{s}, settle, h.clock)
 	h.collect = NewCollect(h.mailbox, h.importer, fakeScans{s}, h.clock)
-	h.pantry = NewPantry(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
+	h.pantry = NewPantry(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
 	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
+	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, h.sorting, settle)
 	h.insights = NewInsights(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }

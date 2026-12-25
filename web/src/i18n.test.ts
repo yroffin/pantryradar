@@ -24,6 +24,7 @@ describe('texts', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })
   it('never shows an empty department', () => {
+    expect(department('épicerie')).toBe('Épicerie')
     expect(department('')).toBe('Sans rayon')
     expect(t.sort.seen(2, '')).toBe('Acheté 2 fois, sans rayon')
     expect(t.sort.seen(2, 'OEUFS')).toBe('Acheté 2 fois, rayon Oeufs')

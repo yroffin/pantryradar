@@ -1,7 +1,8 @@
 # ADR 0006: Installable web app in React
 
 Status: accepted (2026-12-23). Its consequence on charts is amended by ADR 0016,
-and its rule on motion by ADR 0019.
+its rule on motion by ADR 0019, and
+phone first by ADR 0021 for the map.
 
 ## Context
 The app is used on a phone, at home, before a drive order. A native app would be too much.

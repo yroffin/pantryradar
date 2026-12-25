@@ -76,6 +76,15 @@ func (h *history) purchases(itemID string, loc *time.Location) []domain.Purchase
 	return domain.InPacks(h.lines(itemID, loc))
 }
 
+// productOf is the name of a product of this family, "" when it is not there.
+func (h *history) productOf(itemID, productID string) string {
+	i := slices.IndexFunc(h.products, func(p domain.Product) bool { return p.ID == productID && p.ItemID == itemID })
+	if i < 0 {
+		return ""
+	}
+	return h.products[i].Name
+}
+
 // productName is "" when there is no such product.
 func (h *history) productName(id string) string {
 	i := slices.IndexFunc(h.products, func(p domain.Product) bool { return p.ID == id })

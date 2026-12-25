@@ -17,21 +17,24 @@ type Shelf struct {
 	Products []domain.Product
 	// Department is where it is usually bought, as printed, "" when not known.
 	Department string
+	// Aisle is where it stands on the map. Without ID, it is in the reserve.
+	Aisle domain.Aisle
 }
 
 // Pantry estimates what is left at home.
 type Pantry struct {
 	purchases Purchases
 	items     domain.Items
+	aisles    domain.Aisles
 	signals   domain.Signals
 	list      domain.ShoppingList
 	clock     domain.Clock
 }
 
 // NewPantry builds the use case.
-func NewPantry(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
-	clock domain.Clock) *Pantry {
-	return &Pantry{purchases: purchases, items: items, signals: signals, list: list, clock: clock}
+func NewPantry(purchases Purchases, items domain.Items, aisles domain.Aisles, signals domain.Signals,
+	list domain.ShoppingList, clock domain.Clock) *Pantry {
+	return &Pantry{purchases: purchases, items: items, aisles: aisles, signals: signals, list: list, clock: clock}
 }
 
 var statusOrder = []domain.Status{domain.StatusLow, domain.StatusOK, domain.StatusUnknown, domain.StatusForgotten}
@@ -43,6 +46,10 @@ func (u *Pantry) Shelves(ctx context.Context) ([]Shelf, error) {
 		return nil, err
 	}
 	items, err := u.items.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	aisles, err := u.aisles.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +72,10 @@ func (u *Pantry) Shelves(ctx context.Context) ([]Shelf, error) {
 		for _, id := range domain.RankProducts(lines) {
 			products = append(products, domain.Product{ID: id, Name: h.productName(id), ItemID: item.ID})
 		}
+		department := domain.UsualDepartment(lines)
+		aisle, _ := domain.AisleOf(item, department, aisles)
 		shelves = append(shelves, Shelf{Forecast: f, OnList: listed, Review: !listed && f.ToReview(today),
-			Products: products, Department: domain.UsualDepartment(lines)})
+			Products: products, Department: department, Aisle: aisle})
 	}
 	slices.SortStableFunc(shelves, func(a, b Shelf) int {
 		return cmp.Or(

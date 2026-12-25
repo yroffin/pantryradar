@@ -13,9 +13,9 @@ import (
 func TestOldReceiptsComeFromMagasinsU(t *testing.T) {
 	app := newApp(t)
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	reverted, err := runner.Down(2)
+	reverted, err := runner.Down(3)
 	must(t, err)
-	if len(reverted) != 2 || reverted[1] != "1798400000_receipt_origin.go" {
+	if len(reverted) != 3 || reverted[2] != "1798400000_receipt_origin.go" {
 		t.Fatalf("reverted %v", reverted)
 	}
 	receipts, imports := Receipts{App: app}, Imports{App: app}

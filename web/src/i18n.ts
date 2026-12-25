@@ -1,3 +1,4 @@
+import { familiesOf, find, type Piece, type Plan, type Target } from './screens/plan'
 import type { Banner, Channel, LabelSource, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
@@ -37,8 +38,8 @@ export const shortDate = (iso: string) => axisDay.format(new Date(`${iso.slice(0
 export const monthLabel = (iso: string) => monthName(iso.slice(0, 7))
 export const monthName = (yearMonth: string) => month.format(new Date(`${yearMonth}-01T00:00:00Z`))
 
-/** Shops print departments in capitals. Some print none. */
-export const department = (name: string): string => name === '' ? t.pantry.noDepartment : name.charAt(0) + name.slice(1).toLocaleLowerCase('fr')
+/** Shops print departments in capitals, and some print none. The household types its aisles in lower case. */
+export const department = (name: string): string => name === '' ? t.pantry.noDepartment : name.charAt(0).toLocaleUpperCase('fr') + name.slice(1).toLocaleLowerCase('fr')
 
 /** A duration in the unit people would use. */
 export function duration(days: number): string {
@@ -233,6 +234,78 @@ export const t = {
     rereadAll: 'Relire tous les tickets',
     rereadAllText: 'Chaque ticket sera relu depuis son PDF, puis les nouveaux mails seront collectés. Un ticket qui ne peut pas être relu reste tel quel. Vos rangements et votre liste ne changent pas.',
     rereadAllConfirm: 'Tout relire',
+  },
+  plan: {
+    title: 'Plan du magasin',
+    linkText: 'Voir où est chaque produit, et ranger les familles par rayon',
+    shop: 'Le magasin',
+    reserve: 'La réserve',
+    seeAll: 'Tout voir',
+    addAisle: 'Ajouter un rayon',
+    find: 'Chercher sur le plan',
+    nothing: 'Rien de sélectionné',
+    aisles: 'Rayons',
+    crates: 'Réserve',
+    families: 'Familles',
+    products: 'Produits',
+    pick: 'Touchez un produit, une famille ou un rayon pour savoir ce que c’est.',
+    start: 'Le magasin est vide : tout attend dans la réserve. Glissez une caisse dans le magasin pour créer un premier rayon.',
+    readOnly: 'Pour déplacer les produits, ouvrez ce plan sur un écran plus large.',
+    family: 'Famille :',
+    aisle: 'Rayon :',
+    inReserve: 'aucun, dans la réserve',
+    holds: (families: number, products: number) => `${plural(families, 'famille', 'familles')}, ${plural(products, 'produit', 'produits')}`,
+    open: 'Voir les achats et le prix',
+    choose: 'Choisir',
+    move: 'Déplacer',
+    toFamily: 'Déplacer vers la famille',
+    toNewFamily: 'En faire une famille du rayon',
+    createFamily: 'Créer la famille',
+    toAisle: 'Déplacer vers le rayon',
+    toNewAisle: 'Mettre dans un nouveau rayon',
+    aisleName: 'Nom du rayon',
+    rename: 'Renommer',
+    renamed: 'Rayon renommé',
+    moveAisle: 'Déplacer le rayon',
+    left: 'À gauche',
+    right: 'À droite',
+    up: 'Plus haut',
+    down: 'Plus bas',
+    deleteAisle: 'Supprimer ce rayon vide',
+    nameFamily: 'Nom de la nouvelle famille',
+    nameAisle: 'Nom du nouveau rayon',
+    create: 'Créer',
+    cancel: 'Annuler',
+    undo: 'Annuler',
+    undone: 'Déplacement annulé',
+    moved: (product: string, family: string) => `« ${product} » est dans la famille « ${family} »`,
+    placed: (families: string[], aisle: string) => `${families.length === 1 ? `« ${families[0]} » est` : `${families.length} familles sont`} dans le rayon « ${aisle} »`,
+    aisleCreated: (name: string) => `Rayon « ${name} » créé`,
+    aisleMoved: (name: string) => `Rayon « ${name} » déplacé`,
+    aisleDeleted: (name: string) => `Rayon « ${name} » supprimé`,
+    familyTaken: (name: string, aisle: string) => `La famille « ${name} » existe déjà, ${aisle ? `dans le rayon « ${aisle} »` : 'dans la réserve'}.`,
+    aisleTaken: (name: string) => `Le rayon « ${name} » existe déjà.`,
+    failed: 'Rien n’a été déplacé : l’action a échoué. Réessayez.',
+    mapFailed: 'Le plan n’a pas pu être chargé. Rechargez la page pour réessayer.',
+    /** What letting go here would do. */
+    would: (plan: Plan, piece: Piece, target: Target): string => {
+      const { bay, lid, block } = find(plan, piece) ?? {}
+      const families = familiesOf(plan, piece)
+      const what = lid ? `« ${lid.product.name} »` : bay ? `« ${bay.shelf.item.name} »` : plural(families.length, 'famille', 'familles')
+      switch (target.kind) {
+        case 'family':
+          return `Mettre ${what} dans la famille « ${find(plan, { kind: 'family', id: target.itemId })?.bay?.shelf.item.name ?? ''} »`
+        case 'newFamily':
+        case 'aisle': {
+          const to = find(plan, { kind: 'aisle', id: target.aisleId })?.block
+          const name = to?.kind === 'aisle' ? to.aisle.name : ''
+          return target.kind === 'aisle' ? `Mettre ${what} dans le rayon « ${name} »` : `Faire de ${what} une nouvelle famille du rayon « ${name} »`
+        }
+        case 'place':
+          return piece.kind === 'aisle' && block?.kind === 'aisle' ? `Déplacer le rayon « ${block.aisle.name} » ici` : `Créer un rayon ici avec ${what}`
+      }
+    },
+    wouldNothing: 'Lâcher ici ne change rien',
   },
   review: {
     title: 'Avant de commander',

@@ -61,7 +61,7 @@ Copilot...). CLAUDE.md only imports it.
   - `main.go`: composition root, the only place that builds adapters.
 - A route reads the request, calls one use case and shapes the answer.
 - Amounts are integer cents, weights integer grams, rhythms calendar days in Europe/Paris.
-- Collections: receipt, receipt_line, mail_import, item (a family), product, label, stock_signal,
+- Collections: receipt, receipt_line, mail_import, item (a family), product, aisle, label, stock_signal,
   list_entry, scan_run.
   Their API rules stay nil: the web app only talks to /api/placard.
 - A released migration is never edited: a schema change is a new file in migrations/.

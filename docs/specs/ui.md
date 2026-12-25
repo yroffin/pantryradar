@@ -1,6 +1,7 @@
 # Spec: Screens
 
-Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
+Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll. Only
+Plan du magasin needs a wider screen, to rearrange.
 
 - **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
   it. It appears from the shop down to the price, under a radar sweep, while a bar fills with time; then
@@ -12,7 +13,7 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   the name and the email of the person signed in, or the email alone without a name, cut when too long,
   and "Se déconnecter", which leads to the sign-in screen, even without the server.
 - **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
-  to sort when there are some; the jars by department (pantry.md), in alphabetical order, "Sans
+  to sort when there are some; the jars by aisle, else by department (pantry.md), in alphabetical order, "Sans
   rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
   a list, whatever their department, those that left the habits; the number of unreadable mails, as a link to
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap
@@ -56,9 +57,28 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
 - **Administration** (`/administration`): the button that collects the receipts, the outcome of the
-  last collection or that one is running, the number of unreadable mails, a link to the receipts, the
+  last collection or that one is running, the number of unreadable mails, links to the receipts and to the map, the
   last 20 collections.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
+- **Plan du magasin** (`/administration/plan`): the shop seen from above.
+  - The shop: aisles in columns, each with its families, by name, and their products, drawn as lids of jars
+    in the colour of the family in Placard. Families that left the habits are faded. An aisle keeps its place:
+    at most, it slides down its column.
+  - The reserve, beside it: a crate per department with the families nobody placed, "Sans rayon" last.
+    Without any aisle, a sentence tells how to start.
+  - From afar, only aisles and crates have their name; closer, the families, then the products. "Tout voir"
+    shows everything. The background moves the map, the wheel zooms.
+  - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
+    What is selected shows its family and its aisle, with a link to Produit.
+  - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
+    there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
+    to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
+    drop elsewhere changes nothing.
+  - A new family or aisle asks for its name, suggested. One already used is refused, with where the family is.
+  - The panel does every move without dragging, with the keyboard. It also adds and renames an aisle, and deletes an empty one.
+  - "Annuler" undoes the last move. What left the list with it does not come back.
+  - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
+    under the shop, the panel under the map.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of

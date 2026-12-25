@@ -4,7 +4,8 @@ import type { Shelf } from '../api/client'
 // What is in the jar: a colour per item, always the same. The level is the information.
 const contents = ['#f6c945', '#8fb98a', '#7a5744', '#7d8fd1', '#e8a15c']
 
-const colourOf = (name: string) => {
+/** The colour of a family, in its jar and on the map. */
+export const colourOf = (name: string) => {
   let sum = 0
   for (const letter of name) sum += letter.codePointAt(0) ?? 0
   return contents[sum % contents.length]

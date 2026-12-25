@@ -11,6 +11,7 @@ import { Pantry } from './screens/Pantry'
 import { ReceiptPage, Receipts } from './screens/Receipts'
 import { Review } from './screens/Review'
 import { Callback, SignIn } from './screens/SignIn'
+import { StorePlan } from './screens/StorePlan'
 import { SortLabels } from './screens/SortLabels'
 import { AccountHeader } from './ui/Account'
 import { Icon } from './ui/kit'
@@ -32,6 +33,7 @@ export function App() {
           <Route path="habitudes/:id" element={<ItemPage />} />
           <Route path="administration" element={<Administration />} />
           <Route path="administration/collectes/:id" element={<ScanPage />} />
+          <Route path="administration/plan" element={<StorePlan />} />
           <Route path="administration/tickets" element={<Receipts />} />
           <Route path="administration/tickets/:number" element={<ReceiptPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

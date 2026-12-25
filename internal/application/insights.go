@@ -181,7 +181,9 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 		insight.Products = append(insight.Products, product)
 	}
 	if i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }); i >= 0 {
-		insight.Listed = entries[i].ProductID
+		if h.productOf(itemID, entries[i].ProductID) != "" {
+			insight.Listed = entries[i].ProductID
+		}
 	}
 	return insight, nil
 }
