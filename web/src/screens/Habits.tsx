@@ -3,31 +3,33 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import { every, t } from '../i18n'
 import { MonthBars } from '../ui/charts'
-import { Failure, Icon, Loading, Screen } from '../ui/kit'
+import { columnsClass, Failure, Icon, Loading, Screen } from '../ui/kit'
 import { Spending } from './Spending'
 
 export function Habits() {
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview })
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
   if (overview.isPending) return <Loading />
-  if (overview.isError) return <Screen><Failure retry={() => void overview.refetch()} /></Screen>
+  if (overview.isError) return <Screen wide><Failure retry={() => void overview.refetch()} /></Screen>
   const o = overview.data
   const items = [...(pantry.data ?? [])].sort((a, b) => a.item.name.localeCompare(b.item.name, 'fr'))
   return (
-    <Screen>
+    <Screen wide>
       <h1>{o.averageBasketCents > 0 ? t.habits.summary(o.tripsPerMonth, o.averageBasketCents) : t.habits.title}</h1>
       <p className="-mt-3 text-text-muted">{o.receipts > 0 ? t.habits.since(o.since, o.receipts) : t.habits.empty}</p>
-      {o.receipts > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2>{t.habits.months}</h2>
-          <MonthBars months={o.months} />
-        </section>
-      )}
-      {o.spending.places.length > 0 && <Spending cents={o.spending.cents} places={o.spending.places} />}
+      <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+        {o.receipts > 0 && (
+          <section className="flex flex-col gap-3">
+            <h2>{t.habits.months}</h2>
+            <MonthBars months={o.months} />
+          </section>
+        )}
+        {o.spending.places.length > 0 && <Spending cents={o.spending.cents} places={o.spending.places} />}
+      </div>
       {items.length > 0 && (
         <section>
           <h2>{t.habits.families}</h2>
-          <ul>
+          <ul className={columnsClass}>
             {items.map((s) => (
               <li key={s.item.id} className="border-b border-border">
                 <Link to={`/habitudes/${s.item.id}`} className="flex min-h-13 items-center gap-3">

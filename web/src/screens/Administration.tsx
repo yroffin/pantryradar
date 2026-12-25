@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, type Scan, type ScanStep } from '../api/client'
 import { refreshWhile, useScans } from '../api/scans'
 import { t } from '../i18n'
-import { BackLink, Button, Failure, Icon, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, Column, Columns, columnsClass, Failure, Icon, Loading, Problem, Screen } from '../ui/kit'
 
 export function Administration() {
   const navigate = useNavigate()
@@ -20,61 +20,65 @@ export function Administration() {
   })
   if (me.isPending || scans.isPending) return <Loading />
   if (me.isError || scans.isError) {
-    return <Screen><Failure retry={() => { void me.refetch(); void scans.refetch() }} /></Screen>
+    return <Screen wide><Failure retry={() => { void me.refetch(); void scans.refetch() }} /></Screen>
   }
 
   const failed = imports.data?.failed.length ?? 0
   const running = scans.data.some((s) => s.status === 'running')
   const latest = scans.data[0]
   return (
-    <Screen>
-      <div className="flex flex-col gap-3">
-        <h1>{t.scans.title}</h1>
-        <p className="text-text-muted">{t.scans.text}</p>
-        {me.data.scanMaxDays > 0 && <p className="text-text-muted">{t.scans.limit(me.data.scanMaxDays)}</p>}
-      </div>
-      <section className="flex flex-col items-start gap-2">
-        {me.data.canScan ? (
-          <Button tone="quiet" disabled={start.isPending} onClick={() => start.mutate()}>{t.scans.start}</Button>
-        ) : (
-          <p>{t.scans.noMailbox}</p>
-        )}
-        <p role="status" className="empty:hidden">
-          {running ? t.scans.busy : latest && <span className="text-text-muted">{t.scans.latest(latest)}</span>}
-        </p>
-        <Problem show={start.isError && !alreadyRunning(start.error)} />
-        {failed > 0 && <p className="text-alert">{t.scans.unreadableMails(failed)}</p>}
-      </section>
-      <div className="border-t border-border">
-        <Link to="/administration/tickets" className="flex min-h-16 items-center gap-3 border-b border-border py-2">
-          <span className="flex-1">
-            <span className="block font-semibold">{t.receipts.link}</span>
-            <span className="block text-sm text-text-muted">{t.receipts.linkText}</span>
-          </span>
-          <Icon name="next" size={20} />
-        </Link>
-      </div>
-      {scans.data.length > 0 && (
-        <section>
-          <h2>{t.scans.history}</h2>
-          <ul>
-            {scans.data.map((s) => (
-              <li key={s.id} className="border-b border-border">
-                <Link to={`/administration/collectes/${s.id}`} className="flex min-h-16 items-center justify-between gap-3 py-2">
-                  <span>
-                    <span className="block font-semibold">{t.scans.date(s.startedAt)}</span>
-                    <span className="block text-sm text-text-muted">
-                      <Result scan={s} />
-                      {t.scans.outcome(s)}
+    <Screen wide>
+      <Columns>
+        <Column>
+          <div className="flex flex-col gap-3">
+            <h1>{t.scans.title}</h1>
+            <p className="text-text-muted">{t.scans.text}</p>
+            {me.data.scanMaxDays > 0 && <p className="text-text-muted">{t.scans.limit(me.data.scanMaxDays)}</p>}
+          </div>
+          <section className="flex flex-col items-start gap-2">
+            {me.data.canScan ? (
+              <Button tone="quiet" disabled={start.isPending} onClick={() => start.mutate()}>{t.scans.start}</Button>
+            ) : (
+              <p>{t.scans.noMailbox}</p>
+            )}
+            <p role="status" className="empty:hidden">
+              {running ? t.scans.busy : latest && <span className="text-text-muted">{t.scans.latest(latest)}</span>}
+            </p>
+            <Problem show={start.isError && !alreadyRunning(start.error)} />
+            {failed > 0 && <p className="text-alert">{t.scans.unreadableMails(failed)}</p>}
+          </section>
+          <div className="border-t border-border">
+            <Link to="/administration/tickets" className="flex min-h-16 items-center gap-3 border-b border-border py-2">
+              <span className="flex-1">
+                <span className="block font-semibold">{t.receipts.link}</span>
+                <span className="block text-sm text-text-muted">{t.receipts.linkText}</span>
+              </span>
+              <Icon name="next" size={20} />
+            </Link>
+          </div>
+        </Column>
+        {scans.data.length > 0 && (
+          <section>
+            <h2>{t.scans.history}</h2>
+            <ul className={columnsClass}>
+              {scans.data.map((s) => (
+                <li key={s.id} className="border-b border-border">
+                  <Link to={`/administration/collectes/${s.id}`} className="flex min-h-16 items-center justify-between gap-3 py-2">
+                    <span>
+                      <span className="block font-semibold">{t.scans.date(s.startedAt)}</span>
+                      <span className="block text-sm text-text-muted">
+                        <Result scan={s} />
+                        {t.scans.outcome(s)}
+                      </span>
                     </span>
-                  </span>
-                  <Icon name="next" size={20} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                    <Icon name="next" size={20} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Columns>
     </Screen>
   )
 }

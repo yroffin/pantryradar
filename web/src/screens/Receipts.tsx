@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
 import { useScans } from '../api/scans'
 import { dayWithYear, department, money, t } from '../i18n'
-import { BackLink, Button, ButtonLink, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, ButtonLink, Column, Columns, columnsClass, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
 import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
 
@@ -25,7 +25,7 @@ export function Receipts() {
   const [words, setWords] = useSearchWords()
   if (receipts.isPending || imports.isPending) return <Loading />
   if (receipts.isError || imports.isError) {
-    return <Screen><BackLink to="/administration" /><Failure retry={() => { void receipts.refetch(); void imports.refetch() }} /></Screen>
+    return <Screen wide><BackLink to="/administration" /><Failure retry={() => { void receipts.refetch(); void imports.refetch() }} /></Screen>
   }
   const all = receipts.data
   const oldest = all.at(-1)
@@ -33,22 +33,24 @@ export function Receipts() {
   const departments = spending(all)
   const picked = departments.find((d) => d.name === chosen)
   return (
-    <Screen>
+    <Screen wide>
       <BackLink to="/administration" />
       {oldest ? (
         <>
-          <div className="flex flex-col gap-3">
-            <h1>{t.receipts.title(all.length, counting.reduce((sum, r) => sum + r.totalCents, 0))}</h1>
-            <p className="text-text-muted">
-              {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
-            </p>
+          <div className="contents lg:flex lg:items-end lg:justify-between lg:gap-12">
+            <div className="flex flex-col gap-3">
+              <h1>{t.receipts.title(all.length, counting.reduce((sum, r) => sum + r.totalCents, 0))}</h1>
+              <p className="text-text-muted">
+                {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
+              </p>
+            </div>
+            <SearchField words={words} onChange={setWords} />
           </div>
-          <SearchField words={words} onChange={setWords} />
           {searchable(words) ? <FoundPurchases words={words} /> : (
             <>
               <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
                 <Rail receipts={all} department={picked?.name ?? ''} />
-                <label className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 lg:w-96">
                   {t.receipts.highlight}
                   <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
                     <option value="">{t.receipts.noDepartment}</option>
@@ -66,7 +68,7 @@ export function Receipts() {
               </section>
               <section>
                 <h2>{t.receipts.all}</h2>
-                <ul>
+                <ul className={columnsClass}>
                   {all.map((r) => (
                     <li key={r.number} className="border-b border-border">
                       <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
@@ -99,7 +101,7 @@ export function Receipts() {
       {imports.data.failed.length > 0 && !searchable(words) && (
         <section className="flex flex-col gap-1">
           <h2>{t.receipts.unreadable}</h2>
-          <ul>
+          <ul className={columnsClass}>
             {imports.data.failed.map((m) => <li key={m.id} className="border-b border-border py-3"><Mail mail={m} /></li>)}
           </ul>
         </section>
@@ -125,7 +127,7 @@ export function RereadAll() {
   // Someone, or the schedule, was faster: the sentence about the collection in progress tells it.
   const busy = start.error instanceof ClientResponseError && start.error.status === 409
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 lg:max-w-lg">
       {asking && !running ? (
         <>
           <p>{t.receipts.rereadAllText}</p>
@@ -196,49 +198,55 @@ export function ReceiptPage() {
   const receipt = useQuery({ queryKey: ['receipts', number], queryFn: () => api.receipt(number) })
   if (receipt.isPending) return <Loading />
   if (receipt.isError) {
-    return <Screen><BackLink to="/administration/tickets" /><Failure retry={() => void receipt.refetch()} /></Screen>
+    return <Screen wide><BackLink to="/administration/tickets" /><Failure retry={() => void receipt.refetch()} /></Screen>
   }
   const r = receipt.data
   return (
-    <Screen>
+    <Screen wide>
       <BackLink to="/administration/tickets" />
-      <h1>{t.receipts.one(r.purchasedAt)}</h1>
-      {r.invalidated && (
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold text-alert">{t.receipts.waiting}</p>
-          {r.problem && <p className="break-words">{t.receipts.problem(r.problem)}</p>}
-        </div>
-      )}
-      {!r.invalidated && r.problem && (
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold break-words text-alert">{t.receipts.problem(r.problem)}</p>
-          <p>{t.receipts.kept}</p>
-        </div>
-      )}
-      <Paper receipt={r} />
-      <section className="flex flex-col gap-2">
-        <h2>{t.receipts.check}</h2>
-        <p className="text-text-muted">{t.receipts.checkText}</p>
-        {r.text ? (
-          <pre tabIndex={0} aria-label={t.receipts.text} className="max-h-96 overflow-auto rounded-card bg-surface p-4 font-mono text-xs ring-1 ring-border ring-inset">{r.text}</pre>
-        ) : (
-          <p>{t.receipts.noText}</p>
-        )}
-        {r.hasPdf ? (
-          <Download path={`receipts/${encodeURIComponent(r.number)}/pdf`} name={`${r.number}.pdf`}>{t.receipts.pdf}</Download>
-        ) : (
-          <p>{t.receipts.noPdf}</p>
-        )}
-      </section>
-      <section className="flex flex-col gap-2">
-        <h2>{t.receipts.capture}</h2>
-        <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
-        <p>{t.receipts.source(r)}</p>
-        {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
-        <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
-        {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
-      </section>
-      <Invalidate key={String(r.invalidated && !r.problem)} receipt={r} />
+      <Columns>
+        <Column>
+          <h1>{t.receipts.one(r.purchasedAt)}</h1>
+          {r.invalidated && (
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold text-alert">{t.receipts.waiting}</p>
+              {r.problem && <p className="break-words">{t.receipts.problem(r.problem)}</p>}
+            </div>
+          )}
+          {!r.invalidated && r.problem && (
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold break-words text-alert">{t.receipts.problem(r.problem)}</p>
+              <p>{t.receipts.kept}</p>
+            </div>
+          )}
+          <Paper receipt={r} />
+        </Column>
+        <Column>
+          <section className="flex flex-col gap-2">
+            <h2>{t.receipts.check}</h2>
+            <p className="text-text-muted">{t.receipts.checkText}</p>
+            {r.text ? (
+              <pre tabIndex={0} aria-label={t.receipts.text} className="max-h-96 overflow-auto rounded-card bg-surface p-4 font-mono text-xs ring-1 ring-border ring-inset">{r.text}</pre>
+            ) : (
+              <p>{t.receipts.noText}</p>
+            )}
+            {r.hasPdf ? (
+              <Download path={`receipts/${encodeURIComponent(r.number)}/pdf`} name={`${r.number}.pdf`}>{t.receipts.pdf}</Download>
+            ) : (
+              <p>{t.receipts.noPdf}</p>
+            )}
+          </section>
+          <section className="flex flex-col gap-2">
+            <h2>{t.receipts.capture}</h2>
+            <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
+            <p>{t.receipts.source(r)}</p>
+            {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
+            <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
+            {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
+          </section>
+          <Invalidate key={String(r.invalidated && !r.problem)} receipt={r} />
+        </Column>
+      </Columns>
     </Screen>
   )
 }
@@ -298,7 +306,7 @@ function Invalidate({ receipt }: { receipt: ReceiptDetail }) {
     return <Button tone="plain" className="self-start" onClick={() => setAsking(true)}>{receipt.invalidated ? t.receipts.again : t.receipts.invalidate}</Button>
   }
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 lg:max-w-lg">
       <p>{t.receipts.confirmText}</p>
       <div className="grid grid-cols-2 gap-3">
         <Button autoFocus disabled={invalidate.isPending} onClick={() => invalidate.mutate(receipt.number)}>{t.receipts.confirm}</Button>

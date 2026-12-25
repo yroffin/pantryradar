@@ -25,9 +25,22 @@ export function Page({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh flex-col overflow-x-clip">{children}</div>
 }
 
-export function Screen({ children }: { children: ReactNode }) {
-  return <main className="dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-7 pb-[calc(3rem+env(safe-area-inset-bottom))]">{children}</main>
+/** One column, as on a phone. `wide`: from 1024 px, the whole window, that the screen shares out itself. */
+export function Screen({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return <main className={`${wide ? 'lg:max-w-480' : ''} dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-7 pb-[calc(3rem+env(safe-area-inset-bottom))]`}>{children}</main>
 }
+
+/** From 1024 px, what one does on the left, what one looks at on the right. Under it, as if it was not there. */
+export function Columns({ children }: { children: ReactNode }) {
+  return <div className="contents lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-x-12">{children}</div>
+}
+
+export function Column({ children }: { children: ReactNode }) {
+  return <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">{children}</div>
+}
+
+/** For a list: from 1024 px, as many columns as fit, read row by row. */
+export const columnsClass = 'lg:grid lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] lg:gap-x-8'
 
 /** With `previous`, it goes to the screen one comes from, and to `to` when there is none in the app. */
 export function BackLink({ to, previous = false }: { to: string; previous?: boolean }) {

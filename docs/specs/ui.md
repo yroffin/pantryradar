@@ -3,6 +3,22 @@
 One bar at the top leads to every screen. French, phone first, 390 px wide without side scroll.
 Only Plan du magasin needs a wider screen, to rearrange.
 
+- **Width**: under 1024 px, one column. From 1024 px, the content takes the whole window, up to 1920 px, then stays
+  centred. Sentences, buttons and fields do not stretch with it. Lists are in as many columns of 320 px at least as fit, read
+  row by row. The order of reading and of the keyboard is the one of the phone. Each screen shares the width out:
+  - Placard: the sentence and its buttons on one row, then the cards side by side, 256 px wide at least, with smaller jars (56 px
+    wide instead of 80);
+  - Liste: adding and copying on the left, the entries on the right;
+  - Habitudes: the months beside "Où part l'argent", then the families;
+  - Famille: the family, its actions, settings and products on the left; its purchases and price on the right;
+  - Ranger: the batch in two columns;
+  - Administration: the button and the outcome on the left, the last collections on the right;
+  - Tickets: the title beside the search, the rail over the whole width, then the list or the results;
+  - Ticket: the receipt as printed on the left; its text, PDF, source and mails on the right;
+  - Guide: the contents stay in view on the left; most drawings stand beside their text;
+  - Avant de commander, one label at a time in Ranger, Collecte and the sign-in stay in one narrow column. Plan always
+    takes the whole window.
+
 - **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought,
   with its price), "libellé" (as printed on the receipts).
 - **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,

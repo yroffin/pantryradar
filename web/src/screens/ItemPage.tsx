@@ -6,7 +6,7 @@ import { t } from '../i18n'
 import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
 import { HistoryChart } from '../ui/HistoryChart'
 import { Jar } from '../ui/Jar'
-import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, Column, Columns, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { chip, ProductChoice } from '../ui/ProductChoice'
 import { priceText, productShown, productToOrder } from './products'
 
@@ -22,36 +22,40 @@ export function ItemPage() {
     },
   })
   if (insight.isPending) return <Loading />
-  if (insight.isError) return <Screen><BackLink to="/habitudes" previous /><Failure retry={() => void insight.refetch()} /></Screen>
+  if (insight.isError) return <Screen wide><BackLink to="/habitudes" previous /><Failure retry={() => void insight.refetch()} /></Screen>
   const { shelf, trend, products, listed } = insight.data
   const jar = pantry.data?.find((s) => s.item.id === id)
   const toOrder = productToOrder(products, listed, chosen)
   return (
-    <Screen>
+    <Screen wide>
       <BackLink to="/habitudes" previous />
-      <div className="flex items-end gap-5">
-        <Jar shelf={shelf} size={92} />
-        <div className="flex flex-col gap-2 pb-1">
-          <p className="text-sm font-semibold text-text-muted">{t.item.level(jar && (jar.aisle || jar.department))}</p>
-          <h1>{shelf.item.name}</h1>
-          <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
-        </div>
-      </div>
-      {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
-      {toOrder && (
-        <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
-          <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
-        </ProductChoice>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
-        <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
-      </div>
-      <p role="status" className="-mt-3 text-text-muted empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
-      <Problem show={signal.isError} />
-      <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
-      {products.length > 0 && <Products products={products} />}
-      <History products={products} />
+      <Columns>
+        <Column>
+          <div className="flex items-end gap-5">
+            <Jar shelf={shelf} size={92} />
+            <div className="flex flex-col gap-2 pb-1">
+              <p className="text-sm font-semibold text-text-muted">{t.item.level(jar && (jar.aisle || jar.department))}</p>
+              <h1>{shelf.item.name}</h1>
+              <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
+            </div>
+          </div>
+          {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
+          {toOrder && (
+            <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
+              <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
+            </ProductChoice>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
+            <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
+          </div>
+          <p role="status" className="-mt-3 text-text-muted empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
+          <Problem show={signal.isError} />
+          <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
+          {products.length > 0 && <Products products={products} />}
+        </Column>
+        <Column><History products={products} /></Column>
+      </Columns>
     </Screen>
   )
 }

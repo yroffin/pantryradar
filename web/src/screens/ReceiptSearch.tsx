@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type FoundLabel, type FoundPlace } from '../api/client'
 import { dayWithYear, money, t } from '../i18n'
-import { Failure, fieldClass, Icon, Loading } from '../ui/kit'
+import { columnsClass, Failure, fieldClass, Icon, Loading } from '../ui/kit'
 
 /** The server refuses less than two letters or digits. */
 export const searchable = (words: string) => (words.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2
@@ -30,7 +30,7 @@ export function useSearchWords(): [string, (words: string) => void] {
 
 export function SearchField({ words, onChange }: { words: string; onChange: (words: string) => void }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className="flex flex-col gap-1 lg:w-96 lg:shrink-0">
       {t.receipts.search}
       <input type="search" autoComplete="off" className={fieldClass} placeholder={t.receipts.searchHint} value={words} onChange={(e) => onChange(e.target.value)} />
     </label>
@@ -63,7 +63,9 @@ export function FoundPurchases({ words }: { words: string }) {
       <p role="status" className="font-semibold">
         {found.data.length > 0 ? t.receipts.found(count, cents, jars) : t.receipts.foundNothing(asked)}
       </p>
-      {found.data.map((p) => <Place key={p.place + p.itemId} place={p} />)}
+      <div className={`contents lg:items-start lg:gap-y-6 ${columnsClass}`}>
+        {found.data.map((p) => <Place key={p.place + p.itemId} place={p} />)}
+      </div>
     </>
   )
 }

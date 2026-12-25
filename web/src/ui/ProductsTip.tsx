@@ -51,12 +51,12 @@ export function ProductsTip({ family, products }: { family: string; products: { 
   }
 
   return (
-    <div className="absolute top-11 left-1/2 -translate-x-1/2" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} onBlur={onBlur}>
+    <div className="absolute top-11 lg:top-6 left-1/2 -translate-x-1/2" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} onBlur={onBlur}>
       <button
         ref={button} type="button" popoverTarget={id} aria-label={t.pantry.followedIn(family, products.length)}
         className="flex size-11 items-center justify-center rounded-full" onClick={onClick} onFocus={onFocus}
       >
-        <span className="min-w-8 rounded-md bg-surface px-1.5 text-center font-semibold text-primary ring-2 ring-primary">{products.length}</span>
+        <span className="min-w-8 lg:min-w-6 lg:text-sm rounded-md bg-surface px-1.5 text-center font-semibold text-primary ring-2 ring-primary">{products.length}</span>
       </button>
       <div
         ref={tip} id={id} popover="auto" role="group" aria-label={t.pantry.followedIn(family, products.length)} tabIndex={-1} style={place}

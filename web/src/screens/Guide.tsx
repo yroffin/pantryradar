@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { FamilySketch, RhythmSketch, SpendingSketch, TripsSketch } from '../ui/HabitsSketch'
 import { Hierarchy } from '../ui/Hierarchy'
 import { Jar } from '../ui/Jar'
-import { ButtonLink, Screen } from '../ui/kit'
+import { ButtonLink, Column, Screen } from '../ui/kit'
 import { MapMoves, MapParts, MapZoom } from '../ui/MapSketch'
 import { CollectSketch, InvalidateSketch, RailSketch } from '../ui/ReceiptsSketch'
 import { chip } from '../ui/ProductChoice'
@@ -23,81 +23,122 @@ const jars = [
 export function Guide() {
   const g = t.guide
   return (
-    <Screen>
-      <div className="flex flex-col gap-3">
-        <h1>{g.title}</h1>
-        <p className="text-text-muted">{g.intro}</p>
+    <Screen wide>
+      <div className="contents lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-x-12">
+        <div className="contents lg:sticky lg:top-[calc(var(--header)+1.75rem)] lg:flex lg:flex-col lg:gap-6">
+          <div className="flex flex-col gap-3">
+            <h1>{g.title}</h1>
+            <p className="text-text-muted">{g.intro}</p>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {[g.data, g.sort, g.need, g.list, g.habits, g.plan, g.admin].map((part) => <li key={part.id}><a href={`#${part.id}`} className={chip}>{part.short}</a></li>)}
+          </ul>
+        </div>
+
+        <Column>
+          <Part part={g.data}>
+            <Beside><Hierarchy /><Terms terms={g.data.terms} /></Beside>
+          </Part>
+
+          <Part part={g.sort} to="/ranger">
+            <Steps steps={g.sort.steps} />
+            <p className="max-w-prose">{g.sort.after}</p>
+          </Part>
+
+          <Part part={g.need} to="/revue">
+            <ul className="grid max-w-lg grid-cols-3 gap-3">
+              {jars.map(({ shelf, text }) => (
+                <li key={shelf.item.id} className="flex flex-col items-center gap-2 text-center text-sm"><Jar shelf={shelf} size={64} />{text}</li>
+              ))}
+            </ul>
+            <p className="max-w-prose">{g.need.rhythm}</p>
+            <h3 className="font-semibold">{g.need.correct}</h3>
+            <Terms terms={g.need.answers} />
+          </Part>
+
+          <Part part={g.list} to="/liste">
+            <Steps steps={g.list.steps} />
+            <p className="max-w-prose">{g.list.after}</p>
+          </Part>
+
+          <Part part={g.habits} to="/habitudes">
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.habits.tripsTitle}</h3>
+                <p>{g.habits.tripsText}</p>
+              </div>
+              <TripsSketch />
+            </Beside>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.habits.spendingTitle}</h3>
+                <p>{g.habits.spendingText}</p>
+              </div>
+              <SpendingSketch />
+            </Beside>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.habits.rhythmTitle}</h3>
+                <p>{g.habits.rhythmText}</p>
+              </div>
+              <RhythmSketch />
+            </Beside>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.habits.pageTitle}</h3>
+                <p>{g.habits.pageText}</p>
+              </div>
+              <FamilySketch />
+            </Beside>
+          </Part>
+
+          <Part part={g.plan} to="/plan">
+            <div className="max-w-lg"><MapParts /></div>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.plan.zoomTitle}</h3>
+                <p>{g.plan.zoomText}</p>
+              </div>
+              <MapZoom />
+            </Beside>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.plan.movesTitle}</h3>
+                <p>{g.plan.movesText}</p>
+              </div>
+              <MapMoves />
+            </Beside>
+            <h3 className="font-semibold">{g.plan.moreTitle}</h3>
+            <Terms terms={g.plan.more} />
+          </Part>
+
+          <Part part={g.admin} to="/administration">
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.admin.collectTitle}</h3>
+                <p>{g.admin.collectText}</p>
+              </div>
+              <CollectSketch />
+            </Beside>
+            <p className="max-w-prose">{g.admin.after}</p>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.admin.railTitle}</h3>
+                <p>{g.admin.railText}</p>
+              </div>
+              <RailSketch />
+            </Beside>
+            <p className="max-w-prose">{g.admin.searchText}</p>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.admin.invalidateTitle}</h3>
+                <p>{g.admin.invalidateText}</p>
+              </div>
+              <InvalidateSketch />
+            </Beside>
+          </Part>
+        </Column>
       </div>
-      <ul className="flex flex-wrap gap-2">
-        {[g.data, g.sort, g.need, g.list, g.habits, g.plan, g.admin].map((part) => <li key={part.id}><a href={`#${part.id}`} className={chip}>{part.short}</a></li>)}
-      </ul>
-
-      <Part part={g.data}>
-        <Hierarchy />
-        <Terms terms={g.data.terms} />
-      </Part>
-
-      <Part part={g.sort} to="/ranger">
-        <Steps steps={g.sort.steps} />
-        <p>{g.sort.after}</p>
-      </Part>
-
-      <Part part={g.need} to="/revue">
-        <ul className="grid grid-cols-3 gap-3">
-          {jars.map(({ shelf, text }) => (
-            <li key={shelf.item.id} className="flex flex-col items-center gap-2 text-center text-sm"><Jar shelf={shelf} size={64} />{text}</li>
-          ))}
-        </ul>
-        <p>{g.need.rhythm}</p>
-        <h3 className="font-semibold">{g.need.correct}</h3>
-        <Terms terms={g.need.answers} />
-      </Part>
-
-      <Part part={g.list} to="/liste">
-        <Steps steps={g.list.steps} />
-        <p>{g.list.after}</p>
-      </Part>
-
-      <Part part={g.habits} to="/habitudes">
-        <h3 className="font-semibold">{g.habits.tripsTitle}</h3>
-        <p>{g.habits.tripsText}</p>
-        <TripsSketch />
-        <h3 className="font-semibold">{g.habits.spendingTitle}</h3>
-        <p>{g.habits.spendingText}</p>
-        <SpendingSketch />
-        <h3 className="font-semibold">{g.habits.rhythmTitle}</h3>
-        <p>{g.habits.rhythmText}</p>
-        <RhythmSketch />
-        <h3 className="font-semibold">{g.habits.pageTitle}</h3>
-        <p>{g.habits.pageText}</p>
-        <FamilySketch />
-      </Part>
-
-      <Part part={g.plan} to="/plan">
-        <MapParts />
-        <h3 className="font-semibold">{g.plan.zoomTitle}</h3>
-        <p>{g.plan.zoomText}</p>
-        <MapZoom />
-        <h3 className="font-semibold">{g.plan.movesTitle}</h3>
-        <p>{g.plan.movesText}</p>
-        <MapMoves />
-        <h3 className="font-semibold">{g.plan.moreTitle}</h3>
-        <Terms terms={g.plan.more} />
-      </Part>
-
-      <Part part={g.admin} to="/administration">
-        <h3 className="font-semibold">{g.admin.collectTitle}</h3>
-        <p>{g.admin.collectText}</p>
-        <CollectSketch />
-        <p>{g.admin.after}</p>
-        <h3 className="font-semibold">{g.admin.railTitle}</h3>
-        <p>{g.admin.railText}</p>
-        <RailSketch />
-        <p>{g.admin.searchText}</p>
-        <h3 className="font-semibold">{g.admin.invalidateTitle}</h3>
-        <p>{g.admin.invalidateText}</p>
-        <InvalidateSketch />
-      </Part>
     </Screen>
   )
 }
@@ -106,16 +147,21 @@ function Part({ part, to, children }: { part: { id: string; title: string; text:
   return (
     <section id={part.id} aria-labelledby={`${part.id}-title`} className="flex flex-col gap-4 border-t border-border pt-6">
       <h2 id={`${part.id}-title`} className="text-xl">{part.title}</h2>
-      <p>{part.text}</p>
+      <p className="max-w-prose">{part.text}</p>
       {children}
       {to && <ButtonLink tone="plain" to={to} className="self-start">{part.open}</ButtonLink>}
     </section>
   )
 }
 
+/** Two things side by side from 1024 px: what is told, and its drawing. */
+function Beside({ children }: { children: ReactNode }) {
+  return <div className="contents lg:grid lg:grid-cols-[repeat(2,minmax(0,32rem))] lg:items-start lg:gap-x-12">{children}</div>
+}
+
 function Terms({ terms }: { terms: { name: string; text: string }[] }) {
   return (
-    <dl className="flex flex-col gap-3">
+    <dl className="flex max-w-prose flex-col gap-3">
       {terms.map(({ name, text }) => (
         <div key={name}>
           <dt className="font-semibold">{name}</dt>
@@ -128,7 +174,7 @@ function Terms({ terms }: { terms: { name: string; text: string }[] }) {
 
 function Steps({ steps }: { steps: string[] }) {
   return (
-    <ol className="flex flex-col gap-3">
+    <ol className="flex max-w-prose flex-col gap-3">
       {steps.map((text, i) => (
         <li key={text} className="flex gap-3">
           <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-on-primary">{i + 1}</span>

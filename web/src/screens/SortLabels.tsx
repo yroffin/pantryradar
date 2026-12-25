@@ -3,7 +3,7 @@ import { useId, useRef, useState, type SyntheticEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type LabelUse, refusalOf } from '../api/client'
 import { t } from '../i18n'
-import { BackLink, Button, ButtonLink, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, ButtonLink, columnsClass, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { currentLabel, type Draft, fold, type Names, namesOf, nextBatch, stillWaiting } from './names'
 
 const shownSimilar = 6
@@ -113,7 +113,7 @@ export function SortLabels() {
   }
 
   return (
-    <Screen>
+    <Screen wide={inBatch}>
       <BackLink to="/" />
       <div>
         <h1 ref={title} tabIndex={-1} className="outline-none">{inBatch || current ? t.sort.title : t.sort.done}</h1>
@@ -121,7 +121,7 @@ export function SortLabels() {
       </div>
       <datalist id="families">{items.data?.map((i) => <option key={i.id} value={i.name} />)}</datalist>
       {inBatch && (
-        <ul className="border-t border-border">
+        <ul className="border-t border-border lg:grid lg:grid-cols-2 lg:gap-x-12">
           {rows.map((r) => (
             <Row
               key={r.label}
@@ -149,13 +149,13 @@ export function SortLabels() {
         </form>
       )}
       <div key="bar" className="sticky top-(--header) bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <div className="flex items-center justify-between gap-3 empty:hidden">
+        <div className="flex items-center justify-between gap-3 empty:hidden lg:justify-start">
           <p role="status" className="font-semibold empty:hidden">{done && (done.ignored ? t.sort.setAside : t.sort.sorted(done.labels.length))}</p>
           {done && <Button tone="quiet" disabled={busy} onClick={() => { forgetErrors(); undo.mutate(done) }}>{t.sort.undo}</Button>}
         </div>
         <Problem show={sort.isError || undo.isError || (sortAll.isError && !refused)} />
         <p role="alert" className="font-semibold break-words text-alert empty:hidden">{refused && t.sort.refused(refused.label, refused.reason)}</p>
-        {inBatch && <Button disabled={busy || ticked.length === 0 || !ticked.every((r) => complete(r.names))} onClick={submitBatch}>{t.sort.batch(ticked.length)}</Button>}
+        {inBatch && <Button className="lg:min-w-80 lg:self-start" disabled={busy || ticked.length === 0 || !ticked.every((r) => complete(r.names))} onClick={submitBatch}>{t.sort.batch(ticked.length)}</Button>}
         {current && names && (
           <div className="grid grid-cols-2 gap-3">
             <Button tone="plain" disabled={busy} onClick={() => ignore(current.label, 'single')}>{t.sort.ignore}</Button>
@@ -164,14 +164,14 @@ export function SortLabels() {
         )}
       </div>
       {(inBatch || current) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-start">
           <p className="text-text-muted">{t.sort.left(labels.data.length)}</p>
           {inBatch && <Button tone="quiet" onClick={() => setOneByOne(true)}>{t.sort.oneByOne}</Button>}
           {current && waiting.length > 0 && <Button tone="quiet" onClick={() => { setOneByOne(false); ask(null) }}>{t.sort.byBatch}</Button>}
         </div>
       )}
       {!inBatch && !current && <ButtonLink to="/" className="self-start">{t.menu.pantry}</ButtonLink>}
-      <Ignored onRedo={(label) => { setDone(null); ask(label) }} />
+      <Ignored inColumns={inBatch} onRedo={(label) => { setDone(null); ask(label) }} />
     </Screen>
   )
 }
@@ -254,7 +254,7 @@ function Fields({ names, onChange }: { names: Names; onChange: Change }) {
   )
 }
 
-function Ignored({ onRedo }: { onRedo: (label: string) => void }) {
+function Ignored({ inColumns, onRedo }: { inColumns: boolean; onRedo: (label: string) => void }) {
   const ignored = useQuery({ queryKey: ['ignored'], queryFn: api.ignoredLabels })
   const redo = useMutation({
     mutationFn: async (label: string) => {
@@ -266,7 +266,7 @@ function Ignored({ onRedo }: { onRedo: (label: string) => void }) {
   return (
     <section>
       <h2>{t.sort.ignored}</h2>
-      <ul className="mt-1">
+      <ul className={`mt-1 ${inColumns ? columnsClass : ''}`}>
         {ignored.data.map((label) => (
           <li key={label} className="flex items-center justify-between gap-3 border-b border-border">
             <span className="min-w-0 break-words text-text-muted">{label}</span>
