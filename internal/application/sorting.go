@@ -78,6 +78,16 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	slices.SortFunc(out, func(a, b Unsorted) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
 	})
+	// Two shops may sell one new product in two departments: a batch gives it one family.
+	families := map[string]string{}
+	for i, l := range out {
+		product := domain.Fold(l.Product)
+		if family, twin := families[product]; twin {
+			out[i].Family = family
+		} else if l.Product != "" && l.Family != "" {
+			families[product] = l.Family
+		}
+	}
 	return out, nil
 }
 
@@ -111,17 +121,14 @@ func (u *Sorting) Assign(ctx context.Context, label, productName, itemName strin
 	return product, err
 }
 
-// maxBatch is the most labels sorted at once.
-const maxBatch = 50
-
 // LabelNames is a label with the names chosen for it.
 type LabelNames struct{ Label, Product, Family string }
 
 // AssignAll sorts labels at once, all or nothing. Unlike Assign, it never corrects an earlier
 // choice. A refusal is a LabelError.
 func (u *Sorting) AssignAll(ctx context.Context, batch []LabelNames) error {
-	if len(batch) == 0 || len(batch) > maxBatch {
-		return domain.Invalid("between 1 and 50 labels are sorted at once")
+	if len(batch) == 0 {
+		return domain.Invalid("no label to sort")
 	}
 	placements, err := u.place(ctx, batch)
 	if err != nil {

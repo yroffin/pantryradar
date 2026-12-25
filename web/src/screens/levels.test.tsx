@@ -53,6 +53,12 @@ describe('the levels', () => {
     expect(sorting(['RIZ', 'RIZ LG'])).toEqual(['label: RIZ', ...row, 'label: RIZ LG', ...row, 'label: Libellés ignorés'])
     expect(sorting(['RIZ'])).toEqual(['label: RIZ', ...row, 'label: Libellés ignorés'])
   })
+  it('Ranger: tells the word to check on its row, ticked like the others', () => {
+    const html = shown(<SortLabels />, [[['labels'], [label('RIZ'), { ...label('RIZ LG.'), toCheck: ['lg'] }]], [['items'], []], [['products'], []], [['ignored'], []]])
+    expect(html.match(/À vérifier, peut-être abrégé : lg/g)).toHaveLength(1)
+    expect(html.indexOf('RIZ LG.')).toBeLessThan(html.indexOf('>RIZ<'))
+    expect(html.match(/checked=""/g)).toHaveLength(2)
+  })
   it('Habitudes: marks the aisles and what they unfold', () => {
     const place = (name: string) => ({ name, cents: 100, families: [{ itemId: 'i', name: 'lait', cents: 50 }], unsortedCents: 30, ignoredCents: 20 })
     const inside = ['family: lait', 'label: Libellés à ranger', 'label: Libellés ignorés']

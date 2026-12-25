@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -296,10 +297,48 @@ func TestARefusedRowRefusesTheBatch(t *testing.T) {
 	}
 	h := newHouse(10, receipt(1, "A"))
 	var invalid domain.InvalidError
-	for _, n := range []int{0, 51} {
-		if err := h.sorting.AssignAll(ctx, make([]LabelNames, n)); !errors.As(err, &invalid) {
-			t.Errorf("%d labels: got %v", n, err)
+	if err := h.sorting.AssignAll(ctx, nil); !errors.As(err, &invalid) {
+		t.Errorf("no label: got %v", err)
+	}
+}
+
+func TestABatchHasNoLimit(t *testing.T) {
+	var labels []string
+	var batch []LabelNames
+	for i := range 200 {
+		label := fmt.Sprintf("ARTICLE %d", i)
+		labels = append(labels, label)
+		batch = append(batch, LabelNames{label, fmt.Sprintf("article %d", i), "divers"})
+	}
+	h := newHouse(10, receipt(1, labels...))
+	must(t, h.sorting.AssignAll(ctx, batch))
+	if len(h.labels) != 200 || len(h.products) != 200 || len(h.items) != 1 {
+		t.Fatalf("got %d labels, %d products, %d items", len(h.labels), len(h.products), len(h.items))
+	}
+	must(t, h.sorting.Forget(ctx, labels))
+	if len(h.labels) != 0 || len(h.products) != 0 || len(h.items) != 0 {
+		t.Errorf("left %d labels, %d products, %d items", len(h.labels), len(h.products), len(h.items))
+	}
+}
+
+// Two labels of one new product, from two departments, must not refuse the batch as suggested.
+func TestANewProductIsSuggestedOneFamily(t *testing.T) {
+	first, second := receipt(1, "BEURRE DOUX", "BEURRE DOUX"), receipt(2, "Beurre doux")
+	first.Lines[0].Department, first.Lines[1].Department = "CREMERIE", "CREMERIE"
+	second.Lines[0].Department = "FRAIS"
+	h := newHouse(10, first, second)
+	unsorted, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	var batch []LabelNames
+	for _, l := range unsorted {
+		if l.Family != "cremerie" { // the one of the most bought
+			t.Errorf("%s: got %q", l.Label, l.Family)
 		}
+		batch = append(batch, LabelNames{l.Label, l.Product, l.Family})
+	}
+	must(t, h.sorting.AssignAll(ctx, batch))
+	if len(h.labels) != 2 || len(h.products) != 1 {
+		t.Errorf("got %v, %v", h.labels, h.products)
 	}
 }
 

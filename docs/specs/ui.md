@@ -88,10 +88,10 @@ Only Plan du magasin needs a wider screen, to rearrange.
     détail" unfolds the same as a list, newest first;
   - they load when the screen opens, their place kept. If they cannot, a sentence says so and the list
     stays.
-- **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
-  batch of the ten most bought at most. Each row shows the label and its shops, then the product and the family
-  suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button sorts the ticked rows, then the
-  next batch follows. An unticked row is in no more batch until the screen is left. A refresh keeps
+- **Ranger** (`/ranger`): with two ready labels or more (both names suggested), a batch of all of them,
+  ticked: those with a word to check first, told on their row, then the others, the most bought first. Each row shows the label and its shops, then the product and the family
+  suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button, always in
+  sight, sorts all the ticked rows at once. An unticked row is in no more batch until the screen is left. A refresh keeps
   the rows, ticks and corrections; only what was sorted meanwhile leaves.
   Otherwise, by choice, or for the label "Refaire" asks for, one label at a time, with its product and
   family already filled in: one tap sorts it. After each tap, "Annuler" sends its labels back.

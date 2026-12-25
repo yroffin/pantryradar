@@ -200,6 +200,7 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
           <span className="block text-sm text-text-muted">{t.sort.seenAt(use.retailers)}</span>
           <Proposal level="product" title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
           <Proposal level="family" title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
+          {!open && names.toCheck.length > 0 && <span className="mt-1 block text-sm font-semibold break-words text-alert">{t.sort.toCheck(names.toCheck)}</span>}
         </button>
       </div>
       {open && (

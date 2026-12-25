@@ -116,11 +116,12 @@
 ## Labels
 - A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
 - Unsorted labels are listed with their department, their retailers and number of purchases, the most
-  bought first, and with the names suggested for them.
+  bought first, and with the names suggested for them. Labels suggested the same new product are suggested
+  the same family, the one of the most bought.
 - A label printed by two shops is one label, linked to one product.
 - Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
   the case and accents, or created. A product already there keeps its family.
-- `POST /labels/batch` sorts 50 labels at most, all or nothing. A refusal names the label and the
+- `POST /labels/batch` sorts any number of labels at once, all or nothing. A refusal names the label and the
   reason: never printed, already sorted or ignored, name empty or too long, new product given two
   families. It never replaces an earlier choice.
 - `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
