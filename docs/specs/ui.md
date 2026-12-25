@@ -3,6 +3,8 @@
 One bar at the top leads to every screen. French, phone first, 390 px wide without side scroll.
 Only Plan du magasin needs a wider screen, to rearrange.
 
+- **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought,
+  with its price), "libellé" (as printed on the receipts).
 - **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
   whatever the system asks for. A button of the bar switches to light and back; this browser remembers
   it, also after a sign-out. The bar of the browser follows. The font and every colour of both themes are in
@@ -19,7 +21,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
   without the server.
   - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Chercher les tickets"
     (the screen Administration) and "Tous les tickets" (Tickets). The entry of the current screen is marked,
-    also from Produit, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
+    also from Famille, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
   - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
     "Se déconnecter". It closes the same way.
   - Signed out: the icon, the title, the theme and "Se connecter", which does the same as the button of the page.
@@ -31,22 +33,24 @@ Only Plan du magasin needs a wider screen, to rearrange.
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap
   on it, the mouse over it or the keyboard focus opens a tip with their names, the usual one first. One
   tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens
-  Produit.
+  Famille.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
   "J'en ai encore". A card leaves once its answer is saved. With two products or more, "Produit à
   recommander", under the card, selects the one to take, the usual one at first; the card is then
   smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
-- **Habitudes** (`/habitudes`): overview, then every item. "Où part l'argent" (insights.md) gives the total, a bar
+- **Habitudes** (`/habitudes`): overview, then every family with its rhythm. "Où part l'argent" (insights.md) gives the total, a bar
   for each of the five largest places, then the others in one line, "Autres rayons", with their number and sum, which
-  unfolds them. A place unfolds its families, the largest first, each a link to Produit, then "À ranger", a link to
-  Ranger, and "Ignorés". Several can be open at once.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months and price of
-  one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
+  unfolds them. A place unfolds its families, the largest first, each a link to Famille, then "Libellés à ranger", a link to
+  Ranger, and "Libellés ignorés". Several can be open at once.
+- **Famille** (`/habitudes/:id`), from the family down: that it is a family, with its aisle, else its department, as in
+  Placard; its name, rhythm, trend, signals, kind, name to change and duration; its products with their labels; then
+  the purchases of 12 months and the price of one product. "Retour" goes to the screen one comes from, else to Habitudes.
+  With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
   item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
   product, or one of them, back to Ranger, which opens on it. Under each label, a line per shop gives its
-  purchases and opens its last receipt. "Produit affiché", above
+  purchases and opens its last receipt. "Achats et prix du produit", above
   the purchases and the price, selects the product both are about, the usual one at first, whatever the
   list asks for; it changes nothing else. With a single product, its name stands there. Its two charts:
   - purchases: a bar per shopping day, at its date, as high as its quantity, from zero. Without any in 12
@@ -74,14 +78,14 @@ Only Plan du magasin needs a wider screen, to rearrange.
 - **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.
   - The shop: aisles in columns, each with its name and its number of families at its top, then its families, by
     name. The products stand on shelves as the jars of Placard, in the same colour, the name of the family then
-    theirs under them. The jars are always full: the map does not tell the stock. Families that left the habits
+    theirs under them, and a dashed line around each family. The jars are always full: the map does not tell the stock. Families that left the habits
     are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
   - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
     "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
   - From afar, only aisles and crates have their name, in full and never over a jar; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
-    What is selected shows its family and its aisle, with a link to Produit.
+    What is selected shows its family and its aisle, with a link to Famille.
   - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
     there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
     to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
@@ -100,7 +104,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
 - **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of
   the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
   characters. The results take the place of what follows, and stay when coming back from one of them
-  with the browser: number of purchases and total, then a block per jar, a link to Produit; one for the labels
+  with the browser: number of purchases and total, then a block per jar, a link to Famille; one for the labels
   to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, with
   their shop, which open their receipt. An invalidated one is crossed out. Without search:
   - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its

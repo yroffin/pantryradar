@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { Link } from 'react-router'
+import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { t } from '../i18n'
 
 type Tone = 'primary' | 'plain' | 'quiet'
@@ -29,9 +29,18 @@ export function Screen({ children }: { children: ReactNode }) {
   return <main className="dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-7 pb-[calc(3rem+env(safe-area-inset-bottom))]">{children}</main>
 }
 
-export function BackLink({ to }: { to: string }) {
+/** With `previous`, it goes to the screen one comes from, and to `to` when there is none in the app. */
+export function BackLink({ to, previous = false }: { to: string; previous?: boolean }) {
+  const navigate = useNavigate()
+  const { key } = useLocation()
+  const goBack = (event: MouseEvent) => {
+    // The first address opened has this key. A new tab must still get a link.
+    if (!previous || key === 'default' || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    void navigate(-1)
+  }
   return (
-    <Link to={to} className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start font-semibold text-primary">
+    <Link to={to} onClick={goBack} className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start font-semibold text-primary">
       <Icon name="back" /> {t.back}
     </Link>
   )

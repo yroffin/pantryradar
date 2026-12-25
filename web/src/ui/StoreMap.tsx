@@ -85,6 +85,8 @@ const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
   const rows = [...new Set([0, ...bay.lids.map((lid) => lid.y)])]
   return (
     <div title={name} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
+      {/* From afar, it goes down with the jars, clear of the name of the aisle. */}
+      <span className="absolute inset-x-0 top-(--drop) bottom-0 rounded-xl border-2 border-dashed border-text-muted/50 group-data-[level=far]/map:border-4" />
       {rows.map((y) => (
         <span key={y} style={{ top: y + jarRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:text-lg group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:text-sm group-data-[level=near]/map:leading-none">
           <span className="line-clamp-2 break-words">{name}</span>

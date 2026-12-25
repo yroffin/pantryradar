@@ -13,6 +13,7 @@ import { priceText, productShown, productToOrder } from './products'
 export function ItemPage() {
   const { id = '' } = useParams()
   const insight = useQuery({ queryKey: ['insight', id], queryFn: () => api.insight(id) })
+  const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
   const [chosen, setChosen] = useState('')
   const signal = useMutation({
     mutationFn: async ({ kind, product }: { kind: Signal; product?: string | undefined }) => {
@@ -21,15 +22,17 @@ export function ItemPage() {
     },
   })
   if (insight.isPending) return <Loading />
-  if (insight.isError) return <Screen><BackLink to="/habitudes" /><Failure retry={() => void insight.refetch()} /></Screen>
+  if (insight.isError) return <Screen><BackLink to="/habitudes" previous /><Failure retry={() => void insight.refetch()} /></Screen>
   const { shelf, trend, products, listed } = insight.data
+  const jar = pantry.data?.find((s) => s.item.id === id)
   const toOrder = productToOrder(products, listed, chosen)
   return (
     <Screen>
-      <BackLink to="/" />
+      <BackLink to="/habitudes" previous />
       <div className="flex items-end gap-5">
         <Jar shelf={shelf} size={92} />
         <div className="flex flex-col gap-2 pb-1">
+          <p className="text-sm font-semibold text-text-muted">{t.item.level(jar && (jar.aisle || jar.department))}</p>
           <h1>{shelf.item.name}</h1>
           <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
         </div>
@@ -46,9 +49,9 @@ export function ItemPage() {
       </div>
       <p role="status" className="-mt-3 text-text-muted empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
       <Problem show={signal.isError} />
-      <History products={products} />
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
       {products.length > 0 && <Products products={products} />}
+      <History products={products} />
     </Screen>
   )
 }
@@ -65,7 +68,10 @@ function History({ products }: { products: ProductInsight[] }) {
           <legend className="mb-2 text-lg font-semibold">{t.item.productShown}</legend>
         </ProductChoice>
       ) : (
-        <p className="text-text-muted">{shown.name}</p>
+        <div>
+          <h2>{t.item.productShown}</h2>
+          <p className="text-text-muted">{shown.name}</p>
+        </div>
       )}
       {/* Keyed: the day selected on a chart belongs to one product. */}
       <Purchases key={`purchases ${shown.id}`} product={shown} />
@@ -125,7 +131,8 @@ function Products({ products }: { products: ProductInsight[] }) {
               <span className="min-w-0 font-semibold break-words">{p.name}</span>
               {button(p.name, p.labels)}
             </div>
-            <ul className="text-text-muted">
+            <p className="text-sm text-text-muted">{t.item.labels}</p>
+            <ul className="pl-4 text-text-muted">
               {p.labels.map((l) => (
                 <li key={l}>
                   <div className="flex items-center justify-between gap-3">

@@ -11,7 +11,7 @@ const letters = (n: number) => [...'ABCDEFG'].slice(0, n).map((name, i) => place
 
 describe('where the money goes', () => {
   it('gives the total', () => {
-    expect(shown([place('EPICERIE', 1200), place('', 800)])).toContain('20 € au total')
+    expect(shown([place('EPICERIE', 1200), place('', 800)])).toContain('20 € au total, par rayon puis par famille')
   })
   it('shows five places, without a line for the others', () => {
     const html = shown(letters(5))
@@ -26,12 +26,12 @@ describe('where the money goes', () => {
   })
   it('unfolds a place: its families, then what is to sort and what is ignored', () => {
     const html = shown([place('EPICERIE', 6000, { families: [{ itemId: 'i1', name: 'café', cents: 4000 }], unsortedCents: 1500, ignoredCents: 500 })])
-    expect(html).toMatch(/<summary.*Epicerie.*60 €.*<\/summary>.*café.*40 €.*À ranger.*15 €.*Ignorés.*5 €/)
+    expect(html).toMatch(/<summary.*Epicerie.*60 €.*<\/summary>.*café.*40 €.*Libellés à ranger.*15 €.*Libellés ignorés.*5 €/)
     expect([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(['/habitudes/i1', '/ranger'])
   })
   it('does not name what there is not', () => {
     const html = shown([place('', 100)])
     expect(html).toContain('Sans rayon')
-    expect(html).not.toMatch(/À ranger|Ignorés/)
+    expect(html).not.toMatch(/Libellés/)
   })
 })

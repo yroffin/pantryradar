@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { api, pb } from '../api/client'
-import { duration, t } from '../i18n'
+import { api } from '../api/client'
+import { every, t } from '../i18n'
 import { MonthBars } from '../ui/charts'
-import { Button, Failure, Icon, Loading, Screen } from '../ui/kit'
+import { Failure, Icon, Loading, Screen } from '../ui/kit'
 import { Spending } from './Spending'
 
 export function Habits() {
@@ -26,13 +26,13 @@ export function Habits() {
       {o.spending.places.length > 0 && <Spending cents={o.spending.cents} places={o.spending.places} />}
       {items.length > 0 && (
         <section>
-          <h2>{t.habits.products}</h2>
+          <h2>{t.habits.families}</h2>
           <ul>
             {items.map((s) => (
               <li key={s.item.id} className="border-b border-border">
                 <Link to={`/habitudes/${s.item.id}`} className="flex min-h-13 items-center gap-3">
                   <span className="flex-1 font-semibold">{s.item.name}</span>
-                  <span className="text-text-muted">{s.unitDays > 0 ? duration(s.unitDays) : ''}</span>
+                  <span className="text-right text-text-muted">{s.unitDays > 0 ? every(s.unitDays) : ''}</span>
                   <Icon name="next" size={18} />
                 </Link>
               </li>
@@ -40,7 +40,6 @@ export function Habits() {
           </ul>
         </section>
       )}
-      <Button tone="quiet" className="self-start" onClick={() => pb.authStore.clear()}>{t.habits.logout}</Button>
     </Screen>
   )
 }

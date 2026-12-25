@@ -49,6 +49,13 @@ export function duration(days: number): string {
   return `${Math.round(n / 30)} mois`
 }
 
+/** How often: tous les 5 jours, toutes les 3 semaines. */
+export function every(days: number): string {
+  const time = duration(days)
+  if (time === '1 jour') return 'tous les jours'
+  return `${time.endsWith('semaines') ? 'toutes' : 'tous'} les ${time}`
+}
+
 /** Names listed as in speech: a, b et c. */
 export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)
 
@@ -82,7 +89,7 @@ export const t = {
       more > 0
         ? `${names.join(', ')} et ${plural(more, 'autre', 'autres')}`
         : enumerate(names),
-    review: (n: number) => `Vérifier ${plural(n, 'produit', 'produits')}`,
+    review: (n: number) => `Vérifier ${plural(n, 'famille', 'familles')}`,
     sort: (n: number) => `Ranger ${plural(n, 'libellé', 'libellés')} de ticket`,
     noDepartment: 'Sans rayon',
     noRhythm: 'rythme inconnu',
@@ -316,14 +323,14 @@ export const t = {
   review: {
     title: 'Avant de commander',
     progress: (n: number, total: number) => `${n} sur ${total}`,
-    rhythm: (days: number) => `Il en faut tous les ${duration(days)} environ.`,
+    rhythm: (days: number) => `Il en faut ${every(days)} environ.`,
     last: (iso: string) => `Dernier achat le ${day(iso)}.`,
     always: 'Vous en prenez à chaque fois.',
     ranOut: 'Vous avez signalé qu’il n’y en a plus.',
     take: 'J’en prends',
     keep: 'J’en ai encore',
     done: 'C’est vérifié',
-    added: (n: number) => (n === 0 ? 'Aucun produit ajouté à la liste.' : `${plural(n, 'produit ajouté', 'produits ajoutés')} à la liste.`),
+    added: (n: number) => (n === 0 ? 'Aucune famille ajoutée à la liste.' : `${plural(n, 'famille ajoutée', 'familles ajoutées')} à la liste.`),
     seeList: 'Voir la liste',
     nothing: 'Rien à vérifier aujourd’hui.',
   },
@@ -344,16 +351,17 @@ export const t = {
     since: (iso: string, n: number) => `D’après ${plural(n, 'ticket', 'tickets')} depuis le ${dayWithYear(iso)}.`,
     months: 'Dépenses par mois',
     spending: 'Où part l’argent, sur 90 jours',
-    total: (cents: number) => `${about(cents)} au total`,
+    total: (cents: number) => `${about(cents)} au total, par rayon puis par famille`,
     otherPlaces: (n: number) => (n < 2 ? 'Autre rayon' : `Autres rayons (${n})`),
-    unsorted: 'À ranger',
-    ignored: 'Ignorés',
-    products: 'Vos produits',
+    unsorted: 'Libellés à ranger',
+    ignored: 'Libellés ignorés',
+    families: 'Vos familles de produits',
     empty: 'Les habitudes apparaîtront avec les premiers tickets.',
-    logout: 'Se déconnecter',
   },
   item: {
-    rhythm: (days: number) => `Il en faut tous les ${duration(days)} environ`,
+    /** Above the name of the family. The place is not known at first. */
+    level: (place: string | undefined) => place === undefined ? 'Famille' : place === '' ? 'Famille sans rayon' : `Famille du rayon ${department(place)}`,
+    rhythm: (days: number) => `Il en faut ${every(days)} environ`,
     unknown: 'Pas encore assez d’achats pour connaître le rythme',
     faster: 'Le rythme s’accélère depuis quelques achats.',
     slower: 'Le rythme ralentit depuis quelques achats.',
@@ -381,14 +389,15 @@ export const t = {
     toOrder: 'Produit à recommander',
     ranOut: 'Il n’y en a plus',
     elsewhere: 'Acheté ailleurs',
-    kind: 'Quand le proposer',
+    kind: 'Quand proposer cette famille',
     kinds: { cyclic: 'Quand il en manque', always: 'À chaque fois', occasional: 'Jamais' },
-    name: 'Nom',
+    name: 'Nom de la famille',
     manualDays: 'Durée du produit habituel, en jours',
     save: 'Enregistrer',
     saved: 'Enregistré',
-    products: 'Produits suivis',
-    productShown: 'Produit affiché',
+    products: 'Produits de cette famille',
+    labels: 'Libellés sur vos tickets :',
+    productShown: 'Achats et prix du produit',
     source: (s: LabelSource) => `${t.receipts.retailers[s.retailer]}, ${plural(s.count, 'achat', 'achats')}, dernier ticket le ${dayWithYear(s.at)}`,
     redoText: '« Refaire » renvoie les libellés au rangement. Vos tickets ne changent pas.',
   },
