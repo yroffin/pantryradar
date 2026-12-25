@@ -2,21 +2,21 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
+import { api, type MailTrace, type PlacedReceipt, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
 import { useScans } from '../api/scans'
 import { dayWithYear, department, money, t } from '../i18n'
 import { Levelled } from '../ui/Level'
 import { BackLink, Button, ButtonLink, Column, Columns, columnsClass, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
-import { shopKey, shops } from '../ui/Shop'
+import { shopKey, ShopMark, shops, WayOf } from '../ui/Shop'
 import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
 import { byReason, detailsOf } from './unread'
 
-/** What each department cost, on the receipts that count, by name. */
-export function spending(receipts: Receipt[]): { name: string; cents: number }[] {
+/** What each place cost, on the receipts that count, by name. */
+export function spending(receipts: PlacedReceipt[]): { name: string; cents: number }[] {
   const totals = new Map<string, number>()
   for (const r of receipts) {
-    for (const d of r.departments) totals.set(d.name, (totals.get(d.name) ?? 0) + (r.invalidated ? 0 : d.cents))
+    for (const p of r.places) totals.set(p.name, (totals.get(p.name) ?? 0) + (r.invalidated ? 0 : p.cents))
   }
   return [...totals].map(([name, cents]) => ({ name, cents })).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 }
@@ -38,8 +38,9 @@ export function Receipts() {
   const failed = imports.data.failed.filter(ofShop)
   const oldest = all.at(-1)
   const counting = all.filter((r) => !r.invalidated)
-  const departments = spending(all)
-  const picked = departments.find((d) => d.name === chosen)
+  const places = spending(all)
+  // What has no place has an empty name, which is not a choice.
+  const picked = chosen ? places.find((p) => p.name === chosen) : undefined
   return (
     <Screen wide>
       <BackLink to="/administration" />
@@ -58,12 +59,12 @@ export function Receipts() {
           {searchable(words) ? <FoundPurchases words={words} /> : (
             <>
               <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
-                <Rail receipts={all} department={picked?.name ?? ''} />
+                <Rail receipts={all} place={picked?.name ?? ''} />
                 <label className="flex flex-col gap-1 lg:w-96">
                   <Levelled level="aisle">{t.receipts.highlight}</Levelled>
                   <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
                     <option value="">{t.receipts.noDepartment}</option>
-                    {departments.filter((d) => d.name).map((d) => <option key={d.name} value={d.name}>{department(d.name)}</option>)}
+                    {places.filter((p) => p.name).map((p) => <option key={p.name} value={p.name}>{department(p.name)}</option>)}
                   </select>
                 </label>
                 <p role="status" className="empty:hidden">
@@ -81,12 +82,16 @@ export function Receipts() {
                   {all.map((r) => (
                     <li key={r.number} className="border-b border-border">
                       <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
-                        <span className="flex-1">
+                        <ShopMark from={r} />
+                        <span className="min-w-0 flex-1">
                           <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
-                          <span className="block text-sm text-text-muted">
-                            {t.receipts.shop(r)}, {t.receipts.lines(r.lineCount)}
-                            {r.invalidated && <span className="font-semibold text-alert">, {t.receipts.invalidated}</span>}
-                            {r.problem && !r.invalidated && <span className="font-semibold text-alert">, {t.receipts.notReread}</span>}
+                          <span className="flex items-start gap-1.5 text-sm text-text-muted">
+                            <WayOf channel={r.channel} unseen />
+                            <span className="min-w-0">
+                              {t.receipts.shop(r)}, {t.receipts.lines(r.lineCount)}
+                              {r.invalidated && <span className="font-semibold text-alert">, {t.receipts.invalidated}</span>}
+                              {r.problem && !r.invalidated && <span className="font-semibold text-alert">, {t.receipts.notReread}</span>}
+                            </span>
                           </span>
                         </span>
                         <span className={`tabular-nums ${r.invalidated ? 'text-text-muted line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>

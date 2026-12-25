@@ -28,7 +28,7 @@ describe('reading every receipt again', () => {
   it('tells why a valid receipt could not be read again', () => {
     const receipt: ReceiptDetail = {
       number: 'r-1', purchasedAt: '2026-12-01T10:00:00Z', store: '0002', retailer: 'carrefour', banner: 'market', channel: 'forwarded', totalCents: 1,
-      lineCount: 0, pieces: 0, invalidated: false, problem: 'unknown line', departments: [], lines: [], text: '', hasPdf: false, readerVersion: 4, readAt: '', mails: [],
+      lineCount: 0, pieces: 0, invalidated: false, problem: 'unknown line', lines: [], text: '', hasPdf: false, readerVersion: 4, readAt: '', mails: [],
     }
     const client = new QueryClient()
     client.setQueryData(['receipts', 'r-1'], receipt)

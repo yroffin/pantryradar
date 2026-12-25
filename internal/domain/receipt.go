@@ -103,27 +103,6 @@ func (l Line) UnitPriceCents() int {
 	return (l.AmountCents + l.Quantity/2) / l.Quantity
 }
 
-// DepartmentAmount is what a receipt says was spent in a department.
-type DepartmentAmount struct {
-	Department  string
-	AmountCents int
-}
-
-// Departments adds up the lines of each department, in printed order.
-func (r Receipt) Departments() []DepartmentAmount {
-	out, index := []DepartmentAmount{}, map[string]int{}
-	for _, l := range r.Lines {
-		i, seen := index[l.Department]
-		if !seen {
-			i = len(out)
-			index[l.Department] = i
-			out = append(out, DepartmentAmount{Department: l.Department})
-		}
-		out[i].AmountCents += l.AmountCents
-	}
-	return out
-}
-
 // Pieces is the number of articles.
 func (r Receipt) Pieces() int {
 	n := 0

@@ -135,7 +135,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Import:    importer,
 		Collect:   collect,
 		Upload:    application.NewUpload(collect, labels),
-		Archive:   application.NewArchive(receipts, imports),
+		Archive:   application.NewArchive(receipts, imports, purchases, items, aisles, now),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items, Products: products, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
@@ -205,7 +205,7 @@ func TestBatchAnswers(t *testing.T) {
 
 func TestReceiptAnswers(t *testing.T) {
 	const at = "/api/placard/receipts"
-	run(t, ann, "GET", at, http.StatusOK, `"number":"1"`, `"totalCents":265`, `"departments":[{"name":"","cents":265}]`, `"invalidated":false`,
+	run(t, ann, "GET", at, http.StatusOK, `"number":"1"`, `"totalCents":265`, `"places":[{"name":"","cents":265}]`, `"invalidated":false`,
 		`"retailer":"carrefour"`, `"banner":"market"`, `"channel":"forwarded"`)
 	// No mail, text nor PDF: it opens all the same.
 	run(t, ann, "GET", at+"/1", http.StatusOK, `"banner":"market"`, `"label":"BEURRE"`, `"unitPriceCents":265`, `"hasPdf":false`, `"text":""`, `"mails":[]`, `"readAt":""`)

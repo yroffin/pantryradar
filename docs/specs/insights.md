@@ -6,7 +6,7 @@
 - A place is where the jar of a family stands (pantry.md): its aisle, else its usual department, else "Sans
   rayon". All the purchases of the family count there, whatever the department printed. A label to sort, or
   ignored, has no family: it counts in the aisle named like the department printed, else in this department,
-  and is told apart. Names that differ by case or accents only are one place.
+  and is told apart. Names that differ by case or accents only are one place. Tickets uses the same places.
 - Every line of the receipts of the period counts once: the places add up to the total, and what is in a
   place adds up to its amount. `GET /overview` gives them all (`spending`), the largest first.
 - Spending of the last 6 calendar months, the current one included.

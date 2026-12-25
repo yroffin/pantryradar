@@ -155,7 +155,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabul
 		Import:    importer,
 		Collect:   collect,
 		Upload:    application.NewUpload(collect, labels),
-		Archive:   application.NewArchive(receipts, imports),
+		Archive:   application.NewArchive(receipts, imports, purchases, items, aisles, now),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items,
 		Products:  products,

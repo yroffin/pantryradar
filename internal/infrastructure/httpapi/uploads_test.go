@@ -15,6 +15,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 
+	"github.com/yroffin/placard/internal/application"
 	"github.com/yroffin/placard/internal/domain"
 )
 
@@ -70,7 +71,7 @@ func TestUploadInTwoSteps(t *testing.T) {
 		}
 		return out
 	}
-	receipts := func() []domain.ArchivedReceipt {
+	receipts := func() []application.PlacedReceipt {
 		all, err := api.Archive.List(t.Context())
 		if err != nil {
 			t.Fatal(err)

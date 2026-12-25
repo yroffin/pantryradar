@@ -1,6 +1,6 @@
 # ADR 0023: Spending follows the map
 
-Status: accepted (2026-12-25). Amends ADR 0021.
+Status: accepted (2026-12-25). Amends ADR 0021. Amended by ADR 0029 (Tickets).
 
 ## Context
 ADR 0021 says that aisles only place things, and that spending ignores them. Habitudes then told the

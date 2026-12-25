@@ -37,13 +37,52 @@ export function byShop(receipts: Receipt[], failed: MailTrace[]) {
   })
 }
 
-export function ShopMark({ from }: { from: From }) {
+/** Its letters and its colour. The name is always written or said beside them. */
+function signOf(from: From) {
   const shop = shopOf(from)
-  if (!shop) return null
-  return <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-card font-extrabold text-on-highlight ${shop.colour}`}>{shop.mark}</span>
+  return shop ? { mark: shop.mark, tone: `text-on-highlight ${shop.colour}` } : { mark: '?', tone: 'bg-muted text-text' }
 }
 
+export function ShopMark({ from }: { from: From }) {
+  const { mark, tone } = signOf(from)
+  return <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-card font-extrabold ${tone}`}>{mark}</span>
+}
+
+/** What holds a receipt on the rail. */
+export function ShopClip({ from }: { from: From }) {
+  const { mark, tone } = signOf(from)
+  return <span aria-hidden="true" className={`grid h-5 w-6.5 shrink-0 place-items-center rounded-b-md text-xs leading-none font-extrabold ${tone}`}>{mark}</span>
+}
+
+/** The ground of what comes from a shop. */
+export const shopColour = (from: From) => shopOf(from)?.colour ?? 'bg-muted'
+
 export const wayIcons = { shop_mail: 'mail', forwarded: 'forward', upload: 'upload' } as const
+
+/** The way a receipt came, in words beside its icon, or for a screen reader only. */
+export function WayOf({ channel, unseen = false }: { channel: Channel; unseen?: boolean }) {
+  return (
+    <>
+      {channel && <span className="flex h-5 shrink-0 items-center"><Icon name={wayIcons[channel]} size={16} /></span>}
+      <span className={unseen ? 'sr-only' : ''}>{t.receipts.way(channel)}</span>
+    </>
+  )
+}
+
+/** What the signs mean, for those that these receipts have. */
+export function OriginKey({ receipts }: { receipts: (From & { channel: Channel })[] }) {
+  const met: From[] = shops.filter((s) => receipts.some((r) => shopKey(r) === shopKey(s)))
+  const unknown = receipts.find((r) => !shopOf(r))
+  const ways = (Object.keys(wayIcons) as Way[]).filter((way) => receipts.some((r) => r.channel === way))
+  return (
+    <ul aria-label={t.receipts.key} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+      {[...met, ...(unknown ? [unknown] : [])].map((from) => (
+        <li key={shopKey(from)} className="flex items-center gap-2"><ShopClip from={from} />{t.receipts.shop(from)}</li>
+      ))}
+      {ways.map((way) => <li key={way} className="flex items-center gap-1.5 text-text-muted"><WayOf channel={way} /></li>)}
+    </ul>
+  )
+}
 
 export function WayIn({ way }: { way: Way }) {
   return (

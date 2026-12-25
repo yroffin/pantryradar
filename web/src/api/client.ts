@@ -257,7 +257,12 @@ export interface Receipt {
   invalidated: boolean
   /** Why the last new reading failed. The receipt is as it was before. */
   problem: string
-  departments: Amount[]
+}
+
+/** A receipt with what it spent in each aisle of the map, else in the department where it is usual to buy it.
+ *  The name is empty for what has neither. */
+export interface PlacedReceipt extends Receipt {
+  places: Amount[]
 }
 
 export interface ReceiptLine {
@@ -342,7 +347,7 @@ const tooBig = (): Uploaded => ({
   state: 'refused', reason: 'the file is too big', lines: [], replaces: false, newLabels: [],
   receipt: {
     number: '', purchasedAt: '', store: '', retailer: '', banner: '', channel: '', totalCents: 0, lineCount: 0, pieces: 0,
-    invalidated: false, problem: '', departments: [],
+    invalidated: false, problem: '',
   },
 })
 
@@ -402,7 +407,7 @@ export const api = {
   forget: (labels: string[]) => send<void>('POST', 'labels/forget', { labels }),
   overview: () => send<Overview>('GET', 'overview'),
   imports: () => send<{ last: string; failed: MailTrace[] }>('GET', 'imports'),
-  receipts: () => send<Receipt[]>('GET', 'receipts'),
+  receipts: () => send<PlacedReceipt[]>('GET', 'receipts'),
   searchReceipts: (words: string) => send<FoundPlace[]>('GET', `receipts/search?q=${encodeURIComponent(words)}`),
   receipt: (number: string) => send<ReceiptDetail>('GET', `receipts/${id(number)}`),
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),

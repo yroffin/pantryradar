@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Receipt, ReceiptLine } from '../api/client'
+import type { PlacedReceipt, ReceiptLine } from '../api/client'
 import { byMonth } from '../ui/Rail'
 import { sections, spending } from './Receipts'
 
-const receipt = (number: string, purchasedAt: string, invalidated = false): Receipt => ({
+const receipt = (number: string, purchasedAt: string, invalidated = false): PlacedReceipt => ({
   number, purchasedAt, store: 's', retailer: 'u', banner: '', channel: 'shop_mail', totalCents: 300, lineCount: 2, pieces: 2, invalidated, problem: '',
-  departments: [{ name: 'OEUFS', cents: 100 }, { name: 'DIVERS', cents: 200 }],
+  places: [{ name: 'OEUFS', cents: 100 }, { name: 'DIVERS', cents: 200 }],
 })
 
 describe('receipts', () => {
