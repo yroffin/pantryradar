@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { Insight, LabelUse, Overview, PantryShelf, ProductInsight, Receipt, ReceiptDetail, Scan } from '../api/client'
+import type { Insight, LabelUse, Overview, PantryShelf, ProductInsight, PlacedReceipt, ReceiptDetail, Scan } from '../api/client'
 import { Administration, ScanPage } from './Administration'
 import { Guide } from './Guide'
 import { Habits } from './Habits'
@@ -27,9 +27,9 @@ const overview: Overview = {
   receipts: 1, since: '2026-12-01', averageBasketCents: 100, tripsPerMonth: 1, months: [{ name: '2026-12', cents: 100 }],
   spending: { cents: 100, places: [{ name: 'Frais', cents: 100, families: [], unsortedCents: 0, ignoredCents: 0 }] },
 }
-const receipt: Receipt = {
+const receipt: PlacedReceipt = {
   number: 'r-1', purchasedAt: '2026-12-01T10:00:00Z', store: '0002', retailer: 'u', banner: '', channel: 'forwarded', totalCents: 100,
-  lineCount: 0, pieces: 0, invalidated: false, problem: '', departments: [],
+  lineCount: 0, pieces: 0, invalidated: false, problem: '', places: [],
 }
 const detail: ReceiptDetail = { ...receipt, lines: [], text: 'as extracted', hasPdf: true, readerVersion: 1, readAt: '', mails: [] }
 const scan = { id: 's-1', status: 'done', origin: 'manual', startedAt: '2026-12-01T10:00:00Z', ms: 1, steps: [], shops: [] } as unknown as Scan

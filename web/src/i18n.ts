@@ -293,8 +293,10 @@ export const t = {
     setAside: (n: number) => (n > 0 ? `${plural(n, 'ticket invalidé n’est pas compté', 'tickets invalidés ne sont pas comptés')}.` : ''),
     rail: 'Les tickets par date, du plus ancien au plus récent',
     month: (iso: string) => parisMonth.format(new Date(iso)),
-    strip: (r: { purchasedAt: string; totalCents: number; lineCount: number; invalidated: boolean }) =>
-      `${parisLongDay.format(new Date(r.purchasedAt))}, ${money(r.totalCents)}, ${plural(r.lineCount, 'ligne', 'lignes')}${r.invalidated ? ', invalidé' : ''}`,
+    key: 'Enseignes et provenances',
+    way: (channel: Channel) => (channel ? t.uploads.ways[channel] : t.receipts.channels['']),
+    strip: (r: Receipt) =>
+      `${t.receipts.shop(r)}, ${t.receipts.way(r.channel)}, ${parisLongDay.format(new Date(r.purchasedAt))}, ${money(r.totalCents)}, ${plural(r.lineCount, 'ligne', 'lignes')}${r.invalidated ? ', invalidé' : ''}`,
     search: 'Chercher un achat',
     searchHint: 'papier toilette, beurre…',
     found: (n: number, cents: number, jars: number) =>
@@ -704,7 +706,7 @@ export const t = {
         settle: 'Ce que vous venez d’acheter quitte la liste.',
       },
       railTitle: 'Tous les tickets',
-      railText: 'Chaque bande est un ticket, du plus ancien au plus récent. Sa longueur est son total, ses tranches sont ses rayons. « Repérer un rayon » en colore un, comme ici en jaune. Touchez une bande pour ouvrir le ticket.',
+      railText: 'Chaque bande est un ticket, du plus ancien au plus récent. Elle pend à une pince qui porte les lettres de son enseigne, et en prend la couleur. Sa longueur est son total, ses tranches sont les rayons de votre plan où se rangent ses achats, quelle que soit l’enseigne. « Repérer un rayon » met les siennes en jaune et le reste en gris. Touchez une bande pour ouvrir le ticket.',
       resetText: '« Réinitialiser » efface tout votre rangement (libellés, produits, familles, rayons et liste) pour repartir de zéro. Vos tickets restent.',
       searchText: '« Chercher un achat » retrouve tous vos achats d’un mot, par exemple « beurre », avec leur nombre et leur total.',
       invalidateTitle: 'Un ticket mal lu',

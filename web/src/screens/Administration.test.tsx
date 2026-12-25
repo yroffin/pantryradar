@@ -2,15 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import type { MailTrace, Receipt } from '../api/client'
+import type { MailTrace, PlacedReceipt } from '../api/client'
 import { t } from '../i18n'
 import { byShop } from '../ui/Shop'
 import { Administration, ScanPage } from './Administration'
 import { Receipts } from './Receipts'
 
-const receipt = (number: string, more: Partial<Receipt>): Receipt => ({
+const receipt = (number: string, more: Partial<PlacedReceipt>): PlacedReceipt => ({
   number, purchasedAt: '2026-10-12T10:00:00Z', store: '', retailer: 'u', banner: '', channel: 'shop_mail', totalCents: 100, lineCount: 1, pieces: 1,
-  invalidated: false, problem: '', departments: [], ...more,
+  invalidated: false, problem: '', places: [], ...more,
 })
 const receipts = [
   receipt('u-1', {}), receipt('u-2', { channel: 'forwarded', purchasedAt: '2026-11-03T10:00:00Z' }),

@@ -34,65 +34,34 @@ type FamilySpend struct {
 	AmountCents int
 }
 
-// spending puts each family where its jar stands: its aisle, else its usual department. A line
-// without family follows the department printed.
+// spending adds up the lines of a period by place.
 func (h *history) spending(items []domain.Item, aisles []domain.Aisle, loc *time.Location, counts func(domain.Day) bool) Spending {
-	byID := make(map[string]domain.Item, len(items))
-	for _, item := range items {
-		byID[item.ID] = item
-	}
-	itemOf := make(map[string]domain.Item, len(h.products))
-	for _, p := range h.products {
-		if item, ok := byID[p.ItemID]; ok {
-			itemOf[p.ID] = item
-		}
-	}
-
+	standing := h.places(items, aisles, loc)
 	var places []*PlaceSpend
 	index := map[string]*PlaceSpend{}
-	placeOf := func(item domain.Item, department string) *PlaceSpend {
-		name := department
-		if aisle, ok := domain.AisleOf(item, department, aisles); ok {
-			name = aisle.Name
-		}
-		key := domain.Fold(name)
-		if index[key] == nil {
-			index[key] = &PlaceSpend{Name: name, Families: []FamilySpend{}}
-			places = append(places, index[key])
-		}
-		return index[key]
-	}
-
 	out := Spending{Places: []PlaceSpend{}}
-	families := map[string]int{}
 	for _, r := range h.receipts {
 		if !counts(domain.DayOf(r.PurchasedAt, loc)) {
 			continue
 		}
 		for _, l := range r.Lines {
-			out.AmountCents += l.AmountCents
-			productID, known := h.labels[l.Label]
-			if item, sorted := itemOf[productID]; sorted {
-				families[item.ID] += l.AmountCents
-				continue
+			name := standing.of(l)
+			key := domain.Fold(name)
+			if index[key] == nil {
+				index[key] = &PlaceSpend{Name: name, Families: []FamilySpend{}}
+				places = append(places, index[key])
 			}
-			place := placeOf(domain.Item{}, l.Department)
+			place := index[key]
+			out.AmountCents += l.AmountCents
 			place.AmountCents += l.AmountCents
-			if known && productID == "" {
+			if item, sorted := standing.family(l.Label); sorted {
+				place.spend(item, l.AmountCents)
+			} else if productID, known := h.labels[l.Label]; known && productID == "" {
 				place.IgnoredCents += l.AmountCents
 			} else {
 				place.UnsortedCents += l.AmountCents
 			}
 		}
-	}
-	for _, item := range items {
-		amount, bought := families[item.ID]
-		if !bought {
-			continue
-		}
-		place := placeOf(item, domain.UsualDepartment(h.lines(item.ID, loc)))
-		place.AmountCents += amount
-		place.Families = append(place.Families, FamilySpend{ItemID: item.ID, Name: item.Name, AmountCents: amount})
 	}
 
 	for _, p := range places {
@@ -105,4 +74,13 @@ func (h *history) spending(items []domain.Item, aisles []domain.Aisle, loc *time
 		return cmp.Or(cmp.Compare(b.AmountCents, a.AmountCents), cmp.Compare(a.Name, b.Name))
 	})
 	return out
+}
+
+func (p *PlaceSpend) spend(item domain.Item, cents int) {
+	i := slices.IndexFunc(p.Families, func(f FamilySpend) bool { return f.ItemID == item.ID })
+	if i < 0 {
+		i = len(p.Families)
+		p.Families = append(p.Families, FamilySpend{ItemID: item.ID, Name: item.Name})
+	}
+	p.Families[i].AmountCents += cents
 }

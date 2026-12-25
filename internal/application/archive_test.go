@@ -7,7 +7,10 @@ import (
 	"github.com/yroffin/placard/internal/domain"
 )
 
-func (h *house) archive() *Archive { return NewArchive(fakeReceipts{h.store}, fakeImports{h.store}) }
+func (h *house) archive() *Archive {
+	purchases := Purchases{Receipts: fakeReceipts{h.store}, Labels: fakeLabels{h.store}, Products: fakeProducts{h.store}}
+	return NewArchive(fakeReceipts{h.store}, fakeImports{h.store}, purchases, fakeItems{h.store}, fakeAisles{h.store}, h.clock)
+}
 
 func TestAnInvalidatedReceiptCountsNowhere(t *testing.T) {
 	h := newHouse(10, receipt(1, "BEURRE"))

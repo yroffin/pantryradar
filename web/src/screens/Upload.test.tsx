@@ -11,7 +11,7 @@ import { Analysis, Loaded, Upload, Validation } from './Upload'
 
 const invoice: Receipt = {
   number: 'lefourgon-LF-20261012-1', purchasedAt: '2026-10-12T10:00:00Z', store: '', retailer: 'fourgon', banner: '', channel: '', totalCents: 1234,
-  lineCount: 1, pieces: 2, invalidated: false, problem: '', departments: [],
+  lineCount: 1, pieces: 2, invalidated: false, problem: '',
 }
 const line = { department: '', label: 'Penne [350g] [Exemple]', cents: 1234, quantity: 2, weightGrams: 0, unitPriceCents: 617 }
 const file = (state: Uploaded['state'], more: Partial<Uploaded> = {}): Uploaded => ({ state, reason: '', receipt: invoice, lines: [line], replaces: false, newLabels: [line.label], ...more })

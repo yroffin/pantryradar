@@ -12,20 +12,52 @@ type ReceiptFile struct {
 	Mails []domain.MailImport
 }
 
+// PlacedReceipt is a receipt with what it spent in each place.
+type PlacedReceipt struct {
+	domain.ArchivedReceipt
+	Places []PlaceAmount
+}
+
 // Archive shows the receipts as captured, and invalidates those badly read.
 type Archive struct {
-	receipts domain.ReceiptArchive
-	imports  domain.Imports
+	receipts  domain.ReceiptArchive
+	imports   domain.Imports
+	purchases Purchases
+	items     domain.Items
+	aisles    domain.Aisles
+	clock     domain.Clock
 }
 
 // NewArchive builds the use case.
-func NewArchive(receipts domain.ReceiptArchive, imports domain.Imports) *Archive {
-	return &Archive{receipts: receipts, imports: imports}
+func NewArchive(receipts domain.ReceiptArchive, imports domain.Imports, purchases Purchases, items domain.Items, aisles domain.Aisles, clock domain.Clock) *Archive {
+	return &Archive{receipts: receipts, imports: imports, purchases: purchases, items: items, aisles: aisles, clock: clock}
 }
 
-// List returns every receipt, newest first.
-func (u *Archive) List(ctx context.Context) ([]domain.ArchivedReceipt, error) {
-	return u.receipts.All(ctx)
+// List returns every receipt, newest first. Those invalidated have places too, but do not tell where a
+// family is usually bought.
+func (u *Archive) List(ctx context.Context) ([]PlacedReceipt, error) {
+	all, err := u.receipts.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	aisles, err := u.aisles.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	standing := h.places(items, aisles, u.clock.Location())
+	out := make([]PlacedReceipt, 0, len(all))
+	for _, r := range all {
+		out = append(out, PlacedReceipt{ArchivedReceipt: r, Places: standing.amounts(r.Receipt)})
+	}
+	return out, nil
 }
 
 // Get returns a receipt and its mails.

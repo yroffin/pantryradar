@@ -10,24 +10,29 @@ import (
 	"github.com/yroffin/placard/internal/domain"
 )
 
-type departmentJSON struct {
+type placeJSON struct {
 	Name  string `json:"name"`
 	Cents int    `json:"cents"`
 }
 
 type receiptJSON struct {
-	Number      string           `json:"number"`
-	PurchasedAt string           `json:"purchasedAt"`
-	Store       string           `json:"store"`
-	Retailer    domain.Retailer  `json:"retailer"`
-	Banner      domain.Banner    `json:"banner"`
-	Channel     domain.Channel   `json:"channel"`
-	TotalCents  int              `json:"totalCents"`
-	LineCount   int              `json:"lineCount"`
-	Pieces      int              `json:"pieces"`
-	Invalidated bool             `json:"invalidated"`
-	Problem     string           `json:"problem"`
-	Departments []departmentJSON `json:"departments"`
+	Number      string          `json:"number"`
+	PurchasedAt string          `json:"purchasedAt"`
+	Store       string          `json:"store"`
+	Retailer    domain.Retailer `json:"retailer"`
+	Banner      domain.Banner   `json:"banner"`
+	Channel     domain.Channel  `json:"channel"`
+	TotalCents  int             `json:"totalCents"`
+	LineCount   int             `json:"lineCount"`
+	Pieces      int             `json:"pieces"`
+	Invalidated bool            `json:"invalidated"`
+	Problem     string          `json:"problem"`
+}
+
+// placedJSON is a receipt of the archive, with its amount in each aisle or department.
+type placedJSON struct {
+	receiptJSON
+	Places []placeJSON `json:"places"`
 }
 
 type lineJSON struct {
@@ -54,14 +59,10 @@ type mailJSON struct {
 }
 
 func toReceipt(r domain.ArchivedReceipt) receiptJSON {
-	out := receiptJSON{Number: r.Number, PurchasedAt: r.PurchasedAt.Format(time.RFC3339), Store: r.Store,
+	return receiptJSON{Number: r.Number, PurchasedAt: r.PurchasedAt.Format(time.RFC3339), Store: r.Store,
 		Retailer: r.Retailer, Banner: r.Banner, Channel: r.Channel,
 		TotalCents: r.TotalCents, LineCount: len(r.Lines), Pieces: r.Pieces(), Invalidated: r.Invalidated,
-		Problem: r.Problem, Departments: []departmentJSON{}}
-	for _, d := range r.Departments() {
-		out.Departments = append(out.Departments, departmentJSON{Name: d.Department, Cents: d.AmountCents})
-	}
-	return out
+		Problem: r.Problem}
 }
 
 func toLine(l domain.Line) lineJSON {
@@ -88,9 +89,13 @@ func toMail(t domain.MailImport) mailJSON {
 
 func (a API) receipts(e *core.RequestEvent) error {
 	all, err := a.Archive.List(e.Request.Context())
-	out := make([]receiptJSON, 0, len(all))
+	out := make([]placedJSON, 0, len(all))
 	for _, r := range all {
-		out = append(out, toReceipt(r))
+		placed := placedJSON{toReceipt(r.ArchivedReceipt), make([]placeJSON, 0, len(r.Places))}
+		for _, p := range r.Places {
+			placed.Places = append(placed.Places, placeJSON{Name: p.Place, Cents: p.AmountCents})
+		}
+		out = append(out, placed)
 	}
 	return answer(e, out, err)
 }

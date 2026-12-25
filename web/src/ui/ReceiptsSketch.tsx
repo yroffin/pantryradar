@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { money, t } from '../i18n'
 import { State } from '../screens/Upload'
 import { cardClass, Icon } from './kit'
+import { ShopClip, shopColour } from './Shop'
 
 // Small drawings of Administration for the guide, with invented receipts.
 
@@ -74,21 +75,27 @@ function Cross() {
   )
 }
 
-const strips = [[14, 20], [26, 12, 18], [10, 12], [30, 22, 14, 16], [16, 18], [22, 30, 12]]
+const superU = { retailer: 'u', banner: '' } as const
+const market = { retailer: 'carrefour', banner: 'market' } as const
+const fourgon = { retailer: 'fourgon', banner: '' } as const
+const strips = [
+  { from: superU, slices: [14, 20] }, { from: market, slices: [34, 20] }, { from: superU, slices: [10, 12] },
+  { from: superU, slices: [30, 22, 14, 16] }, { from: fourgon, slices: [14, 18] }, { from: superU, slices: [22, 30, 12] },
+]
 const crossed = 2
 
-/** A strip per receipt, as long as its total. */
+/** A strip per receipt, as long as its total, in the colour of its shop. */
 export function RailSketch() {
   return (
     <div aria-hidden="true" className="rounded-card p-4 ring-1 ring-border ring-inset">
       <div className="border-t-4 border-primary" />
       <div className="flex items-start justify-between px-3">
-        {strips.map((slices, i) => (
+        {strips.map(({ from, slices }, i) => (
           <span key={i} className="flex flex-col items-center">
-            <span className="h-2.5 w-0.5 bg-primary" />
-            <span className="relative flex w-7 flex-col gap-0.5 bg-surface p-0.5 pb-2 paper">
+            <ShopClip from={from} />
+            <span className="relative flex w-6 flex-col gap-0.5 bg-surface p-0.5 pb-2 paper">
               {slices.map((height, k) => (
-                <span key={k} style={{ height }} className={i === crossed ? 'hatched' : k === 0 ? 'bg-highlight' : 'bg-border'} />
+                <span key={k} style={{ height }} className={i === crossed ? 'hatched' : shopColour(from)} />
               ))}
               {i === crossed && <Cross />}
             </span>

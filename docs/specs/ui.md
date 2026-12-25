@@ -169,12 +169,17 @@ Only Plan du magasin needs a wider screen, to rearrange.
   with the browser: number of purchases and total, then a block per jar, a link to Famille; one for the labels
   to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, with
   their shop, which open their receipt. An invalidated one is crossed out. Without search:
-  - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
-    length is its total, its slices are its departments. An invalidated one is hatched and crossed
-    out. A strip opens its receipt; the arrow keys go from one to the next;
-  - the choice of a department, which highlights its slices and gives its total;
-  - the list, newest first, with the shop and its banner ("Carrefour Market"), and those that could not be read
-    again;
+  - the origin has two signs, those of the cards of Administration. The shop is a colour, one per retailer, with letters that
+    also tell the banner ("CM"), "?" when it is not known. The way in is an icon without colour. Words
+    always go with them, seen or read by a screen reader;
+  - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. It hangs from a clip with the
+    letters and the colour of its shop, and has this colour. Its
+    length is its total, its slices are its places (receipts.md): the aisles of the map, whatever the shop. An invalidated one is hatched and crossed
+    out, under the same clip. A strip opens its receipt; the arrow keys go from one to the next. Above, the receipt pointed at: shop, date,
+    way in, total. Under, a key of the shops and ways in that these receipts have;
+  - the choice of an aisle, or of a department where nobody drew one, among those of the receipts shown, by name, "Sans rayon" left out. It highlights its slices in yellow, turns the others grey, clips excepted, and gives its total on the receipts that count;
+  - the list, newest first, with the mark of the shop, the icon of the way in, the shop and its banner ("Carrefour Market"), and those
+    that could not be read again;
   - "Relire tous les tickets", after confirmation, starts the collection that does it (receipts.md) and opens it.
     It waits while a collection runs, and is replaced by the variables to set without mailbox;
   - the unreadable mails, by reason, the most frequent first: how many, the reason in plain words and what to do.

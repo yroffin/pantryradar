@@ -91,7 +91,11 @@
 - Labels, products, families and signals do not change.
 
 ## Archive
-- `GET /receipts`: every receipt, newest first, with its origin, its banner and its amount per department in printed order.
+- `GET /receipts`: every receipt, newest first, with its origin, its banner and its amount per place (`places`), in the order
+  they appear on it. The place of a line is the one of the spending (insights.md): where its family stands, whatever the shop; for a label to sort or
+  ignored, the aisle named like the department printed, else this department; else none (""). Computed on each request, with one name for
+  those that differ by case or accents only. An invalidated receipt has its places too, but does not count in the usual department
+  of a family. The page of a receipt and the analysis of an upload tell the departments printed.
 - `GET /receipts/{number}`: every stored field, its lines, its text and its mails.
 - `GET /receipts/{number}/pdf`, `GET /imports/{id}/pdf`, `/text` and `/mail`: the files.
 
