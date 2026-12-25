@@ -54,7 +54,7 @@ export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 
 
 export const t = {
   appName: 'Placard',
-  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', admin: 'Administration' },
+  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan', admin: 'Administration' },
   loading: 'Chargement',
   splash: { skip: 'Passer l’écran d’ouverture' },
   retry: 'Réessayer',
@@ -237,7 +237,6 @@ export const t = {
   },
   plan: {
     title: 'Plan du magasin',
-    linkText: 'Voir où est chaque produit, et ranger les familles par rayon',
     shop: 'Le magasin',
     reserve: 'La réserve',
     seeAll: 'Tout voir',

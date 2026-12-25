@@ -1,7 +1,7 @@
 # Spec: Screens
 
-Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll. Only
-Plan du magasin needs a wider screen, to rearrange.
+Five tabs: Placard, Liste, Habitudes, Plan, Administration. French, phone first, 390 px wide without side scroll.
+Only Plan du magasin needs a wider screen, to rearrange.
 
 - **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
   it. It appears from the shop down to the price, under a radar sweep, while a bar fills with time; then
@@ -56,11 +56,7 @@ Plan du magasin needs a wider screen, to rearrange.
   The screen tells the words to check and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
-- **Administration** (`/administration`): the button that collects the receipts, the outcome of the
-  last collection or that one is running, the number of unreadable mails, links to the receipts and to the map, the
-  last 20 collections.
-  It tells the age limit when there is one, and the variables to set when there is no mailbox.
-- **Plan du magasin** (`/administration/plan`): the shop seen from above.
+- **Plan du magasin** (`/plan`), the tab "Plan": the shop seen from above.
   - The shop: aisles in columns, each with its families, by name, and their products, drawn as lids of jars
     in the colour of the family in Placard. Families that left the habits are faded. An aisle keeps its place:
     at most, it slides down its column.
@@ -79,6 +75,10 @@ Plan du magasin needs a wider screen, to rearrange.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
+- **Administration** (`/administration`): the button that collects the receipts, the outcome of the
+  last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
+  collections.
+  It tells the age limit when there is one, and the variables to set when there is no mailbox.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of

@@ -53,13 +53,6 @@ export function Administration() {
           </span>
           <Icon name="next" size={20} />
         </Link>
-        <Link to="/administration/plan" className="flex min-h-16 items-center gap-3 border-b border-mist py-2">
-          <span className="flex-1">
-            <span className="block font-semibold">{t.plan.title}</span>
-            <span className="block text-sm text-slate">{t.plan.linkText}</span>
-          </span>
-          <Icon name="next" size={20} />
-        </Link>
       </div>
       {scans.data.length > 0 && (
         <section>

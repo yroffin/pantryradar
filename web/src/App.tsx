@@ -31,9 +31,9 @@ export function App() {
           <Route path="liste" element={<List />} />
           <Route path="habitudes" element={<Habits />} />
           <Route path="habitudes/:id" element={<ItemPage />} />
+          <Route path="plan" element={<StorePlan />} />
           <Route path="administration" element={<Administration />} />
           <Route path="administration/collectes/:id" element={<ScanPage />} />
-          <Route path="administration/plan" element={<StorePlan />} />
           <Route path="administration/tickets" element={<Receipts />} />
           <Route path="administration/tickets/:number" element={<ReceiptPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -49,6 +49,7 @@ const tabs = [
   { to: '/', icon: 'pantry', label: t.tabs.pantry },
   { to: '/liste', icon: 'list', label: t.tabs.list },
   { to: '/habitudes', icon: 'habits', label: t.tabs.habits },
+  { to: '/plan', icon: 'plan', label: t.tabs.plan },
   { to: '/administration', icon: 'admin', label: t.tabs.admin },
 ] as const
 
@@ -61,9 +62,10 @@ export function Tabs() {
       <AccountHeader />
       <Outlet />
       <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
+        {/* As wide as their names: five equal columns are too narrow for "Administration" on a phone. */}
+        <ul className="mx-auto flex max-w-lg">
           {tabs.map((tab) => (
-            <li key={tab.to}>
+            <li key={tab.to} className="flex-auto">
               <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-xs font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
                 <Icon name={tab.icon} />
                 {tab.label}

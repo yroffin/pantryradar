@@ -67,6 +67,7 @@ const paths = {
   close: 'M6 6l12 12M18 6L6 18',
   pantry: 'M4 4h16v16H4zM4 12h16M8 8h2M8 16h2',
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  plan: 'M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20',
   admin: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
   habits: 'M4 19V11M10 19V5M16 19v-6M21 19H3',
 }

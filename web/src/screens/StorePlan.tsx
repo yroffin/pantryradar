@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyn
 import { Link } from 'react-router'
 import { api, takenName, type Aisle, type PantryShelf } from '../api/client'
 import { department, t } from '../i18n'
-import { BackLink, Button, Failure, fieldClass, Icon, Loading, Screen } from '../ui/kit'
+import { Button, Failure, fieldClass, Icon, Loading, Screen } from '../ui/kit'
 import { drawPlan, familiesOf, find, freePlace, type Piece, type Plan, type Target } from './plan'
 
 // React Flow comes with this screen only (ADR 0021).
@@ -133,7 +133,6 @@ export function StorePlan() {
   return (
     <main className="flex h-[calc(100dvh-var(--header)-4.25rem-env(safe-area-inset-bottom))] flex-col">
       <div className="flex flex-wrap items-center gap-x-5 px-5 py-1">
-        <BackLink to="/administration" />
         <h1 className="text-xl">{t.plan.title}</h1>
         <div className="ml-auto flex gap-5">
           {isWide && (
