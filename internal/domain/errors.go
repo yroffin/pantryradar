@@ -44,6 +44,11 @@ type TakenError struct{ Name string }
 
 func (e TakenError) Error() string { return "the name is taken: " + e.Name }
 
+// MovedError refuses a family that left the reserve since it was proposed.
+type MovedError struct{ Name string }
+
+func (e MovedError) Error() string { return "the family has left the reserve: " + e.Name }
+
 // InvalidError is an input refused by a rule of the domain.
 type InvalidError struct{ Reason string }
 

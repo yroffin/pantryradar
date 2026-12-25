@@ -42,32 +42,8 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	if err != nil {
 		return nil, err
 	}
-	uses := map[string]*domain.LabelUse{}
-	for _, r := range h.receipts {
-		for _, l := range r.Lines {
-			use, ok := uses[l.Label]
-			if !ok {
-				use = &domain.LabelUse{Label: l.Label}
-				uses[l.Label] = use
-			}
-			use.Count++
-			use.Department, use.Last = l.Department, r.PurchasedAt
-			if r.Retailer != "" && !slices.Contains(use.Retailers, r.Retailer) {
-				use.Retailers = append(use.Retailers, r.Retailer)
-			}
-		}
-	}
-	var sorted []domain.SortedLabel
-	for _, label := range slices.Sorted(maps.Keys(h.labels)) {
-		if id := h.labels[label]; id != "" {
-			department, text := "", label
-			if use, ok := uses[label]; ok {
-				department, text = use.Department, domain.WithoutBrand(label, use.Retailers)
-			}
-			sorted = append(sorted, domain.SortedLabel{Label: text, Department: department, ProductID: id})
-		}
-	}
-	catalog := domain.NewCatalog(h.products, items, sorted, u.needs)
+	uses := labelUses(h)
+	catalog := u.catalog(h, items, uses)
 	out := []Unsorted{}
 	for _, use := range uses {
 		if _, done := h.labels[use.Label]; !done {
@@ -88,6 +64,58 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 		} else if l.Product != "" && l.Family != "" {
 			families[product] = l.Suggestion
 		}
+	}
+	return out, nil
+}
+
+// labelUses gathers the lines of the receipts by label.
+func labelUses(h *history) map[string]*domain.LabelUse {
+	uses := map[string]*domain.LabelUse{}
+	for _, r := range h.receipts {
+		for _, l := range r.Lines {
+			use, ok := uses[l.Label]
+			if !ok {
+				use = &domain.LabelUse{Label: l.Label}
+				uses[l.Label] = use
+			}
+			use.Count++
+			use.Department, use.Last = l.Department, r.PurchasedAt
+			if r.Retailer != "" && !slices.Contains(use.Retailers, r.Retailer) {
+				use.Retailers = append(use.Retailers, r.Retailer)
+			}
+		}
+	}
+	return uses
+}
+
+// catalog is what the household has named so far.
+func (u *Sorting) catalog(h *history, items []domain.Item, uses map[string]*domain.LabelUse) domain.Catalog {
+	var sorted []domain.SortedLabel
+	for _, label := range slices.Sorted(maps.Keys(h.labels)) {
+		if id := h.labels[label]; id != "" {
+			department, text := "", label
+			if use, ok := uses[label]; ok {
+				department, text = use.Department, domain.WithoutBrand(label, use.Retailers)
+			}
+			sorted = append(sorted, domain.SortedLabel{Label: text, Department: department, ProductID: id})
+		}
+	}
+	return domain.NewCatalog(h.products, items, sorted, u.needs)
+}
+
+// familyNeeds gives the need of each family, by its ID, "" when it is not known.
+func (u *Sorting) familyNeeds(ctx context.Context) (map[string]string, error) {
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catalog, out := u.catalog(h, items, labelUses(h)), map[string]string{}
+	for _, i := range items {
+		out[i.ID] = catalog.NeedOf(i)
 	}
 	return out, nil
 }

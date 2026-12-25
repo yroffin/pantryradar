@@ -68,6 +68,28 @@ func NewCatalog(products []Product, families []Item, labels []SortedLabel, needs
 	return c
 }
 
+// NeedOf gives the need of a family: the one of the same name, else the one most of its products have, the first
+// by name when equal. It is "" when nothing tells.
+func (c Catalog) NeedOf(family Item) string {
+	for _, n := range c.needs.all {
+		if SameName(n.Name, family.Name) {
+			return n.Name
+		}
+	}
+	best, count := "", map[string]int{}
+	for _, p := range c.products {
+		if need := c.needOf[p.id]; p.parent == family.ID && need != "" {
+			count[need]++
+		}
+	}
+	for _, need := range slices.Sorted(maps.Keys(count)) {
+		if count[need] > count[best] {
+			best = need
+		}
+	}
+	return best
+}
+
 // Followed is a product with the name of its family.
 type Followed struct {
 	Product string

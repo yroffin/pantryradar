@@ -3,6 +3,7 @@ package httpapi
 import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
+	"github.com/yroffin/placard/internal/application"
 	"github.com/yroffin/placard/internal/domain"
 )
 
@@ -68,6 +69,52 @@ func (a API) placeItems(e *core.RequestEvent) error {
 	}
 	err := a.Arranging.Place(e.Request.Context(), in.ItemIDs, in.AisleID)
 	return answer(e, map[string]string{"aisleId": in.AisleID}, err)
+}
+
+// stockProposal tells where the families of the reserve could stand. An aisle without ID would be new.
+func (a API) stockProposal(e *core.RequestEvent) error {
+	type family struct {
+		ItemID string `json:"itemId"`
+		Name   string `json:"name"`
+		// OtherAisle is where the receipts tell otherwise, "" when they agree.
+		OtherAisle string `json:"otherAisle"`
+	}
+	type stocked struct {
+		aisleJSON
+		Families []family `json:"families"`
+	}
+	proposal, err := a.Stocking.Propose(e.Request.Context())
+	aisles, unknown := make([]stocked, 0, len(proposal.Aisles)), make([]family, 0, len(proposal.Unknown))
+	for _, s := range proposal.Aisles {
+		families := make([]family, 0, len(s.Families))
+		for _, f := range s.Families {
+			families = append(families, family{ItemID: f.Item.ID, Name: f.Item.Name, OtherAisle: f.OtherAisle})
+		}
+		aisles = append(aisles, stocked{toAisle(s.Aisle), families})
+	}
+	for _, i := range proposal.Unknown {
+		unknown = append(unknown, family{ItemID: i.ID, Name: i.Name})
+	}
+	return answer(e, map[string]any{"aisles": aisles, "unknown": unknown}, err)
+}
+
+// stockAisles takes aisles, new without ID, each with the families to place. It answers with the IDs of those created.
+func (a API) stockAisles(e *core.RequestEvent) error {
+	var in struct {
+		Aisles []struct {
+			aisleJSON
+			ItemIDs []string `json:"itemIds"`
+		} `json:"aisles"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	chosen := make([]application.ChosenAisle, 0, len(in.Aisles))
+	for _, one := range in.Aisles {
+		chosen = append(chosen, application.ChosenAisle{Aisle: one.domain(one.ID), ItemIDs: one.ItemIDs})
+	}
+	created, err := a.Stocking.Stock(e.Request.Context(), chosen)
+	return answer(e, map[string]any{"created": created}, err)
 }
 
 func (a API) reset(e *core.RequestEvent) error {

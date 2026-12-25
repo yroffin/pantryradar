@@ -219,6 +219,11 @@ func (f fakeAisles) Change(_ context.Context, c domain.AisleChange) error {
 		if slices.Contains(c.ItemIDs, f.items[n].ID) {
 			f.items[n].AisleID = into
 		}
+		for _, stock := range c.Stock {
+			if slices.Contains(stock.ItemIDs, f.items[n].ID) {
+				f.items[n].AisleID = f.aisles[slices.IndexFunc(f.aisles, func(a domain.Aisle) bool { return a.Name == stock.Aisle })].ID
+			}
+		}
 	}
 	f.store.aisles = slices.DeleteFunc(f.aisles, func(a domain.Aisle) bool { return a.ID == c.Delete })
 	return nil
@@ -374,6 +379,7 @@ type house struct {
 	shopping  *Shopping
 	sorting   *Sorting
 	arranging *Arranging
+	stocking  *Stocking
 	insights  *Insights
 }
 
@@ -381,6 +387,19 @@ type house struct {
 var testNeeds = domain.MergeNeeds([]domain.Need{need("lait", "lait"), need("beurre", "beurre"),
 	need("roquette", "roq @legume"), need("roquefort", "roq @fromage"),
 	need("steak haché", "sh @bouch")}, nil)
+
+// testLayout is a small layout: the real one is a file.
+var testLayout = func() domain.Layout {
+	l, err := domain.NewLayout([]domain.LayoutAisle{
+		{Name: "crèmerie", Column: 0, Needs: []string{"lait", "beurre"}, Departments: []string{"ultra frais"}},
+		{Name: "fromages", Column: 0, Needs: []string{"roquefort"}, Departments: []string{"fromage"}},
+		{Name: "boissons", Column: 2, Departments: []string{"eau", "vins"}},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return l
+}()
 
 func need(name string, terms ...string) domain.Need {
 	n, err := domain.NewNeed(name, terms)
@@ -403,6 +422,7 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
 	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle, testNeeds)
 	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, fakeArrangement{s}, h.sorting, settle)
+	h.stocking = NewStocking(h.pantry, h.sorting, fakeAisles{s}, testLayout)
 	h.insights = NewInsights(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }

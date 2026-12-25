@@ -20,6 +20,7 @@ type API struct {
 	Shopping  *application.Shopping
 	Sorting   *application.Sorting
 	Arranging *application.Arranging
+	Stocking  *application.Stocking
 	Insights  *application.Insights
 	Import    *application.ImportReceipts
 	Collect   *application.Collect
@@ -64,6 +65,8 @@ func (a API) Register(se *core.ServeEvent) {
 	g.POST("/items/place", a.placeItems)
 	g.GET("/aisles", a.aisles)
 	g.POST("/aisles", a.createAisle)
+	g.GET("/aisles/proposal", a.stockProposal)
+	g.POST("/aisles/stock", a.stockAisles)
 	g.PATCH("/aisles/{id}", a.updateAisle)
 	g.DELETE("/aisles/{id}", a.deleteAisle)
 	g.PATCH("/products/{id}", a.renameProduct)
@@ -132,6 +135,7 @@ func answer(e *core.RequestEvent, body any, err error) error {
 	var invalid domain.InvalidError
 	var refused domain.LabelError
 	var taken domain.TakenError
+	var moved domain.MovedError
 	switch {
 	case err == nil && body == nil:
 		return e.NoContent(http.StatusNoContent)
@@ -148,6 +152,8 @@ func answer(e *core.RequestEvent, body any, err error) error {
 		return e.JSON(status, map[string]any{"status": status, "message": refused.Error(), "label": refused.Label, "reason": refused.Reason})
 	case errors.As(err, &taken):
 		return e.JSON(http.StatusConflict, map[string]any{"status": http.StatusConflict, "message": taken.Error(), "taken": taken.Name})
+	case errors.As(err, &moved):
+		return e.JSON(http.StatusConflict, map[string]any{"status": http.StatusConflict, "message": moved.Error(), "moved": moved.Name})
 	case errors.As(err, &invalid):
 		return e.BadRequestError(invalid.Reason, nil)
 	case errors.Is(err, domain.ErrNotFound):

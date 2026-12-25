@@ -691,7 +691,7 @@ func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
 		if err != nil {
 			return err
 		}
-		into := change.Into
+		into, named := change.Into, map[string]string{}
 		for _, a := range change.Save {
 			record := core.NewRecord(c)
 			if a.ID != "" {
@@ -708,14 +708,17 @@ func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
 			if a.ID == "" {
 				into = record.Id
 			}
+			named[a.Name] = record.Id
 		}
-		for _, id := range change.ItemIDs {
-			record, err := tx.FindRecordById("item", id)
-			if err != nil {
-				return notFound(err)
+		if err := placeItems(tx, change.ItemIDs, into); err != nil {
+			return err
+		}
+		for _, stock := range change.Stock {
+			aisleID, known := named[stock.Aisle]
+			if !known {
+				return domain.ErrNotFound
 			}
-			record.Set("aisle", into)
-			if err := tx.Save(record); err != nil {
+			if err := placeItems(tx, stock.ItemIDs, aisleID); err != nil {
 				return err
 			}
 		}
@@ -728,6 +731,20 @@ func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
 		}
 		return tx.Delete(record)
 	})
+}
+
+func placeItems(tx core.App, itemIDs []string, aisleID string) error {
+	for _, id := range itemIDs {
+		record, err := tx.FindRecordById("item", id)
+		if err != nil {
+			return notFound(err)
+		}
+		record.Set("aisle", aisleID)
+		if err := tx.Save(record); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Arrangement implements domain.Arrangement.

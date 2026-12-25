@@ -125,6 +125,15 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - The panel does every move without dragging, with the keyboard. It also adds an aisle, deletes an empty one, and renames
     an aisle, a family or a product. A name already used is refused under its field, with where what has it is. Under the name of
     a product, a sentence says that its quantity counts in the stock.
+  - "Mettre en rayon", with the number of families that have a proposal (pantry.md), shows the shop as it would be. Without any, the
+    button is disabled and a sentence tells why. Meanwhile nothing can be dragged or selected.
+    - On the map, new aisles and the families that come in are dashed in cobalt, "nouveau" is beside the name of the aisle, and what does not change is faded.
+    - The panel gives the families to check, with the aisle the receipt tells, then every aisle that would receive something, folded, with
+      its number of families and "nouveau", then those to place by hand. A box leaves out a family or a whole aisle, a list
+      gives another aisle to a family. Everything is ticked at first. The map and the count of the button follow.
+    - One button places it all. When it is refused, nothing is written, the family or aisle is named, and the choices stay.
+      "Quitter" writes nothing. Choices are forgotten when the proposal is closed.
+    - "Annuler" sends the families back to the reserve and deletes the aisles created, but those where someone placed something else.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.

@@ -191,24 +191,32 @@ func (u *Arranging) move(ctx context.Context, productID string, family domain.It
 
 // arranged checks an aisle and returns every aisle with this one at its place, and its clean name.
 func (u *Arranging) arranged(ctx context.Context, aisle domain.Aisle) ([]domain.Aisle, string, error) {
-	name, err := domain.CleanName(aisle.Name)
-	if err != nil {
-		return nil, "", err
-	}
-	aisle.Name = name
-	if aisle.Column < 0 || aisle.Column > domain.MaxColumn {
-		return nil, "", domain.Invalid("the column must be between 0 and 99")
-	}
 	all, err := u.aisles.List(ctx)
 	if err != nil {
 		return nil, "", err
 	}
+	if aisle, err = checkedAisle(aisle, all); err != nil {
+		return nil, "", err
+	}
+	return domain.PlaceAisle(all, aisle), aisle.Name, nil
+}
+
+// checkedAisle cleans the name of an aisle. It refuses that of another one, and a place out of the map.
+func checkedAisle(aisle domain.Aisle, all []domain.Aisle) (domain.Aisle, error) {
+	name, err := domain.CleanName(aisle.Name)
+	if err != nil {
+		return aisle, err
+	}
+	aisle.Name = name
+	if aisle.Column < 0 || aisle.Column > domain.MaxColumn {
+		return aisle, domain.Invalid("the column must be between 0 and 99")
+	}
 	for _, a := range all {
-		if a.ID != aisle.ID && domain.SameName(a.Name, name) {
-			return nil, "", domain.TakenError{Name: a.Name}
+		if (a.ID == "" || a.ID != aisle.ID) && domain.SameName(a.Name, name) {
+			return aisle, domain.TakenError{Name: a.Name}
 		}
 	}
-	return domain.PlaceAisle(all, aisle), name, nil
+	return aisle, nil
 }
 
 func (u *Arranging) aisle(ctx context.Context, id string) (domain.Aisle, error) {

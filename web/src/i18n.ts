@@ -452,6 +452,28 @@ export const t = {
     },
     wouldNothing: 'Lâcher ici ne change rien',
   },
+  stock: {
+    open: (n: number) => (n > 0 ? `Mettre en rayon (${n})` : 'Mettre en rayon'),
+    /** Why there is nothing to propose. */
+    nothing: (unknown: number) =>
+      unknown === 0 ? 'Aucune famille n’attend dans la réserve.'
+        : unknown === 1 ? 'La famille de la réserve est à placer vous-même.' : `Les ${unknown} familles de la réserve sont à placer vous-même.`,
+    failed: 'La proposition de mise en rayon n’a pas pu être chargée.',
+    preview: 'Proposition, rien n’est enregistré',
+    quit: 'Quitter',
+    title: (families: number, aisles: number) => `${plural(families, 'famille', 'familles')} dans ${plural(aisles, 'rayon', 'rayons')}`,
+    text: 'Décochez ou corrigez ce qui ne va pas. Ce qui est déjà en rayon ne bouge pas.',
+    toCheck: 'À vérifier',
+    otherAisle: (aisle: string) => `Le ticket dit : ${department(aisle)}`,
+    aisleOf: (family: string) => `Rayon de « ${family} »`,
+    wholeAisle: (aisle: string) => `Tout le rayon ${aisle}`,
+    fresh: 'nouveau',
+    unknown: 'À placer vous-même',
+    accept: (n: number) => `Mettre ${plural(n, 'famille', 'familles')} en rayon`,
+    done: (n: number) => plural(n, 'famille mise en rayon', 'familles mises en rayon'),
+    moved: (family: string) => `« ${family} » a déjà été placée ailleurs. Rien n’a été enregistré.`,
+    taken: (aisle: string) => `Le rayon « ${aisle} » existe déjà. Rien n’a été enregistré.`,
+  },
   review: {
     title: 'Avant de commander',
     progress: (n: number, total: number) => `${n} sur ${total}`,
@@ -647,6 +669,7 @@ export const t = {
         { name: 'Sans glisser', text: 'Touchez un élément : le panneau propose les mêmes déplacements. Il permet aussi de renommer un produit, une famille ou un rayon, et de supprimer un rayon vide.' },
         { name: 'Les libellés d’un produit', text: 'Touchez un produit : le panneau montre les noms que vos tickets lui donnent.' },
         { name: 'Chercher sur le plan', text: 'Choisissez un rayon, une famille ou un produit dans la liste, et le plan s’en approche.' },
+        { name: 'Mettre en rayon', text: 'Le bouton propose un rayon pour chaque famille de la réserve, comme dans un supermarché. Vous corrigez, puis vous validez tout d’un coup. Vos rayons ne bougent pas, et vous pouvez recommencer après de nouveaux achats.' },
         { name: 'Rangement automatique', text: 'Une famille que vous n’avez pas placée va d’elle-même dans le rayon qui porte le nom imprimé sur vos tickets, s’il existe.' },
         { name: 'Sur un téléphone', text: 'Le plan se consulte seulement. Pour déplacer, il faut un écran plus large.' },
       ],

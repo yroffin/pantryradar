@@ -1,0 +1,31 @@
+# How a French supermarket is usually laid out (ADR 0028): fruit and vegetables at the entrance, what needs cold,
+# groceries, drinks, then the rest of the house. It only feeds the proposals of the map.
+#
+#   column name of the aisle: need | another need @ department | another department
+#
+# The aisles of a column go from top to bottom, as listed. The needs are those of needs.txt, each in one aisle: they go
+# first. A department is the beginning of a word printed on the receipts, without accents: "fromage" is
+# "FROMAGE LS" and "FROMAGE COUPE EMBALLE". The longest wins.
+
+0 fruits et légumes: salade | tomates | carottes | poivrons | oignons | pommes de terre | concombre | radis | poireaux | champignons | herbes fraîches | citrons | clémentines | bananes | avocats @ legume | fruits
+0 boulangerie: pain | baguette | pain de mie | pain burger | croissants | pain au chocolat | pain au lait | brioche | crêpes fourrées @ boulangerie | viennoiserie | pain | patis
+
+1 boucherie et volaille: steak haché | steak à griller | filet de poulet | poulet apéritif @ bouch | vol.ls | volaille
+1 poissonnerie: poisson pané | saumon fumé | surimi | acras @ poisson | saurisserie
+1 charcuterie et traiteur: saucisses | jambon blanc | jambon cru | saucisson | andouille | pâté | charcuterie apéritif | lardons | steak végétal | nems | riz cantonais | verrines | blinis | galettes de sarrasin | gnocchi | pâte à tarte | gaspacho | choucroute @ charc | saucisson | traiteur
+
+2 fromages: fromage râpé | parmesan | camembert | brie | comté | roquefort | mont d'or | morbier | chèvre | mimolette | feta | abondance | raclette | mascarpone | fromage à burger @ fromage
+2 crèmerie et œufs: beurre | crème fraîche | lait | lait aromatisé | yaourt | compote | dessert lacté | œufs @ ultra frais | laits | beurre | oeufs
+2 surgelés: pizza | frites @ surgele
+
+3 épicerie salée: croûtons | tortillas | nouilles instantanées | soupe | plats en conserve | pâtes | riz | sel | huile | huile d'olive | haricots verts | légumes en conserve | tomates en conserve | sauce tomate | pesto | sauce soja | sauces froides | mayonnaise | moutarde | ketchup | cornichons @ conserves | plats cuisines | condiments | sauces | pates | riz | huiles | vinaigre | sel | epices | aides a la cuisine | potages | produits etrangers
+3 apéritif: olives | sauce apéritif | chips @ aperitif | chips | produits sales
+
+4 épicerie sucrée: café | céréales | farine | sucre | lait végétal | biscuits | barres de céréales | chocolat | chocolats | bonbons | pâte à tartiner @ biscuits | cafe | cereales | chocolats | confiserie | confitures | farines | dietetique
+4 boissons sans alcool: eau | cola | soda | sirop | jus de pomme | jus d'orange | citronnade | thé glacé | kombucha @ boissons sans | sirops | jus de fruits | jus | eaux
+4 bières, vins et cidres: bière | bière sans alcool | cidre | rosé | vin rouge | vin sans alcool | bulles @ bieres | vins | champagnes | cidres
+
+5 hygiène et beauté: papier toilette | mouchoirs | shampoing @ parfumerie | parapharmacie | papier toilette | mouchoirs | hygiene
+5 entretien: lessive | alcool ménager @ entretien | menage
+5 animaux: croquettes chat | croquettes chien | pâtée chien | friandises chien | litière @ chien | litiere | animaux | aliments animaux
+5 maison et bazar: @ la table | la cuisine | papeterie | bricolage | chaussettes | cadeaux | bureautique | auto

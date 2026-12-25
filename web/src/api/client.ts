@@ -102,6 +102,30 @@ export function takenName(error: unknown): string | null {
   return (error.response as { taken?: string }).taken ?? null
 }
 
+/** The family that left the reserve since it was proposed, when it is why the server refused. */
+export function movedName(error: unknown): string | null {
+  if (!(error instanceof ClientResponseError)) return null
+  return (error.response as { moved?: string }).moved ?? null
+}
+
+/** A family of the reserve. */
+export interface WaitingFamily {
+  itemId: string
+  name: string
+  /** The aisle that the receipts tell, when it is not the one proposed. */
+  otherAisle: string
+}
+
+/** Where the families of the reserve could stand. An aisle without ID would be created. */
+export interface StockProposal {
+  aisles: (Aisle & { families: WaitingFamily[] })[]
+  /** Those that nothing places. */
+  unknown: WaitingFamily[]
+}
+
+/** An aisle, created when it has no ID, with the families to place in it. */
+export type ChosenAisle = Aisle & { itemIds: string[] }
+
 /** A product already followed, with the name of its family. */
 export interface Followed {
   product: string
@@ -354,6 +378,9 @@ export const api = {
   deleteAisle: (aisleId: string) => send<void>('DELETE', `aisles/${id(aisleId)}`),
   /** In an aisle, in a new one, or in the reserve with an empty ID. */
   place: (itemIds: string[], to: { aisleId: string } | { aisle: Omit<Aisle, 'id'> }) => send<{ aisleId: string }>('POST', 'items/place', { itemIds, ...to }),
+  stockProposal: () => send<StockProposal>('GET', 'aisles/proposal'),
+  /** All or nothing. It gives the IDs of the aisles created. */
+  stock: (aisles: ChosenAisle[]) => send<{ created: string[] }>('POST', 'aisles/stock', { aisles }),
   /** Forgets all that was sorted and arranged. The receipts stay. */
   reset: () => send<void>('POST', 'reset'),
   renameProduct: (productId: string, name: string) => send<void>('PATCH', `products/${id(productId)}`, { name }),

@@ -5,6 +5,8 @@ import { api, takenName, type Aisle, type PantryShelf } from '../api/client'
 import { department, t } from '../i18n'
 import { Button, Failure, fieldClass, Icon, Loading, Screen } from '../ui/kit'
 import { Levelled, type Level } from '../ui/Level'
+import { Stock } from './Stock'
+import { chosenOf, groupsOf, noChoice, preview } from './stocking'
 import { drawPlan, familiesOf, find, freePlace, type Piece, type Plan, type Target } from './plan'
 
 // React Flow comes with this screen only (ADR 0021).
@@ -49,7 +51,21 @@ export function StorePlan() {
   const ratio = useRatio()
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
   const aisles = useQuery({ queryKey: ['aisles'], queryFn: api.aisles })
-  const plan = useMemo(() => drawPlan(aisles.data ?? [], pantry.data ?? [], !isWide, ratio), [aisles.data, pantry.data, isWide, ratio])
+  const proposal = useQuery({ queryKey: ['stock'], queryFn: api.stockProposal, enabled: isWide })
+  const [opened, setOpened] = useState(false)
+  const [choices, setChoices] = useState(noChoice)
+  const stocking = opened && isWide && proposal.data !== undefined
+  const accepted = useMemo(
+    () => (stocking ? chosenOf(groupsOf(proposal.data, aisles.data ?? [], choices), choices) : null),
+    [stocking, proposal.data, aisles.data, choices],
+  )
+  // While a proposal is shown, the map is the shop as it would be.
+  const shown = useMemo(() => (accepted ? preview(aisles.data ?? [], pantry.data ?? [], accepted) : null), [accepted, aisles.data, pantry.data])
+  const plan = useMemo(
+    () => drawPlan(shown?.aisles ?? aisles.data ?? [], shown?.shelves ?? pantry.data ?? [], !isWide, ratio),
+    [shown, aisles.data, pantry.data, isWide, ratio],
+  )
+  const title = useRef<HTMLHeadingElement>(null)
   const [chosen, setChosen] = useState<Piece | null>(null)
   const [look, setLook] = useState(0)
   // The crates took another shape: the view follows.
@@ -74,9 +90,9 @@ export function StorePlan() {
       void client.invalidateQueries()
     },
   })
-  const run = (action: () => Promise<Done>) => {
+  const run = (action: () => Promise<Done>, then?: () => void) => {
     setDone(null)
-    write.mutate(action)
+    write.mutate(action, { onSuccess: then })
   }
   const ask = (next: Naming) => {
     write.reset()
@@ -152,15 +168,55 @@ export function StorePlan() {
     setChosen(piece)
     setLook((n) => n + 1)
   }
+  const openStock = () => {
+    write.reset()
+    setDone(null)
+    setChoices(noChoice)
+    setOpened(true)
+    show(null)
+  }
+  const closeStock = () => {
+    setOpened(false)
+    show(null)
+    // What had the keyboard is gone.
+    title.current?.focus()
+  }
+  const stock = () => {
+    if (!accepted) return
+    const itemIds = accepted.flatMap((a) => a.itemIds)
+    run(async () => {
+      const { created } = await api.stock(accepted)
+      return { text: t.stock.done(itemIds.length), undo: () => unstock(itemIds, created) }
+    }, closeStock)
+  }
+  const waiting = proposal.data?.aisles.reduce((n, a) => n + a.families.length, 0) ?? 0
   // A name taken is told under its field.
   const failed = write.isError && !naming && takenName(write.error) === null
 
   return (
     <main className="flex h-[calc(100dvh-var(--header))] flex-col pb-[env(safe-area-inset-bottom)]">
       <div className="flex flex-wrap items-center gap-x-5 px-5 py-1">
-        <h1 className="text-xl">{t.plan.title}</h1>
+        <h1 ref={title} tabIndex={-1} className="text-xl outline-none">{t.plan.title}</h1>
         <div className={`ml-auto flex gap-5 ${textClass}`}>
-          {isWide && (
+          {stocking && (
+            <>
+              <p className="self-center text-text-muted">{t.stock.preview}</p>
+              <Button tone="quiet" disabled={write.isPending} onClick={() => { write.reset(); closeStock() }}>{t.stock.quit}</Button>
+            </>
+          )}
+          {isWide && !stocking && (
+            <>
+              {proposal.data && waiting === 0 && <p id="nothing-to-stock" className="self-center text-text-muted">{t.stock.nothing(proposal.data.unknown.length)}</p>}
+              {proposal.isError && (
+                <>
+                  <p role="alert" className="self-center text-alert">{t.stock.failed}</p>
+                  <Button tone="quiet" onClick={() => void proposal.refetch()}>{t.retry}</Button>
+                </>
+              )}
+              <Button tone="quiet" aria-describedby={waiting === 0 ? 'nothing-to-stock' : undefined} disabled={write.isPending || waiting === 0} onClick={openStock}>{t.stock.open(waiting)}</Button>
+            </>
+          )}
+          {isWide && !stocking && (
             <Button tone="quiet" disabled={write.isPending} onClick={() => ask({ level: 'aisle', title: t.plan.nameAisle, name: '', save: (name) => createAisle({ name, ...freePlace(plan) }, []) })}>
               {t.plan.addAisle}
             </Button>
@@ -172,11 +228,11 @@ export function StorePlan() {
         <section aria-label={t.plan.title} className="min-h-0 min-w-0 flex-1">
           <MapBoundary>
             <Suspense fallback={<Loading />}>
-              <StoreMap plan={plan} version={version} movable={isWide && !write.isPending && !naming} selected={selected} look={look} onSelect={setChosen} onDrop={move} />
+              <StoreMap plan={plan} version={version} coming={shown?.coming} movable={isWide && !stocking && !write.isPending && !naming} selected={stocking ? null : selected} look={look} onSelect={setChosen} onDrop={move} />
             </Suspense>
           </MapBoundary>
         </section>
-        <aside className={`${textClass} flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l`}>
+        <aside className={`${textClass} relative flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l`}>
           <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-2 empty:hidden">
             {done && (
               <>
@@ -187,16 +243,26 @@ export function StorePlan() {
               </>
             )}
           </div>
-          <p role="alert" className="font-semibold text-alert empty:hidden">{failed ? t.plan.failed : ''}</p>
-          <Picker plan={plan} selected={selected} onPick={show} />
-          {!isWide && <p className="text-text-muted">{t.plan.readOnly}</p>}
-          {selected ? (
-            <Details
-              key={`${selected.kind}/${selected.id}`} plan={plan} aisles={aisles.data} shelves={pantry.data} piece={selected}
-              editable={isWide} busy={write.isPending} onMove={move} onWrite={run}
+          {stocking && (
+            <Stock
+              proposal={proposal.data} aisles={aisles.data} choices={choices} busy={write.isPending} error={write.error}
+              onChange={(next) => { write.reset(); setChoices(next) }} onAccept={stock}
             />
-          ) : (
-            <p className="text-text-muted">{aisles.data.length === 0 && isWide ? t.plan.start : t.plan.pick}</p>
+          )}
+          {!stocking && (
+            <>
+              <p role="alert" className="font-semibold text-alert empty:hidden">{failed ? t.plan.failed : ''}</p>
+              <Picker plan={plan} selected={selected} onPick={show} />
+              {!isWide && <p className="text-text-muted">{t.plan.readOnly}</p>}
+              {selected ? (
+                <Details
+                  key={`${selected.kind}/${selected.id}`} plan={plan} aisles={aisles.data} shelves={pantry.data} piece={selected}
+                  editable={isWide} busy={write.isPending} onMove={move} onWrite={run}
+                />
+              ) : (
+                <p className="text-text-muted">{aisles.data.length === 0 && isWide ? t.plan.start : t.plan.pick}</p>
+              )}
+            </>
           )}
         </aside>
       </div>
@@ -217,6 +283,13 @@ const storedAisle = (shelf: PantryShelf) => (shelf.placed ? shelf.aisleId : '')
 const putBack = (families: PantryShelf[]) => {
   const [first] = families
   return first ? api.place(families.map((f) => f.item.id), { aisleId: storedAisle(first) }) : Promise.resolve()
+}
+
+/** Sends families back to the reserve, then deletes the aisles made for them, unless someone put something else there. */
+const unstock = async (itemIds: string[], created: string[]) => {
+  await api.place(itemIds, { aisleId: '' })
+  const used = new Set((await api.pantry()).filter((s) => s.placed).map((s) => s.aisleId))
+  for (const id of created) if (!used.has(id)) await api.deleteAisle(id)
 }
 
 /** Why a name was refused, and where the one that has it stands. */

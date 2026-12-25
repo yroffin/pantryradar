@@ -20,7 +20,19 @@ const MaxColumn = 99
 // PlaceAisle puts an aisle at its column and rank among the others, which make room for it. An aisle
 // already there leaves its former place. Without ID, it is the only one so in the result.
 func PlaceAisle(aisles []Aisle, placed Aisle) []Aisle {
-	out := RemoveAisle(aisles, placed.ID)
+	return insertAisle(RemoveAisle(aisles, placed.ID), placed)
+}
+
+// AddAisles puts new aisles at their columns and ranks, one after the other. The others make room for them.
+func AddAisles(aisles, added []Aisle) []Aisle {
+	out := slices.Clone(aisles)
+	for _, a := range added {
+		out = insertAisle(out, a)
+	}
+	return out
+}
+
+func insertAisle(out []Aisle, placed Aisle) []Aisle {
 	inColumn := 0
 	for _, a := range out {
 		if a.Column == placed.Column {
@@ -73,6 +85,14 @@ type AisleChange struct {
 	// When none is created either, they go back to the reserve.
 	ItemIDs []string
 	Into    string
+	// Stock places families in several aisles of Save at once.
+	Stock []AisleStock
+}
+
+// AisleStock is the families to place in the aisle of this name.
+type AisleStock struct {
+	Aisle   string
+	ItemIDs []string
 }
 
 // ProductMove puts a product in another family, all or nothing.

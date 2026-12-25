@@ -41,6 +41,24 @@ in it, from 0 without gap. It only places things, and the spending of Habitudes
   read again in the new name (Units), which may change the stock and the rhythm of its family. The name of
   another product is refused the same way: two products are never merged.
 
+### Stocking the shop
+A reference layout, how a French supermarket is usually laid out, proposes an aisle for the families of the reserve
+(ADR 0028). It is `layout.txt`, embedded in the app: aisles with their column, the needs (receipts.md) that stand there, and beginnings
+of words of departments. A wrong line stops the startup.
+
+- `GET /aisles/proposal` writes nothing. It gives the aisles that would receive something, without ID when they would be created, their
+  families, and the families that nothing places (`unknown`). Families standing in an aisle, placed or by their department, are
+  never in it.
+- The reference aisle of a family is that of its need: the need of the same name, else the one most of its products have, the
+  first by name when equal. Without any, it is that of its department, by the longest beginning of a word found. Else it is unknown.
+- The aisle proposed is the one of the household with the same name, whatever the case and accents; else the one where someone placed
+  the most families of this reference aisle, two at least; else a new one.
+- When the department tells another aisle than the need, the family gives it (`otherAisle`).
+- New aisles stand right of the others, in the columns of the layout, without empty one. The others do not move.
+- `POST /aisles/stock` takes aisles, new or not, with their families, all or nothing, and gives the IDs of those created. A family that
+  left the reserve is refused (409) with its name (`moved`), a name of aisle already used too (`taken`).
+- A family left out stays in the reserve, unless an aisle created has the name of its department.
+
 ## Units
 - The content of a product is read in its name: `x12` is 12 pieces, `2x25cl` 500 millilitres. A
   product sold by weight uses the weight of each line.
