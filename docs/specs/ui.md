@@ -3,6 +3,10 @@
 Five tabs: Placard, Liste, Habitudes, Plan, Administration. French, phone first, 390 px wide without side scroll.
 Only Plan du magasin needs a wider screen, to rearrange.
 
+- **Look**: Roboto, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
+  whatever the system asks for. A button of the header switches to light and back; this browser remembers
+  it, also after a sign-out. The bar of the browser follows. The font and every colour of both themes are in
+  `web/src/theme.css`. The installed app takes its colours from the dark theme.
 - **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
   it. It appears from the shop down to the price, under a radar sweep, while a bar fills with time; then
   it fades out, within 3 seconds in all. A tap or any key skips it. It shows when someone enters the
@@ -11,9 +15,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
   1 second is given up. With reduced motion, it is still.
 - **Header**: on every screen but the sign-in, it stays at the top while scrolling. It shows the initial,
   the name and the email of the person signed in, or the email alone without a name, cut when too long,
-  and "Se déconnecter", which leads to the sign-in screen, even without the server.
-- **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
-  to sort when there are some; the jars by aisle, else by department (pantry.md), in alphabetical order, "Sans
+  the button of the theme, and "Se déconnecter", which leads to the sign-in screen, even without the server.
+- **Placard** (`/`): a sentence naming what runs out, in the main colour; buttons to the review and to the labels
+  to sort when there are some; a card of jars per aisle, else per department (pantry.md), in alphabetical order, "Sans
   rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
   a list, whatever their department, those that left the habits; the number of unreadable mails, as a link to
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap

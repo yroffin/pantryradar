@@ -61,12 +61,12 @@ export function Tabs() {
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <AccountHeader />
       <Outlet />
-      <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
+      <nav className="fixed inset-x-0 bottom-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
         {/* As wide as their names: five equal columns are too narrow for "Administration" on a phone. */}
         <ul className="mx-auto flex max-w-lg">
           {tabs.map((tab) => (
             <li key={tab.to} className="flex-auto">
-              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-xs font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
+              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-xs font-semibold ${isActive ? 'bg-muted text-primary' : 'text-text-muted'}`}>
                 <Icon name={tab.icon} />
                 {tab.label}
               </NavLink>

@@ -56,11 +56,11 @@ export function ProductsTip({ family, products }: { family: string; products: { 
         ref={button} type="button" popoverTarget={id} aria-label={t.pantry.followedIn(family, products.length)}
         className="flex size-11 items-center justify-center rounded-full" onClick={onClick} onFocus={onFocus}
       >
-        <span className="min-w-8 rounded-md bg-porcelain px-1.5 text-center font-semibold text-cobalt ring-2 ring-cobalt">{products.length}</span>
+        <span className="min-w-8 rounded-md bg-surface px-1.5 text-center font-semibold text-primary ring-2 ring-primary">{products.length}</span>
       </button>
       <div
         ref={tip} id={id} popover="auto" role="group" aria-label={t.pantry.followedIn(family, products.length)} tabIndex={-1} style={place}
-        className="absolute inset-auto m-0 overflow-y-auto rounded-2xl bg-porcelain px-4 py-3 text-ink ring-2 ring-cobalt ring-inset"
+        className="absolute inset-auto m-0 overflow-y-auto rounded-card bg-surface px-4 py-3 text-text ring-2 ring-primary ring-inset"
         onBeforeToggle={onBeforeToggle} onToggle={onToggle}
       >
         <p className="font-semibold">{t.pantry.followed(products.length)}</p>

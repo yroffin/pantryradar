@@ -79,9 +79,9 @@ function Place({ place: p }: { place: FoundPlace }) {
           </Link>
         ) : t.receipts.places[p.place]}
       </h2>
-      <p className="text-slate">{t.receipts.foundIn(p.count, p.cents)}</p>
+      <p className="text-text-muted">{t.receipts.foundIn(p.count, p.cents)}</p>
       <ul>
-        {p.labels.map((l) => <li key={l.label} className="border-b border-mist py-2"><Label label={l} toSort={p.place === 'unsorted'} /></li>)}
+        {p.labels.map((l) => <li key={l.label} className="border-b border-border py-2"><Label label={l} toSort={p.place === 'unsorted'} /></li>)}
       </ul>
     </section>
   )
@@ -93,8 +93,8 @@ function Label({ label: l, toSort }: { label: FoundLabel; toSort: boolean }) {
       <details>
         <summary className="min-h-11 cursor-pointer py-1">
           <span className="font-semibold break-words">{l.product || l.label}</span>
-          {l.product && <span className="block text-sm break-words text-slate">{l.label}</span>}
-          <span className="block text-sm text-slate">{t.receipts.foundIn(l.count, l.cents)}</span>
+          {l.product && <span className="block text-sm break-words text-text-muted">{l.label}</span>}
+          <span className="block text-sm text-text-muted">{t.receipts.foundIn(l.count, l.cents)}</span>
         </summary>
         <ul className="pl-4">
           {l.purchases.map((b, i) => (
@@ -102,12 +102,12 @@ function Label({ label: l, toSort }: { label: FoundLabel; toSort: boolean }) {
               <Link to={`/administration/tickets/${encodeURIComponent(b.number)}`} className="flex min-h-13 items-center gap-3 py-1">
                 <span className="flex-1">
                   <span className="block">{dayWithYear(b.purchasedAt)}</span>
-                  <span className="block text-sm text-slate">
+                  <span className="block text-sm text-text-muted">
                     {t.receipts.shop(b)}, {t.receipts.quantity(b)}
-                    {b.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
+                    {b.invalidated && <span className="font-semibold text-alert">, {t.receipts.invalidated}</span>}
                   </span>
                 </span>
-                <span className={`tabular-nums ${b.invalidated ? 'text-slate line-through' : ''}`}>{money(b.cents)}</span>
+                <span className={`tabular-nums ${b.invalidated ? 'text-text-muted line-through' : ''}`}>{money(b.cents)}</span>
                 <Icon name="next" size={18} />
               </Link>
             </li>
@@ -115,7 +115,7 @@ function Label({ label: l, toSort }: { label: FoundLabel; toSort: boolean }) {
         </ul>
       </details>
       {toSort && l.count > 0 && (
-        <Link to={`/ranger?libelle=${encodeURIComponent(l.label)}`} className="inline-flex min-h-11 items-center font-semibold text-cobalt underline decoration-mist decoration-2 underline-offset-4">
+        <Link to={`/ranger?libelle=${encodeURIComponent(l.label)}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline decoration-border decoration-2 underline-offset-4">
           {t.receipts.sortLabel}
         </Link>
       )}

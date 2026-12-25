@@ -1,0 +1,63 @@
+/* The look of the app: its font and all its colours. This is the only file to edit.
+   With `make dev`, a change shows at once; otherwise, build again. */
+
+/* 1. FONT. For another one: `npm install @fontsource-variable/<name>` in web/, then change
+   these two lines. */
+@import '@fontsource-variable/roboto';
+@theme static {
+  --font-sans: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 2. DARK THEME, the default. */
+@theme static {
+  --color-background: #111111; /* the page */
+  --color-surface: #1a1b1e; /* cards, header, fields */
+  --color-muted: #272a31; /* quiet grounds: selected tab, empty bars */
+  --color-border: #3a3d45;
+  --color-text: #f8fafc;
+  --color-text-muted: #a3adbd;
+  --color-primary: #8aa2ff; /* buttons, links, charts: the cobalt, lighter to be read on black */
+  --color-on-primary: #0f172a; /* text on primary */
+  --color-highlight: #f6c945; /* what is selected, bars */
+  --color-on-highlight: #17233f; /* text on highlight */
+  --color-alert: #ff8a75; /* what runs out, errors */
+  --color-shadow: #000000;
+
+  /* What is in the jars, one per family. */
+  --color-jar-1: #f6c945;
+  --color-jar-2: #8fb98a;
+  --color-jar-3: #a67c63;
+  --color-jar-4: #7d8fd1;
+  --color-jar-5: #e8a15c;
+
+  /* The opening screen, the same in both themes. */
+  --color-night: #121e31;
+  --color-radar: #5eeab0;
+}
+
+/* 3. LIGHT THEME: the same names. */
+:root[data-theme='light'] {
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-muted: #eef2f9;
+  --color-border: #dbe2ec;
+  --color-text: #0f172a;
+  --color-text-muted: #56627a;
+  --color-primary: #1f3fa8;
+  --color-on-primary: #ffffff;
+  --color-highlight: #f6c945;
+  --color-on-highlight: #17233f;
+  --color-alert: #c23421;
+  --color-shadow: #17233f;
+
+  --color-jar-1: #f6c945;
+  --color-jar-2: #8fb98a;
+  --color-jar-3: #7a5744;
+  --color-jar-4: #7d8fd1;
+  --color-jar-5: #e8a15c;
+}
+
+/* 4. SHAPES. */
+@theme static {
+  --radius-card: 0.75rem;
+}

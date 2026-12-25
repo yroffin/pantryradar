@@ -16,7 +16,7 @@ export function Habits() {
   return (
     <Screen>
       <h1>{o.averageBasketCents > 0 ? t.habits.summary(o.tripsPerMonth, o.averageBasketCents) : t.habits.title}</h1>
-      <p className="-mt-3 text-slate">{o.receipts > 0 ? t.habits.since(o.since, o.receipts) : t.habits.empty}</p>
+      <p className="-mt-3 text-text-muted">{o.receipts > 0 ? t.habits.since(o.since, o.receipts) : t.habits.empty}</p>
       {o.receipts > 0 && (
         <section className="flex flex-col gap-3">
           <h2>{t.habits.months}</h2>
@@ -30,7 +30,7 @@ export function Habits() {
             {o.departments.map((d) => (
               <li key={d.name}>
                 <div className="flex justify-between gap-4"><span>{department(d.name)}</span><span className="font-semibold tabular-nums">{about(d.cents)}</span></div>
-                <div className="mt-1 h-3 rounded-full bg-mist"><div className="h-full rounded-full bg-butter" style={{ width: `${(d.cents / most) * 100}%` }} /></div>
+                <div className="mt-1 h-3 rounded-full bg-muted"><div className="h-full rounded-full bg-highlight" style={{ width: `${(d.cents / most) * 100}%` }} /></div>
               </li>
             ))}
           </ul>
@@ -41,10 +41,10 @@ export function Habits() {
           <h2>{t.habits.products}</h2>
           <ul>
             {items.map((s) => (
-              <li key={s.item.id} className="border-b border-mist">
+              <li key={s.item.id} className="border-b border-border">
                 <Link to={`/habitudes/${s.item.id}`} className="flex min-h-13 items-center gap-3">
                   <span className="flex-1 font-semibold">{s.item.name}</span>
-                  <span className="text-slate">{s.unitDays > 0 ? duration(s.unitDays) : ''}</span>
+                  <span className="text-text-muted">{s.unitDays > 0 ? duration(s.unitDays) : ''}</span>
                   <Icon name="next" size={18} />
                 </Link>
               </li>

@@ -38,31 +38,31 @@ export function List() {
       </form>
       <Problem show={add.isError || check.isError || remove.isError} />
       {list.data.length === 0 ? (
-        <p className="text-slate">{t.list.empty}</p>
+        <p className="text-text-muted">{t.list.empty}</p>
       ) : (
         <>
-          <ul className="border-t-3 border-cobalt">
+          <ul className="border-t border-border">
             <AnimatePresence initial={false}>
               {list.data.map(({ item, product, done }) => (
-                <motion.li key={item.id} layout="position" exit={{ opacity: 0 }} className="flex items-center border-b border-mist">
+                <motion.li key={item.id} layout="position" exit={{ opacity: 0 }} className="flex items-center border-b border-border">
                   <label className="flex min-h-14 flex-1 cursor-pointer items-center gap-4 text-lg">
                     <input type="checkbox" className="peer sr-only" checked={done} onChange={(e) => check.mutate({ id: item.id, done: e.target.checked })} />
-                    <span className="grid size-7 place-items-center rounded-lg text-transparent ring-2 ring-cobalt ring-inset peer-checked:bg-cobalt peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cobalt">
+                    <span className="grid size-7 place-items-center rounded-lg text-transparent ring-2 ring-primary ring-inset peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
                       <Icon name="check" size={18} />
                     </span>
                     <span className="min-w-0 py-2 leading-tight">
-                      <span className={`block break-words ${done ? 'text-slate line-through' : 'font-semibold'}`}>{item.name}</span>
-                      {product && product !== item.name && <span className="block text-base break-words text-slate">{product}</span>}
+                      <span className={`block break-words ${done ? 'text-text-muted line-through' : 'font-semibold'}`}>{item.name}</span>
+                      {product && product !== item.name && <span className="block text-base break-words text-text-muted">{product}</span>}
                     </span>
                   </label>
-                  <button type="button" className="grid size-12 place-items-center text-slate" aria-label={t.list.remove(item.name)} onClick={() => remove.mutate(item.id)}>
+                  <button type="button" className="grid size-12 place-items-center text-text-muted" aria-label={t.list.remove(item.name)} onClick={() => remove.mutate(item.id)}>
                     <Icon name="close" size={18} />
                   </button>
                 </motion.li>
               ))}
             </AnimatePresence>
           </ul>
-          <p className="text-slate">{t.list.hint}</p>
+          <p className="text-text-muted">{t.list.hint}</p>
           {left.length > 0 && 'clipboard' in navigator && (
             <Button tone="plain" className="self-start" onClick={() => void copy()}>{copied ? t.list.copied : t.list.copy}</Button>
           )}

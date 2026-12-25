@@ -11,7 +11,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
     return { failed: true }
   }
   override render() {
-    return this.state.failed ? <p role="alert" className="text-slate">{t.item.chartFailed}</p> : this.props.children
+    return this.state.failed ? <p role="alert" className="text-text-muted">{t.item.chartFailed}</p> : this.props.children
   }
 }
 
@@ -26,12 +26,12 @@ export function HistoryChart(props: HistoryChartProps) {
         </div>
       </Guard>
       <details>
-        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-cobalt underline decoration-mist decoration-2 underline-offset-4">{t.item.detail}</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary underline decoration-border decoration-2 underline-offset-4">{t.item.detail}</summary>
         <ul>
           {entries.map((e, i) => (
-            <li key={i} className="border-b border-mist py-2">
+            <li key={i} className="border-b border-border py-2">
               <span className="font-semibold">{dayWithYear(e.on)}</span>
-              <span className="block break-words text-slate">{e.text}</span>
+              <span className="block break-words text-text-muted">{e.text}</span>
             </li>
           )).reverse()}
         </ul>

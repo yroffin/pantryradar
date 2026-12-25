@@ -71,13 +71,14 @@ export const t = {
     refused: 'Ce compte n’est pas autorisé. Ajoutez son adresse à ALLOWED_EMAILS, puis redémarrez le serveur.',
     pending: 'Connexion en cours',
   },
-  account: { signOut: 'Se déconnecter' },
+  account: { signOut: 'Se déconnecter', toLight: 'Passer au thème clair', toDark: 'Passer au thème sombre' },
   pantry: {
     allGood: 'Rien ne manque pour l’instant',
+    missingLead: 'Bientôt fini :',
     missing: (names: string[], more: number) =>
       more > 0
-        ? `Bientôt fini : ${names.join(', ')} et ${plural(more, 'autre', 'autres')}`
-        : `Bientôt fini : ${enumerate(names)}`,
+        ? `${names.join(', ')} et ${plural(more, 'autre', 'autres')}`
+        : enumerate(names),
     review: (n: number) => `Vérifier ${plural(n, 'produit', 'produits')}`,
     sort: (n: number) => `Ranger ${plural(n, 'libellé', 'libellés')} de ticket`,
     noDepartment: 'Sans rayon',

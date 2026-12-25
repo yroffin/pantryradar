@@ -12,8 +12,8 @@ describe('texts', () => {
     expect([1, 13, 14, 25, 62].map(duration)).toEqual(['1 jour', '13 jours', '2 semaines', '4 semaines', '2 mois'])
   })
   it('names what runs out', () => {
-    expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('Bientôt fini : beurre et café')
-    expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('Bientôt fini : beurre, café, lait et 2 autres')
+    expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('beurre et café')
+    expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('beurre, café, lait et 2 autres')
   })
   it('counts the products of a jar', () => {
     expect(t.pantry.followed(1)).toBe('1 produit suivi')

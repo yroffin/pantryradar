@@ -30,8 +30,8 @@ export function Administration() {
     <Screen>
       <div className="flex flex-col gap-3">
         <h1>{t.scans.title}</h1>
-        <p className="text-slate">{t.scans.text}</p>
-        {me.data.scanMaxDays > 0 && <p className="text-slate">{t.scans.limit(me.data.scanMaxDays)}</p>}
+        <p className="text-text-muted">{t.scans.text}</p>
+        {me.data.scanMaxDays > 0 && <p className="text-text-muted">{t.scans.limit(me.data.scanMaxDays)}</p>}
       </div>
       <section className="flex flex-col items-start gap-2">
         {me.data.canScan ? (
@@ -40,16 +40,16 @@ export function Administration() {
           <p>{t.scans.noMailbox}</p>
         )}
         <p role="status" className="empty:hidden">
-          {running ? t.scans.busy : latest && <span className="text-slate">{t.scans.latest(latest)}</span>}
+          {running ? t.scans.busy : latest && <span className="text-text-muted">{t.scans.latest(latest)}</span>}
         </p>
         <Problem show={start.isError && !alreadyRunning(start.error)} />
-        {failed > 0 && <p className="text-tomato">{t.scans.unreadableMails(failed)}</p>}
+        {failed > 0 && <p className="text-alert">{t.scans.unreadableMails(failed)}</p>}
       </section>
-      <div className="border-t border-mist">
-        <Link to="/administration/tickets" className="flex min-h-16 items-center gap-3 border-b border-mist py-2">
+      <div className="border-t border-border">
+        <Link to="/administration/tickets" className="flex min-h-16 items-center gap-3 border-b border-border py-2">
           <span className="flex-1">
             <span className="block font-semibold">{t.receipts.link}</span>
-            <span className="block text-sm text-slate">{t.receipts.linkText}</span>
+            <span className="block text-sm text-text-muted">{t.receipts.linkText}</span>
           </span>
           <Icon name="next" size={20} />
         </Link>
@@ -59,11 +59,11 @@ export function Administration() {
           <h2>{t.scans.history}</h2>
           <ul>
             {scans.data.map((s) => (
-              <li key={s.id} className="border-b border-mist">
+              <li key={s.id} className="border-b border-border">
                 <Link to={`/administration/collectes/${s.id}`} className="flex min-h-16 items-center justify-between gap-3 py-2">
                   <span>
                     <span className="block font-semibold">{t.scans.date(s.startedAt)}</span>
-                    <span className="block text-sm text-slate">
+                    <span className="block text-sm text-text-muted">
                       <Result scan={s} />
                       {t.scans.outcome(s)}
                     </span>
@@ -83,10 +83,10 @@ export function Administration() {
 const alreadyRunning = (error: Error | null) => error instanceof ClientResponseError && error.status === 409
 
 const resultTones: Record<Scan['status'], string> = {
-  running: 'text-cobalt',
-  done: 'text-ink',
-  incomplete: 'text-tomato',
-  failed: 'text-tomato',
+  running: 'text-primary',
+  done: 'text-text',
+  incomplete: 'text-alert',
+  failed: 'text-alert',
 }
 
 function Result({ scan }: { scan: Scan }) {
@@ -110,7 +110,7 @@ export function ScanPage() {
         <>
           <div className="flex flex-col gap-3">
             <h1>{t.scans.date(scan.data.startedAt)}</h1>
-            <p role="status" className="text-slate">
+            <p role="status" className="text-text-muted">
               <Result scan={scan.data} />, {t.scans.origin[scan.data.origin]}
               {scan.data.status !== 'running' && `, ${t.scans.duration(scan.data.ms)}`}
             </p>
@@ -129,11 +129,11 @@ export function ScanPage() {
 }
 
 const marks: Record<ScanStep['state'], string> = {
-  waiting: 'border-2 border-mist',
-  skipped: 'border-2 border-mist',
-  running: 'border-3 border-cobalt motion-safe:animate-pulse',
-  done: 'bg-cobalt text-white',
-  failed: 'bg-tomato text-white',
+  waiting: 'border-2 border-border',
+  skipped: 'border-2 border-border',
+  running: 'border-3 border-primary motion-safe:animate-pulse',
+  done: 'bg-primary text-on-primary',
+  failed: 'bg-alert text-background',
 }
 
 function Step({ step, last, children }: { step: ScanStep; last: boolean; children: ReactNode }) {
@@ -146,18 +146,18 @@ function Step({ step, last, children }: { step: ScanStep; last: boolean; childre
           {step.state === 'done' && <Icon name="check" size={18} />}
           {step.state === 'failed' && <Icon name="close" size={18} />}
         </span>
-        {!last && <span className={`w-0.5 flex-1 ${step.state === 'done' ? 'bg-cobalt' : 'bg-mist'}`} />}
+        {!last && <span className={`w-0.5 flex-1 ${step.state === 'done' ? 'bg-primary' : 'bg-muted'}`} />}
       </div>
       <div className={`min-w-0 pt-0.5 ${last ? '' : 'pb-6'}`}>
-        <h2 className={idle ? 'text-slate' : ''}>{t.scans.steps[step.name]}</h2>
+        <h2 className={idle ? 'text-text-muted' : ''}>{t.scans.steps[step.name]}</h2>
         {step.state !== 'done' && (
-          <p className={step.state === 'failed' ? 'font-semibold text-tomato' : step.state === 'running' ? 'font-semibold text-cobalt' : 'text-sm text-slate'}>
+          <p className={step.state === 'failed' ? 'font-semibold text-alert' : step.state === 'running' ? 'font-semibold text-primary' : 'text-sm text-text-muted'}>
             {t.scans.state[step.state]}
           </p>
         )}
         {!idle && <p className="break-words empty:hidden">{children}</p>}
         {ran && (
-          <p className="text-sm text-slate">
+          <p className="text-sm text-text-muted">
             {step.state === 'done' && <span className="sr-only">{t.scans.state.done}, </span>}
             {t.scans.duration(step.ms)}
           </p>

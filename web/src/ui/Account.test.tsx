@@ -28,6 +28,9 @@ describe('account', () => {
   it('offers to sign out even when the server does not answer', () => {
     expect(shown()).toContain('Se déconnecter')
   })
+  it('offers the light theme, the dark one being the default', () => {
+    expect(shown()).toContain('aria-label="Passer au thème clair"')
+  })
   it('stands above the screen, even while it waits for the network', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>

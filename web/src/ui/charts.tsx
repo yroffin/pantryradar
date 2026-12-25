@@ -9,9 +9,9 @@ export function MonthBars({ months }: { months: Amount[] }) {
         <li key={m.name} className="flex flex-col items-center gap-1 text-sm">
           <span className="font-semibold tabular-nums">{about(m.cents)}</span>
           <span className="flex h-28 w-full items-end">
-            <span className="w-full rounded-t-lg bg-cobalt" style={{ height: `${Math.max(2, (m.cents / most) * 100)}%` }} />
+            <span className="w-full rounded-t-lg bg-primary" style={{ height: `${Math.max(2, (m.cents / most) * 100)}%` }} />
           </span>
-          <span className="text-slate">{monthName(m.name)}</span>
+          <span className="text-text-muted">{monthName(m.name)}</span>
         </li>
       ))}
     </ol>

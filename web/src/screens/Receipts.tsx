@@ -39,7 +39,7 @@ export function Receipts() {
         <>
           <div className="flex flex-col gap-3">
             <h1>{t.receipts.title(all.length, counting.reduce((sum, r) => sum + r.totalCents, 0))}</h1>
-            <p className="text-slate">
+            <p className="text-text-muted">
               {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
             </p>
           </div>
@@ -58,7 +58,7 @@ export function Receipts() {
                 <p role="status" className="empty:hidden">
                   {picked && (
                     <>
-                      <span aria-hidden="true" className="mr-2 inline-block size-3 bg-butter ring-1 ring-cobalt" />
+                      <span aria-hidden="true" className="mr-2 inline-block size-3 bg-highlight ring-1 ring-primary" />
                       {t.receipts.spent(picked.name, picked.cents)}
                     </>
                   )}
@@ -68,17 +68,17 @@ export function Receipts() {
                 <h2>{t.receipts.all}</h2>
                 <ul>
                   {all.map((r) => (
-                    <li key={r.number} className="border-b border-mist">
+                    <li key={r.number} className="border-b border-border">
                       <Link to={`/administration/tickets/${encodeURIComponent(r.number)}`} className="flex min-h-16 items-center gap-3 py-2">
                         <span className="flex-1">
                           <span className="block font-semibold">{dayWithYear(r.purchasedAt)}</span>
-                          <span className="block text-sm text-slate">
+                          <span className="block text-sm text-text-muted">
                             {t.receipts.shop(r)}, {t.receipts.lines(r.lineCount)}
-                            {r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.invalidated}</span>}
-                            {r.problem && !r.invalidated && <span className="font-semibold text-tomato">, {t.receipts.notReread}</span>}
+                            {r.invalidated && <span className="font-semibold text-alert">, {t.receipts.invalidated}</span>}
+                            {r.problem && !r.invalidated && <span className="font-semibold text-alert">, {t.receipts.notReread}</span>}
                           </span>
                         </span>
-                        <span className={`tabular-nums ${r.invalidated ? 'text-slate line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
+                        <span className={`tabular-nums ${r.invalidated ? 'text-text-muted line-through' : 'font-semibold'}`}>{money(r.totalCents)}</span>
                         <Icon name="next" size={20} />
                       </Link>
                     </li>
@@ -100,7 +100,7 @@ export function Receipts() {
         <section className="flex flex-col gap-1">
           <h2>{t.receipts.unreadable}</h2>
           <ul>
-            {imports.data.failed.map((m) => <li key={m.id} className="border-b border-mist py-3"><Mail mail={m} /></li>)}
+            {imports.data.failed.map((m) => <li key={m.id} className="border-b border-border py-3"><Mail mail={m} /></li>)}
           </ul>
         </section>
       )}
@@ -120,7 +120,7 @@ export function RereadAll() {
     onError: () => void scans.refetch(),
   })
   if (!me.data || !scans.data) return null
-  if (!me.data.canScan) return <p className="text-slate">{t.scans.noMailbox}</p>
+  if (!me.data.canScan) return <p className="text-text-muted">{t.scans.noMailbox}</p>
   const running = scans.data.some((s) => s.status === 'running')
   // Someone, or the schedule, was faster: the sentence about the collection in progress tells it.
   const busy = start.error instanceof ClientResponseError && start.error.status === 409
@@ -137,7 +137,7 @@ export function RereadAll() {
       ) : (
         <Button tone="plain" className="self-start" disabled={running} onClick={() => setAsking(true)}>{t.receipts.rereadAll}</Button>
       )}
-      <p role="status" className="text-slate empty:hidden">{running && t.scans.busy}</p>
+      <p role="status" className="text-text-muted empty:hidden">{running && t.scans.busy}</p>
       <Problem show={start.isError && !busy} />
     </section>
   )
@@ -148,9 +148,9 @@ function Mail({ mail }: { mail: MailTrace }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="font-semibold">{t.receipts.readOn(mail.at, mail.readerVersion)}</p>
-      <p className="text-sm text-slate">{t.receipts.source(mail)}</p>
-      {mail.error && <p className="break-words text-tomato">{mail.error}</p>}
-      <p className="font-mono text-xs break-all text-slate">{mail.messageId}</p>
+      <p className="text-sm text-text-muted">{t.receipts.source(mail)}</p>
+      {mail.error && <p className="break-words text-alert">{mail.error}</p>}
+      <p className="font-mono text-xs break-all text-text-muted">{mail.messageId}</p>
       {mail.kept.length > 0 ? (
         <div className="flex flex-wrap gap-x-5">
           {mail.kept.map((kind) => (
@@ -158,7 +158,7 @@ function Mail({ mail }: { mail: MailTrace }) {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-slate">{t.receipts.nothingKept}</p>
+        <p className="text-sm text-text-muted">{t.receipts.nothingKept}</p>
       )}
     </div>
   )
@@ -186,7 +186,7 @@ function Download({ path, name, children }: { path: string; name: string; childr
   return (
     <span className="flex flex-col items-start">
       <Button tone="quiet" disabled={state === 'busy'} onClick={() => void save()}>{children}</Button>
-      <span role="alert" className="text-sm font-semibold text-tomato empty:hidden">{state === 'failed' ? t.receipts.downloadFailed : ''}</span>
+      <span role="alert" className="text-sm font-semibold text-alert empty:hidden">{state === 'failed' ? t.receipts.downloadFailed : ''}</span>
     </span>
   )
 }
@@ -205,22 +205,22 @@ export function ReceiptPage() {
       <h1>{t.receipts.one(r.purchasedAt)}</h1>
       {r.invalidated && (
         <div className="flex flex-col gap-1">
-          <p className="font-semibold text-tomato">{t.receipts.waiting}</p>
+          <p className="font-semibold text-alert">{t.receipts.waiting}</p>
           {r.problem && <p className="break-words">{t.receipts.problem(r.problem)}</p>}
         </div>
       )}
       {!r.invalidated && r.problem && (
         <div className="flex flex-col gap-1">
-          <p className="font-semibold break-words text-tomato">{t.receipts.problem(r.problem)}</p>
+          <p className="font-semibold break-words text-alert">{t.receipts.problem(r.problem)}</p>
           <p>{t.receipts.kept}</p>
         </div>
       )}
       <Paper receipt={r} />
       <section className="flex flex-col gap-2">
         <h2>{t.receipts.check}</h2>
-        <p className="text-slate">{t.receipts.checkText}</p>
+        <p className="text-text-muted">{t.receipts.checkText}</p>
         {r.text ? (
-          <pre tabIndex={0} aria-label={t.receipts.text} className="max-h-96 overflow-auto rounded-2xl bg-porcelain p-4 font-mono text-xs ring-2 ring-mist ring-inset">{r.text}</pre>
+          <pre tabIndex={0} aria-label={t.receipts.text} className="max-h-96 overflow-auto rounded-card bg-surface p-4 font-mono text-xs ring-1 ring-border ring-inset">{r.text}</pre>
         ) : (
           <p>{t.receipts.noText}</p>
         )}
@@ -257,14 +257,14 @@ export function sections(lines: ReceiptLine[]): { department: string; lines: Rec
 function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
   return (
     <article className="drop-shadow-paper">
-      <div className="flex flex-col gap-4 bg-porcelain px-5 pt-6 pb-9 paper">
+      <div className="flex flex-col gap-4 bg-surface px-5 pt-6 pb-9 paper">
         <header className="text-center">
           <p className="font-semibold">{t.receipts.store(r)}</p>
-          <p className="text-slate">{t.scans.date(r.purchasedAt)}</p>
+          <p className="text-text-muted">{t.scans.date(r.purchasedAt)}</p>
         </header>
         {sections(r.lines).map((s, i) => (
-          <section key={i} className="border-t-2 border-dashed border-mist pt-3">
-            {s.department && <h2 className="text-sm text-slate">{department(s.department)}</h2>}
+          <section key={i} className="border-t-2 border-dashed border-border pt-3">
+            {s.department && <h2 className="text-sm text-text-muted">{department(s.department)}</h2>}
             <ul>
               {s.lines.map((l, n) => (
                 <li key={n} className="py-1">
@@ -272,18 +272,18 @@ function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
                     <span className="min-w-0 break-words">{l.label}</span>
                     <span className="tabular-nums">{money(l.cents)}</span>
                   </div>
-                  <p className="text-sm text-slate">{t.receipts.quantity(l)}</p>
+                  <p className="text-sm text-text-muted">{t.receipts.quantity(l)}</p>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        <footer className="border-t-3 border-cobalt pt-3">
-          <p className={`flex justify-between text-2xl font-bold ${r.invalidated ? 'text-slate line-through' : ''}`}>
+        <footer className="border-t border-border pt-3">
+          <p className={`flex justify-between text-2xl font-bold ${r.invalidated ? 'text-text-muted line-through' : ''}`}>
             <span>{t.receipts.total}</span>
             <span className="tabular-nums">{money(r.totalCents)}</span>
           </p>
-          <p className="text-slate">{t.receipts.pieces(r.lineCount, r.pieces)}</p>
+          <p className="text-text-muted">{t.receipts.pieces(r.lineCount, r.pieces)}</p>
         </footer>
       </div>
     </article>

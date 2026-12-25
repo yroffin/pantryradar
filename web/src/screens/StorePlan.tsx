@@ -143,7 +143,7 @@ export function StorePlan() {
           <Button tone="quiet" onClick={() => show(null)}>{t.plan.seeAll}</Button>
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col border-t border-mist lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-border lg:flex-row">
         <section aria-label={t.plan.title} className="min-h-0 min-w-0 flex-1">
           <MapBoundary>
             <Suspense fallback={<Loading />}>
@@ -151,8 +151,8 @@ export function StorePlan() {
             </Suspense>
           </MapBoundary>
         </section>
-        <aside className="flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t-3 border-cobalt bg-porcelain p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l-3">
-          <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-mist px-4 py-2 empty:hidden">
+        <aside className="flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l">
+          <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-2 empty:hidden">
             {done && (
               <>
                 <span className="min-w-0 break-words">{done.text}</span>
@@ -162,16 +162,16 @@ export function StorePlan() {
               </>
             )}
           </div>
-          <p role="alert" className="font-semibold text-tomato empty:hidden">{failed ? t.plan.failed : ''}</p>
+          <p role="alert" className="font-semibold text-alert empty:hidden">{failed ? t.plan.failed : ''}</p>
           <Picker plan={plan} selected={selected} onPick={show} />
-          {!isWide && <p className="text-sm text-slate">{t.plan.readOnly}</p>}
+          {!isWide && <p className="text-sm text-text-muted">{t.plan.readOnly}</p>}
           {selected ? (
             <Details
               key={`${selected.kind}/${selected.id}`} plan={plan} aisles={aisles.data} shelves={pantry.data} piece={selected}
               editable={isWide} busy={write.isPending} onMove={move} onWrite={run}
             />
           ) : (
-            <p className="text-slate">{aisles.data.length === 0 && isWide ? t.plan.start : t.plan.pick}</p>
+            <p className="text-text-muted">{aisles.data.length === 0 && isWide ? t.plan.start : t.plan.pick}</p>
           )}
         </aside>
       </div>
@@ -211,13 +211,13 @@ function NameDialog({ naming, busy, problem, onSave, onCancel }: { naming: Namin
     if (name.trim() && !busy) onSave(name.trim())
   }
   return (
-    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className="m-auto w-96 max-w-[90vw] rounded-3xl bg-porcelain p-6 text-ink backdrop:bg-ink/40">
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className="m-auto w-96 max-w-[90vw] rounded-card bg-surface p-6 text-text backdrop:bg-shadow/50">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-2 font-semibold">
           {naming.title}
           <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} className={`${fieldClass} font-normal`} />
         </label>
-        <p role="alert" className="text-tomato empty:hidden">{problem}</p>
+        <p role="alert" className="text-alert empty:hidden">{problem}</p>
         <div className="flex justify-end gap-3">
           <Button tone="plain" disabled={busy} onClick={onCancel}>{t.plan.cancel}</Button>
           <Button type="submit" disabled={busy || !name.trim()}>{t.plan.create}</Button>
@@ -283,15 +283,15 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
       <div>
         <h2 className="break-words">{lid?.product.name ?? bay?.shelf.item.name ?? (block.kind === 'aisle' ? department(block.aisle.name) : department(block.department))}</h2>
         {bay ? (
-          <dl className="mt-1 text-slate">
-            {lid && <div><dt className="inline">{t.plan.family}</dt> <dd className="inline text-ink">{bay.shelf.item.name}</dd></div>}
-            <div><dt className="inline">{t.plan.aisle}</dt> <dd className="inline text-ink">{standsIn}</dd></div>
+          <dl className="mt-1 text-text-muted">
+            {lid && <div><dt className="inline">{t.plan.family}</dt> <dd className="inline text-text">{bay.shelf.item.name}</dd></div>}
+            <div><dt className="inline">{t.plan.aisle}</dt> <dd className="inline text-text">{standsIn}</dd></div>
           </dl>
         ) : (
-          <p className="mt-1 text-slate">{t.plan.holds(block.bays.length, block.bays.reduce((n, b) => n + b.lids.length, 0))}</p>
+          <p className="mt-1 text-text-muted">{t.plan.holds(block.bays.length, block.bays.reduce((n, b) => n + b.lids.length, 0))}</p>
         )}
         {bay && (
-          <Link to={`/habitudes/${bay.shelf.item.id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-cobalt">
+          <Link to={`/habitudes/${bay.shelf.item.id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
             {t.plan.open} <Icon name="next" size={18} />
           </Link>
         )}
@@ -377,7 +377,7 @@ function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: 
           {t.plan.aisleName}
           <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} font-normal`} />
         </label>
-        <p role="alert" className="text-tomato empty:hidden">{taken}</p>
+        <p role="alert" className="text-alert empty:hidden">{taken}</p>
         <Button type="submit" tone="plain" disabled={busy || !name.trim() || name.trim() === aisle.name}>{t.plan.rename}</Button>
       </form>
       <fieldset className="grid grid-cols-2 gap-2">

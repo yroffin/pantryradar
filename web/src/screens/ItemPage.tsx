@@ -31,7 +31,7 @@ export function ItemPage() {
         <Jar shelf={shelf} size={92} />
         <div className="flex flex-col gap-2 pb-1">
           <h1>{shelf.item.name}</h1>
-          <p className="text-slate">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
+          <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
         </div>
       </div>
       {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
@@ -44,7 +44,7 @@ export function ItemPage() {
         <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
         <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
       </div>
-      <p role="status" className="-mt-3 text-slate empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
+      <p role="status" className="-mt-3 text-text-muted empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
       <Problem show={signal.isError} />
       <History products={products} />
       <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
@@ -65,7 +65,7 @@ function History({ products }: { products: ProductInsight[] }) {
           <legend className="mb-2 text-lg font-semibold">{t.item.productShown}</legend>
         </ProductChoice>
       ) : (
-        <p className="text-slate">{shown.name}</p>
+        <p className="text-text-muted">{shown.name}</p>
       )}
       {/* Keyed: the day selected on a chart belongs to one product. */}
       <Purchases key={`purchases ${shown.id}`} product={shown} />
@@ -117,15 +117,15 @@ function Products({ products }: { products: ProductInsight[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2>{t.item.products}</h2>
-      <p className="text-slate">{t.item.redoText}</p>
+      <p className="text-text-muted">{t.item.redoText}</p>
       <ul>
         {products.map((p) => (
-          <li key={p.id} className="border-b border-mist py-2">
+          <li key={p.id} className="border-b border-border py-2">
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 font-semibold break-words">{p.name}</span>
               {button(p.name, p.labels)}
             </div>
-            <ul className="text-slate">
+            <ul className="text-text-muted">
               {p.labels.map((l) => (
                 <li key={l}>
                   <div className="flex items-center justify-between gap-3">
@@ -133,7 +133,7 @@ function Products({ products }: { products: ProductInsight[] }) {
                     {p.labels.length > 1 && button(l, [l])}
                   </div>
                   {p.sources.filter((s) => s.label === l).map((s) => (
-                    <Link key={s.retailer} to={`/administration/tickets/${encodeURIComponent(s.number)}`} className="flex min-h-11 items-center text-sm underline decoration-mist decoration-2 underline-offset-4">
+                    <Link key={s.retailer} to={`/administration/tickets/${encodeURIComponent(s.number)}`} className="flex min-h-11 items-center text-sm underline decoration-border decoration-2 underline-offset-4">
                       {t.item.source(s)}
                     </Link>
                   ))}

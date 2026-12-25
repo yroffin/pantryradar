@@ -24,14 +24,14 @@ export function SignIn({ problem = '' }: { problem?: string }) {
   }
   return (
     <Screen>
-      <div className="mt-8 flex justify-around border-b-6 border-cobalt" aria-hidden="true">
+      <div className="mt-8 flex justify-around border-b-3 border-primary/50" aria-hidden="true">
         <Jar shelf={sample('Café', 0.75, 'ok')} size={84} />
         <Jar shelf={sample('Beurre', 0.12, 'low')} size={84} />
         <Jar shelf={sample('Lait', 0.5, 'ok')} size={84} />
       </div>
       <h1 className="text-4xl">{t.login.title}</h1>
-      <p className="text-lg text-slate">{t.login.text}</p>
-      <p role="alert" className="font-semibold text-tomato empty:hidden">{problem || (sso.isError || demo.isError ? t.login.failed : '')}</p>
+      <p className="text-lg text-text-muted">{t.login.text}</p>
+      <p role="alert" className="font-semibold text-alert empty:hidden">{problem || (sso.isError || demo.isError ? t.login.failed : '')}</p>
       {methods.isPending && <Loading />}
       {methods.isError && <Failure retry={() => void methods.refetch()} />}
       {methods.data?.sso && <Button disabled={sso.isPending} onClick={() => sso.mutate()}>{t.login.signIn}</Button>}
@@ -59,5 +59,5 @@ export function Callback() {
       } else setProblem(result === 'refused' ? t.login.refused : t.login.failed)
     })
   }, [navigate])
-  return problem ? <SignIn problem={problem} /> : <p role="status" className="py-24 text-center text-slate">{t.login.pending}</p>
+  return problem ? <SignIn problem={problem} /> : <p role="status" className="py-24 text-center text-text-muted">{t.login.pending}</p>
 }
