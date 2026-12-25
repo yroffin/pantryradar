@@ -26,6 +26,8 @@ type Settings struct {
 	ScanCron string
 	// ScanMaxDays limits the age of the mails collected. 0: no limit.
 	ScanMaxDays int
+	// AcceptWithoutDMARC accepts the mails of a shop that Gmail gave no DMARC verdict, when the shop signed them.
+	AcceptWithoutDMARC bool
 	// Demo opens a password login and is refused together with OIDC.
 	Demo bool
 }
@@ -39,11 +41,24 @@ func value(getenv func(string) string, name, fallback string) string {
 	return fallback
 }
 
-// Household reads ALLOWED_EMAILS alone, for the commands that need nothing else. It may be
-// empty.
+// Household reads who may send receipts, for the commands that need nothing else. ALLOWED_EMAILS
+// may be empty.
 func Household(getenv func(string) string) (Settings, error) {
+	accept, err := withoutDMARC(getenv)
+	if err != nil {
+		return Settings{}, err
+	}
 	emails, err := addresses(value(getenv, "ALLOWED_EMAILS", ""))
-	return Settings{AllowedEmails: emails}, err
+	return Settings{AllowedEmails: emails, AcceptWithoutDMARC: accept}, err
+}
+
+// withoutDMARC refuses anything but 0 and 1: a check must not be lifted, nor kept, by a typing error.
+func withoutDMARC(getenv func(string) string) (bool, error) {
+	raw := value(getenv, "ACCEPT_WITHOUT_DMARC", "0")
+	if raw != "0" && raw != "1" {
+		return false, fmt.Errorf("ACCEPT_WITHOUT_DMARC: %q is neither 0 nor 1", raw)
+	}
+	return raw == "1", nil
 }
 
 func addresses(list string) ([]string, error) {
@@ -86,6 +101,11 @@ func Load(getenv func(string) string) (Settings, error) {
 		}
 		s.ScanMaxDays = days
 	}
+	accept, err := withoutDMARC(getenv)
+	if err != nil {
+		return s, err
+	}
+	s.AcceptWithoutDMARC = accept
 	emails, err := addresses(get("ALLOWED_EMAILS", ""))
 	if err != nil {
 		return s, err

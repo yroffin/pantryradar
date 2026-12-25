@@ -88,14 +88,14 @@ Only Plan du magasin needs a wider screen, to rearrange.
     détail" unfolds the same as a list, newest first;
   - they load when the screen opens, their place kept. If they cannot, a sentence says so and the list
     stays.
-- **Ranger** (`/ranger`): with two ready labels or more (both names suggested, no word to check), a
-  batch of the ten most bought at most. Each row shows the label and its shops, then the product and the family
-  suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button sorts the ticked rows, then the
-  next batch follows. An unticked row is in no more batch until the screen is left. A refresh keeps
+- **Ranger** (`/ranger`): with two ready labels or more (both names suggested), a batch of all of them,
+  ticked: those with a word or a family to check first, told on their row, then the others, the most bought first. Each row shows the label and its shops, then the product and the family
+  suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button, always in
+  sight, sorts all the ticked rows at once. An unticked row is in no more batch until the screen is left. A refresh keeps
   the rows, ticks and corrections; only what was sorted meanwhile leaves.
   Otherwise, by choice, or for the label "Refaire" asks for, one label at a time, with its product and
   family already filled in: one tap sorts it. After each tap, "Annuler" sends its labels back.
-  The screen tells the words to check and whether a product is created or joined. The products
+  The screen tells the words and the family to check, the latter until a person types one, and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
 - **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.
@@ -108,22 +108,33 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - The name of an aisle and the one of a family follow their icon. A product has none: its box is enough.
   - From afar, only aisles and crates have their name, in full and never over a product; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
+  - Sizes of the text. Beside the map, one for everything, fields and buttons included (14 px, 16 under 1024 px), and a larger
+    one for the name of what is selected. On the map, one for aisles and crates, and one for families, products and counts;
+    only a name too long for its place is smaller. "Le magasin", "La réserve" and "Place libre" keep their size on
+    screen at every distance.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
-    What is selected shows its icon, its family and its aisle with theirs, and a link to Famille.
+    What is selected is told from the widest level: its aisle, its family, then itself, each with its icon, and a link
+    to Famille. A product then shows its labels, as printed, loaded when it is selected.
   - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
     there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
     to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
     drop elsewhere changes nothing.
   - A new family or aisle asks for its name, suggested. One already used is refused, with where the family is.
   - The panel does every move without dragging, with the keyboard. It also adds an aisle, deletes an empty one, and renames
-    an aisle or a family. A name already used is refused under its field, with where the family is.
+    an aisle, a family or a product. A name already used is refused under its field, with where what has it is. Under the name of
+    a product, a sentence says that its quantity counts in the stock.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
 - **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
   collections.
+  The button waits while a collection runs. Above it, a box, "Forcer l'acceptation sans DMARC", is for the next collection only. It is ticked and locked when
+  `ACCEPT_WITHOUT_DMARC=1`.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
+  "Réinitialiser", under "Repartir de zéro", forgets all that was sorted and arranged (receipts.md). It asks first, with the
+  number of families, products and aisles, what goes and what stays; the keyboard starts on "Annuler". It then leads to
+  Ranger. It cannot be undone.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of
@@ -140,7 +151,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
     again;
   - "Relire tous les tickets", after confirmation, starts the collection that does it (receipts.md) and opens it.
     It waits while a collection runs, and is replaced by the variables to set without mailbox;
-  - the unreadable mails: date, source, reason as received, identifier, files kept.
+  - the unreadable mails, by reason, the most frequent first: how many, the reason in plain words and what to do.
+    Each group unfolds its mails, newest first: subject, date, what is at fault (the line, the two sums or counts that differ, the
+    verdicts of Gmail), source, reason as received, identifier, files kept.
 - **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
   its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
   button invalidates it, after confirmation. What is missing is told, and so is the reason when the last

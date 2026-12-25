@@ -1,3 +1,4 @@
+import type { Details, Why } from './screens/unread'
 import { familiesOf, find, type Piece, type Plan, type Target } from './screens/plan'
 import type { Banner, Channel, LabelSource, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
 
@@ -25,6 +26,29 @@ const refusals: Record<Refusal, string> = {
   name: 'il manque un nom, ou il est trop long.',
   family: 'ce nouveau produit a deux familles différentes dans ce lot.',
 }
+
+/** Why a mail gave no receipt, and what to do. */
+const unread: Record<Why, { title: string; advice: string }> = {
+  signedOnly: {
+    title: 'Signé par l’enseigne, sans verdict DMARC',
+    advice: 'Gmail ne donne pas ce verdict quand l’enseigne n’a pas publié de règle DMARC, ce qui arrive sur d’anciens mails. Pour les accepter, cochez « Forcer l’acceptation sans DMARC » dans Administration, puis lancez la collecte. ACCEPT_WITHOUT_DMARC=1 au démarrage du serveur les accepte toujours.',
+  },
+  sender: { title: 'Expéditeur non confirmé', advice: 'Gmail n’a pas confirmé que ce mail vient bien de son expéditeur : ce peut être un faux. Il reste refusé.' },
+  unchecked: { title: 'Mail non contrôlé par Gmail', advice: 'Rien ne prouve qui l’a envoyé. Transférez le ticket depuis une adresse du foyer.' },
+  stranger: { title: 'Expéditeur inconnu', advice: 'L’expéditeur n’est ni une enseigne connue, ni une adresse de ALLOWED_EMAILS.' },
+  noReceipt: { title: 'Aucun ticket joint', advice: 'Le mail ne contient pas de ticket de caisse en PDF. Il n’y a rien à importer.' },
+  format: { title: 'Ticket d’un format inconnu', advice: 'Le lecteur ne connaît pas cette présentation, ou pas cette enseigne. Il faut faire évoluer l’application.' },
+  several: { title: 'Plusieurs tickets dans un mail', advice: 'Renvoyez un mail par ticket.' },
+  line: { title: 'Ligne que le lecteur ne comprend pas', advice: 'Une remise, un retour ou une présentation nouvelle, par exemple. Il faut faire évoluer l’application.' },
+  sum: { title: 'La somme ne tombe pas juste', advice: 'Une ligne a été mal lue ou manque. Comparez le texte au PDF.' },
+  count: { title: 'Le nombre d’articles ne tombe pas juste', advice: 'Une ligne a été mal lue ou manque. Comparez le texte au PDF.' },
+  notSale: { title: 'Pas une vente', advice: 'Ce document n’est pas un ticket d’achat. Il n’y a rien à importer.' },
+  incomplete: { title: 'Ticket incomplet', advice: 'Le total, la date ou les articles sont introuvables dans le texte. Comparez-le au PDF.' },
+  file: { title: 'Pièce jointe illisible', advice: 'Le fichier est abîmé, trop gros ou d’un type inattendu.' },
+  other: { title: 'Autre raison', advice: 'Le message ci-dessous vient du serveur.' },
+}
+const verdicts: Record<string, string> = { pass: 'valide', fail: 'en échec', none: 'absent', other: 'valide pour un autre domaine' }
+const verdict = (found: string) => verdicts[found] ?? found
 
 /** French plural: 0 and 1 are singular. */
 export const plural = (n: number, one: string, many: string) => `${n} ${Math.abs(n) < 2 ? one : many}`
@@ -109,6 +133,9 @@ export const t = {
     text: 'L’application lit les nouveaux tickets de votre boîte mail, sans rien y modifier.',
     limit: (days: number) => (days === 1 ? 'Limité aux tickets du dernier jour.' : `Limité aux tickets des ${days} derniers jours.`),
     start: 'Chercher les tickets',
+    withoutDmarc: 'Forcer l’acceptation sans DMARC',
+    withoutDmarcText: 'Pour cette collecte seulement : prend aussi les anciens mails de l’enseigne que Gmail n’a pas vérifiés par DMARC, si leur signature est valide.',
+    withoutDmarcSet: 'Le réglage du serveur les accepte déjà à chaque collecte.',
     noMailbox: 'Aucune boîte mail n’est configurée. Renseignez IMAP_USER et IMAP_PASSWORD, puis redémarrez le serveur.',
     busy: 'Une collecte est déjà en cours. Ses tickets arriveront tout seuls.',
     unreadableMails: (n: number) => plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus'),
@@ -174,6 +201,25 @@ export const t = {
       }
     },
   },
+  reset: {
+    title: 'Repartir de zéro',
+    text: 'Efface tout votre rangement, pour ranger à nouveau chaque libellé. Vos tickets restent.',
+    start: 'Réinitialiser',
+    question: 'Tout effacer ?',
+    what: (families: number, products: number, aisles: number) =>
+      `Aujourd’hui : ${plural(families, 'famille', 'familles')}, ${plural(products, 'produit', 'produits')} et ${plural(aisles, 'rayon', 'rayons')}.`,
+    lost: [
+      'Tous les libellés reviennent à ranger, même ceux que vous aviez ignorés.',
+      'Les produits et les familles sont supprimés, avec leurs réglages et ce que vous avez dit du stock.',
+      'Les rayons du plan sont supprimés.',
+      'La liste de courses est vidée.',
+    ],
+    kept: 'Vos tickets et vos mails ne changent pas. Cette action ne peut pas être annulée.',
+    confirm: 'Tout effacer',
+    cancel: 'Annuler',
+    done: 'Tout est effacé. Vos libellés attendent dans Ranger.',
+    sort: 'Ouvrir Ranger',
+  },
   receipts: {
     link: 'Tous les tickets',
     linkText: 'Chercher un achat, contrôler et faire relire chaque ticket',
@@ -201,7 +247,17 @@ export const t = {
     empty: 'Aucun ticket pour l’instant',
     emptyText: 'Les tickets apparaîtront ici après la première collecte.',
     collect: 'Aller à la collecte',
-    unreadable: 'Mails illisibles',
+    unreadable: (n: number) => plural(n, 'mail illisible', 'mails illisibles'),
+    why: unread,
+    showMails: (n: number) => (n < 2 ? 'Voir le mail' : `Voir les ${n} mails`),
+    sentOn: (iso: string) => `Envoyé le ${parisLongDay.format(new Date(iso))} à ${parisTime.format(new Date(iso))}`,
+    noSubject: 'Mail sans objet connu',
+    details: ({ line, sums, counts, verdicts: v }: Details): string[] => [
+      ...(line === undefined ? [] : [`Ligne : « ${line} »`]),
+      ...(sums ? [`${sums.lines ? 'Somme des lignes' : 'Somme des paiements'} : ${money(sums.read)}, total imprimé : ${money(sums.total)}, écart : ${money(Math.abs(sums.read - sums.total))}`] : []),
+      ...(counts ? [`Lu : ${t.receipts.pieces(counts.lines, counts.pieces)}. Imprimé : ${t.receipts.pieces(counts.printedLines, counts.printedPieces)}.`] : []),
+      ...(v ? [`Contrôles de Gmail : DMARC ${verdict(v.dmarc)}, signature de l’expéditeur (DKIM) ${verdict(v.dkim)}, SPF ${verdict(v.spf)}`] : []),
+    ],
     readOn: (iso: string, version: number) => {
       const at = new Date(iso)
       return `Lu le ${parisLongDay.format(at)} à ${parisTime.format(at)}, lecteur version ${version}`
@@ -281,6 +337,11 @@ export const t = {
     rename: 'Renommer',
     renamed: 'Rayon renommé',
     familyRenamed: 'Famille renommée',
+    productRenamed: 'Produit renommé',
+    productName: 'Nom du produit',
+    productHint: 'La quantité écrite dans le nom (250g, x12) sert à calculer votre stock.',
+    productTaken: (name: string, family: string) => `Le produit « ${name} » existe déjà${family ? `, dans la famille « ${family} »` : ''}.`,
+    labelsFailed: 'Les libellés n’ont pas pu être chargés.',
     moveAisle: 'Déplacer le rayon',
     left: 'À gauche',
     right: 'À droite',
@@ -514,7 +575,8 @@ export const t = {
       moreTitle: 'Bon à savoir',
       more: [
         { name: 'Annuler', text: 'Revient sur le dernier déplacement.' },
-        { name: 'Sans glisser', text: 'Touchez un élément : le panneau propose les mêmes déplacements. Il permet aussi de renommer une famille ou un rayon, et de supprimer un rayon vide.' },
+        { name: 'Sans glisser', text: 'Touchez un élément : le panneau propose les mêmes déplacements. Il permet aussi de renommer un produit, une famille ou un rayon, et de supprimer un rayon vide.' },
+        { name: 'Les libellés d’un produit', text: 'Touchez un produit : le panneau montre les noms que vos tickets lui donnent.' },
         { name: 'Chercher sur le plan', text: 'Choisissez un rayon, une famille ou un produit dans la liste, et le plan s’en approche.' },
         { name: 'Rangement automatique', text: 'Une famille que vous n’avez pas placée va d’elle-même dans le rayon qui porte le nom imprimé sur vos tickets, s’il existe.' },
         { name: 'Sur un téléphone', text: 'Le plan se consulte seulement. Pour déplacer, il faut un écran plus large.' },
@@ -534,6 +596,7 @@ export const t = {
       },
       railTitle: 'Tous les tickets',
       railText: 'Chaque bande est un ticket, du plus ancien au plus récent. Sa longueur est son total, ses tranches sont ses rayons. « Repérer un rayon » en colore un, comme ici en jaune. Touchez une bande pour ouvrir le ticket.',
+      resetText: '« Réinitialiser » efface tout votre rangement (libellés, produits, familles, rayons et liste) pour repartir de zéro. Vos tickets restent.',
       searchText: '« Chercher un achat » retrouve tous vos achats d’un mot, par exemple « beurre », avec leur nombre et leur total.',
       invalidateTitle: 'Un ticket mal lu',
       invalidateText: 'Ouvrez-le et comparez-le à son PDF. S’il y a une erreur, invalidez-le : il ne compte plus nulle part, et la prochaine collecte le relit.',
@@ -551,6 +614,7 @@ export const t = {
     family: 'Famille',
     familyPlaceholder: 'beurre',
     toCheck: (words: string[]) => `À vérifier, peut-être abrégé : ${enumerate(words)}`,
+    familyToCheck: 'Famille à vérifier : ce produit n’est pas reconnu.',
     joins: 'Ce libellé rejoindra un produit déjà suivi, dans sa famille.',
     creates: 'Un nouveau produit sera créé.',
     similar: 'Déjà suivis',

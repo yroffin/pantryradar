@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { currentLabel, fold, namesOf, nextBatch, stillWaiting } from './names'
 
 const label = (name: string): LabelUse => ({
-  label: name, department: 'OEUFS', count: 1, last: '', product: 'œufs x12', family: 'œufs', toCheck: ['x'],
+  label: name, department: 'OEUFS', count: 1, last: '', product: 'œufs x12', family: 'œufs', toCheck: ['x'], familyToCheck: false,
   similar: [{ product: 'œufs x6', family: 'œufs' }],
   retailers: ['u'],
 })
@@ -25,6 +25,12 @@ describe('names of a label', () => {
   it('take the family of a known product', () => {
     expect(namesOf(label('A'), { label: 'A', product: 'BEURRE DOUX 250G', family: 'autre' }, products)).toMatchObject({ family: 'beurre', known: true })
   })
+  it('tell a family to check until someone types one', () => {
+    const guessed = { ...label('A'), familyToCheck: true }
+    expect(namesOf(guessed, { label: 'A' }, products).familyToCheck).toBe(true)
+    expect(namesOf(guessed, { label: 'A', family: 'œufs' }, products).familyToCheck).toBe(false)
+    expect(namesOf(guessed, { label: 'A', product: 'œufs x6' }, products).familyToCheck).toBe(false)
+  })
   it('show the products close to what is typed', () => {
     const near = (product: string) => namesOf(label('A'), { label: 'A', product }, products).similar.map((p) => p.product)
     expect(near('be')).toEqual(['beurre doux 250g'])
@@ -40,17 +46,24 @@ describe('names of a label', () => {
 
 describe('a batch', () => {
   const ready = (name: string): LabelUse => ({ ...label(name), toCheck: [] })
-  const many = Array.from({ length: 12 }, (_, i) => ready(`L${i}`))
+  const many = Array.from({ length: 120 }, (_, i) => ready(`L${i}`))
   const none = new Set<string>()
-  it('holds the ten most bought', () => {
-    expect(nextBatch(many, none)).toEqual(many.slice(0, 10).map((l) => l.label))
+  it('holds every ready label, the most bought first', () => {
+    expect(nextBatch(many, none)).toEqual(many.map((l) => l.label))
   })
-  it('leaves out a word to check, a missing name and what was unticked', () => {
-    const labels = [label('check'), { ...ready('no product'), product: '' }, { ...ready('no family'), family: '' }, ready('A'), ready('B'), ready('C')]
+  it('starts with the words to check', () => {
+    const doubtful = (name: string): LabelUse => ({ ...ready(name), toCheck: ['dauph'] })
+    expect(nextBatch([ready('A'), doubtful('B'), ready('C'), doubtful('D')], none)).toEqual(['B', 'D', 'A', 'C'])
+  })
+  it('starts with the families to check too', () => {
+    expect(nextBatch([ready('A'), { ...ready('B'), familyToCheck: true }], none)).toEqual(['B', 'A'])
+  })
+  it('leaves out a missing name and what was unticked', () => {
+    const labels = [{ ...ready('no product'), product: '' }, { ...ready('no family'), family: '' }, ready('A'), ready('B'), ready('C')]
     expect(nextBatch(labels, new Set(['B']))).toEqual(['A', 'C'])
   })
   it('needs two labels', () => {
-    expect(nextBatch([ready('A'), label('B')], none)).toEqual([])
+    expect(nextBatch([ready('A'), { ...ready('B'), family: '' }], none)).toEqual([])
     expect(nextBatch([], none)).toEqual([])
   })
   it('stays the same after a refresh, without what was sorted meanwhile', () => {

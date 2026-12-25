@@ -39,7 +39,15 @@ type (
 	fakeSignals  struct{ *store }
 	fakeList     struct{ *store }
 	fakeScans    struct{ *store }
+
+	fakeArrangement struct{ *store }
 )
+
+func (f fakeArrangement) Clear(context.Context) error {
+	f.items, f.products, f.aisles, f.signals, f.entries = nil, nil, nil, nil, nil
+	clear(f.labels)
+	return nil
+}
 
 func (f fakeReceipts) List(context.Context) ([]domain.Receipt, error) {
 	var out []domain.Receipt
@@ -172,6 +180,10 @@ func (f fakeProducts) List(context.Context) ([]domain.Product, error) {
 	return slices.Clone(f.products), nil
 }
 func (f fakeProducts) Save(_ context.Context, p domain.Product) (domain.Product, error) {
+	if i := slices.IndexFunc(f.store.products, func(q domain.Product) bool { return q.ID == p.ID }); i >= 0 {
+		f.store.products[i] = p
+		return p, nil
+	}
 	p.ID = "product " + p.Name
 	f.store.products = append(f.store.products, p)
 	return p, nil
@@ -274,10 +286,21 @@ func (f fakeScans) Prune(_ context.Context, keep int) error {
 type fakeReader struct {
 	version  int
 	receipts map[string]domain.Receipt
+	// accepts is a reason a setting now accepts.
+	accepts string
+	// signed is a reason accepted on demand; asked notes the mails read that way.
+	signed string
+	asked  []string
 }
 
 func (f *fakeReader) Version() int { return f.version }
+func (f *fakeReader) Reconsiders(reason string, withoutDMARC bool) bool {
+	return f.accepts != "" && f.accepts == reason || withoutDMARC && f.signed == reason
+}
 func (f *fakeReader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain.Sources, error) {
+	if m.WithoutDMARC {
+		f.asked = append(f.asked, m.MessageID)
+	}
 	return f.ReadPDF(ctx, m.Raw)
 }
 func (f *fakeReader) ReadPDF(_ context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {
@@ -352,6 +375,19 @@ type house struct {
 	insights  *Insights
 }
 
+// testNeeds is a small vocabulary: the real one is a file.
+var testNeeds = domain.MergeNeeds([]domain.Need{need("lait", "lait"), need("beurre", "beurre"),
+	need("roquette", "roq @legume"), need("roquefort", "roq @fromage"),
+	need("steak haché", "sh @bouch")}, nil)
+
+func need(name string, terms ...string) domain.Need {
+	n, err := domain.NewNeed(name, terms)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
 func newHouse(today int, receipts ...domain.Receipt) *house {
 	s := &store{receipts: receipts, labels: map[string]string{},
 		archived: map[string]domain.ArchivedReceipt{}, pdfs: map[string]string{}}
@@ -363,8 +399,8 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.collect = NewCollect(h.mailbox, h.importer, fakeScans{s}, h.clock)
 	h.pantry = NewPantry(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
-	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
-	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, h.sorting, settle)
+	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle, testNeeds)
+	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, fakeArrangement{s}, h.sorting, settle)
 	h.insights = NewInsights(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }

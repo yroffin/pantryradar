@@ -39,6 +39,8 @@ describe('the guide', () => {
     expect(count(plan, jar)).toBe(0)
     expect(count(plan, pack)).toBeGreaterThan(0)
     expect(plan).not.toMatch(/boca(l|ux)/)
+    expect(plan).toContain('Les libellés d’un produit')
+    expect(plan).toContain('renommer un produit')
   })
   it('draws Habitudes: the months, the aisles with one unfolded, the rhythm and the page of a family', () => {
     const part = html.slice(html.indexOf('<section id="habitudes"'), html.indexOf('<section id="plan"'))
@@ -51,6 +53,7 @@ describe('the guide', () => {
     const part = html.slice(html.indexOf('<section id="administration"'))
     for (const text of [...Object.values(t.scans.steps), ...Object.values(t.guide.admin.steps), ...Object.values(t.guide.admin.invalidate)]) expect(part).toContain(text)
     expect(part).toContain('hatched')
+    expect(part).toContain(t.guide.admin.resetText)
   })
   it('leads to a part, then to its screen', () => {
     const links = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])

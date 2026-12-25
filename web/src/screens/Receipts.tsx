@@ -9,6 +9,7 @@ import { Levelled } from '../ui/Level'
 import { BackLink, Button, ButtonLink, Column, Columns, columnsClass, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
 import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
+import { byReason, detailsOf } from './unread'
 
 /** What each department cost, on the receipts that count, by name. */
 export function spending(receipts: Receipt[]): { name: string; cents: number }[] {
@@ -99,14 +100,7 @@ export function Receipts() {
           <ButtonLink to="/administration">{t.receipts.collect}</ButtonLink>
         </div>
       )}
-      {imports.data.failed.length > 0 && !searchable(words) && (
-        <section className="flex flex-col gap-1">
-          <h2>{t.receipts.unreadable}</h2>
-          <ul className={columnsClass}>
-            {imports.data.failed.map((m) => <li key={m.id} className="border-b border-border py-3"><Mail mail={m} /></li>)}
-          </ul>
-        </section>
-      )}
+      {imports.data.failed.length > 0 && !searchable(words) && <Unreadable mails={imports.data.failed} />}
     </Screen>
   )
 }
@@ -146,13 +140,36 @@ export function RereadAll() {
   )
 }
 
+/** The mails that gave no receipt, by reason, with what to do. */
+export function Unreadable({ mails }: { mails: MailTrace[] }) {
+  return (
+    <section className="flex flex-col gap-5">
+      <h2>{t.receipts.unreadable(mails.length)}</h2>
+      {byReason(mails).map((group) => (
+        <div key={group.why} className="flex flex-col gap-1">
+          <h3 className="font-semibold text-alert">{t.receipts.why[group.why].title} ({group.mails.length})</h3>
+          <p className="lg:max-w-3xl">{t.receipts.why[group.why].advice}</p>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary underline decoration-border decoration-2 underline-offset-4">{t.receipts.showMails(group.mails.length)}</summary>
+            <ul className={columnsClass}>
+              {group.mails.map((m) => <li key={m.id} className="border-b border-border py-3"><Mail mail={m} /></li>)}
+            </ul>
+          </details>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 /** A mail as recorded, with the files kept of it. */
 function Mail({ mail }: { mail: MailTrace }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="font-semibold">{t.receipts.readOn(mail.at, mail.readerVersion)}</p>
-      <p className="text-sm text-text-muted">{t.receipts.source(mail)}</p>
-      {mail.error && <p className="break-words text-alert">{mail.error}</p>}
+      <p className="font-semibold break-words">{mail.subject || t.receipts.noSubject}</p>
+      {mail.sentAt && <p>{t.receipts.sentOn(mail.sentAt)}</p>}
+      {t.receipts.details(detailsOf(mail.error)).map((detail) => <p key={detail} className="break-words text-alert">{detail}</p>)}
+      <p className="text-sm text-text-muted">{t.receipts.source(mail)} {t.receipts.readOn(mail.at, mail.readerVersion)}</p>
+      {mail.error && <p className="font-mono text-xs break-words text-text-muted">{mail.error}</p>}
       <p className="font-mono text-xs break-all text-text-muted">{mail.messageId}</p>
       {mail.kept.length > 0 ? (
         <div className="flex flex-wrap gap-x-5">

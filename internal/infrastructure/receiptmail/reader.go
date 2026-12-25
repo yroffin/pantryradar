@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"net/mail"
 	"os/exec"
 	"strings"
@@ -20,8 +21,8 @@ import (
 const (
 	// ShopSender is the address of the receipts of Magasins U.
 	ShopSender = "ticket-caisse@eticket.cooperative-u.fr"
-	// version 4 reads Carrefour Market and Express, and the weights of Carrefour.
-	version = 4
+	// version 5 tells the verdicts of Gmail, and the subject and date of a mail.
+	version = 5
 	maxPDF  = 5 << 20
 	// shopFile begins the name of the receipt in the mails of Magasins U. The card slip
 	// ("Ticket de CB_*.pdf") is left aside on purpose: it holds payment data.
@@ -75,10 +76,17 @@ type Reader struct {
 	Location *time.Location
 	// Allows tells whether an address belongs to the household. Nil: nobody forwards.
 	Allows func(email string) bool
+	// AcceptWithoutDMARC accepts a mail signed by its shop when Gmail gave no DMARC verdict.
+	AcceptWithoutDMARC bool
 }
 
 // Version grows with each change of the parsers that may read more mails.
 func (Reader) Version() int { return version }
+
+// Reconsiders tells whether what was refused for this reason is now accepted.
+func (r Reader) Reconsiders(reason string, withoutDMARC bool) bool {
+	return (r.AcceptWithoutDMARC || withoutDMARC) && strings.HasPrefix(reason, signedOnly)
+}
 
 // Read checks who sent the mail, then reads the receipt attached to it.
 func (r Reader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain.Sources, error) {
@@ -102,14 +110,36 @@ func (r Reader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain
 	default:
 		sources.Mail, err = stored(m.Raw, nothing), errStranger
 	}
+	sources.Subject, sources.SentAt = subject(msg.Header), sentAt(msg.Header)
 	return receipt, sources, err
+}
+
+const maxSubject = 200
+
+// subject decodes the subject of a mail. It is kept as written when it cannot be.
+func subject(h mail.Header) string {
+	text := h.Get("Subject")
+	if decoded, err := new(mime.WordDecoder).DecodeHeader(text); err == nil {
+		text = decoded
+	}
+	runes := []rune(strings.Join(strings.Fields(strings.ToValidUTF8(text, "")), " "))
+	return string(runes[:min(len(runes), maxSubject)])
+}
+
+// sentAt is zero when the mail gives no date.
+func sentAt(h mail.Header) time.Time {
+	date, err := h.Date()
+	if err != nil {
+		return time.Time{}
+	}
+	return date
 }
 
 // readShopMail reads a mail of Magasins U, which holds a receipt of this shop only.
 func (r Reader) readShopMail(ctx context.Context, m domain.Mail, msg *mail.Message) (domain.Receipt, domain.Sources, error) {
 	named := func(name string, _ []byte) bool { return strings.HasPrefix(name, shopFile) }
 	sources := domain.Sources{Mail: stored(m.Raw, named)}
-	if err := authenticated(msg.Header, ShopSender); err != nil {
+	if err := fromShop(msg.Header, ShopSender, r.AcceptWithoutDMARC || m.WithoutDMARC); err != nil {
 		return domain.Receipt{}, sources, err
 	}
 	files, err := attachments(msg)

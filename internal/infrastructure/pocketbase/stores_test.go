@@ -134,10 +134,14 @@ func TestItemsLabelsListAndSignals(t *testing.T) {
 
 func TestSourcesOfAMail(t *testing.T) {
 	imports := Imports{App: newApp(t)}
-	want := domain.Sources{Mail: []byte("raw mail"), PDF: []byte("%PDF-1.4\x00\xff"), Text: strings.Repeat("ligne €\n", 5000)}
+	want := domain.Sources{Mail: []byte("raw mail"), PDF: []byte("%PDF-1.4\x00\xff"), Text: strings.Repeat("ligne €\n", 5000),
+		Subject: "Votre ticket", SentAt: time.Date(2026, 12, 18, 17, 0, 0, 0, time.UTC)}
 	must(t, imports.Record(ctx, domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "x", At: time.Now()}, want))
 	trace, err := imports.Find(ctx, "m")
 	must(t, err)
+	if trace.Subject != want.Subject || !trace.SentAt.Equal(want.SentAt) {
+		t.Errorf("got %q, %v", trace.Subject, trace.SentAt)
+	}
 	if len(trace.Kept) != 3 {
 		t.Errorf("kept %v", trace.Kept)
 	}

@@ -75,10 +75,28 @@ reverse proxy.
 
 ### 5. Premier import
 Administration, « Chercher les tickets », puis le bouton du même nom importe tout l'historique ; la collecte se
-suit étape par étape. Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
+suit étape par étape. Les anciens mails de Magasins U n'ont pas de verdict DMARC et sont refusés : `ACCEPT_WITHOUT_DMARC=1`
+dans `.env` accepte ceux que l'enseigne a signés ; une case d'Administration fait de même pour une seule collecte ([ADR 0025](docs/decisions/0025-mails-without-dmarc.md)). Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 
-**À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret OIDC.
+**À sauvegarder** : le volume `placard-data`. Il contient toute la base, le secret OIDC et votre `needs.txt`.
+
+### 6. Adapter les familles (facultatif)
+Ranger propose une famille par besoin : « croissants », quels que soient la marque, la taille et le magasin. Les
+besoins connus sont dans [needs.txt](internal/infrastructure/needs/needs.txt). Pour les changer, créer un
+`needs.txt` dans le dossier de données (`/data` avec Docker, `dev_data/` avec `make dev`), avec seulement vos différences :
+
+```
+# nom de la famille: début du nom d'un produit | un autre | un autre @rayon
+skyr: skyr
+steak haché: steak haché | haché | sh @bouch
+mimolette:
+```
+
+Un nouveau nom ajoute un besoin, un nom déjà connu remplace ses termes, un nom sans terme le supprime. Avec
+`@bouch`, le terme ne compte que dans les rayons dont le nom contient « bouch ». Redémarrer ensuite l'appli : une
+ligne incorrecte l'arrête, avec le numéro de la ligne. Seules les prochaines propositions changent. Pour tout ranger à
+nouveau : Administration, « Réinitialiser », qui efface aussi les noms corrigés, les réglages, la liste et le plan.
 
 ## Développer
 

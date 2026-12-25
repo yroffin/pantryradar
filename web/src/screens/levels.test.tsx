@@ -31,7 +31,7 @@ const jar = (name: string, aisle: string): PantryShelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 7, daysLeft: 9, level: 1, lastPurchase: '2026-12-01',
   purchases: 3, onList: false, review: false, products: [], department: '', aisleId: aisle, aisle, placed: aisle !== '',
 })
-const label = (name: string): LabelUse => ({ label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: 'riz 1kg', family: 'riz', toCheck: [], similar: [] })
+const label = (name: string): LabelUse => ({ label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: 'riz 1kg', family: 'riz', toCheck: [], familyToCheck: false, similar: [] })
 const sorting = (labels: string[]) => marked(shown(<SortLabels />, [[['labels'], labels.map(label)], [['items'], []], [['products'], []], [['ignored'], ['SAC']]]))
 
 describe('the levels', () => {
@@ -53,6 +53,17 @@ describe('the levels', () => {
     expect(sorting(['RIZ', 'RIZ LG'])).toEqual(['label: RIZ', ...row, 'label: RIZ LG', ...row, 'label: Libellés ignorés'])
     expect(sorting(['RIZ'])).toEqual(['label: RIZ', ...row, 'label: Libellés ignorés'])
   })
+  it('Ranger: tells the word to check on its row, ticked like the others', () => {
+    const html = shown(<SortLabels />, [[['labels'], [label('RIZ'), { ...label('RIZ LG.'), toCheck: ['lg'] }]], [['items'], []], [['products'], []], [['ignored'], []]])
+    expect(html.match(/À vérifier, peut-être abrégé : lg/g)).toHaveLength(1)
+    expect(html.indexOf('RIZ LG.')).toBeLessThan(html.indexOf('>RIZ<'))
+    expect(html.match(/checked=""/g)).toHaveLength(2)
+  })
+  it('Ranger: tells the family to check on its row', () => {
+    const html = shown(<SortLabels />, [[['labels'], [label('RIZ'), { ...label('MIEL'), familyToCheck: true }]], [['items'], []], [['products'], []], [['ignored'], []]])
+    expect(html.match(/Famille à vérifier/g)).toHaveLength(1)
+    expect(html.indexOf('MIEL')).toBeLessThan(html.indexOf('>RIZ<'))
+  })
   it('Habitudes: marks the aisles and what they unfold', () => {
     const place = (name: string) => ({ name, cents: 100, families: [{ itemId: 'i', name: 'lait', cents: 50 }], unsortedCents: 30, ignoredCents: 20 })
     const inside = ['family: lait', 'label: Libellés à ranger', 'label: Libellés ignorés']
@@ -60,7 +71,7 @@ describe('the levels', () => {
   })
   it('Tickets: marks the choice of an aisle, then the places of a search', () => {
     const receipt: Receipt = { number: 'r', purchasedAt: '2026-12-01T10:00:00Z', store: '', retailer: 'u', banner: '', channel: 'forwarded', totalCents: 100, lineCount: 0, pieces: 0, invalidated: false, problem: '', departments: [] }
-    expect(marked(shown(<Receipts />, [[['receipts'], [receipt]], [['imports'], { failed: [] }], [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0 }], [['scans'], []]]))).toEqual(['aisle: Repérer un rayon'])
+    expect(marked(shown(<Receipts />, [[['receipts'], [receipt]], [['imports'], { failed: [] }], [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0, acceptWithoutDmarc: false }], [['scans'], []]]))).toEqual(['aisle: Repérer un rayon'])
     const place = (kind: FoundPlace['place'], item = ''): FoundPlace => ({ place: kind, itemId: item, item, count: 1, cents: 1, labels: [] })
     expect(marked(shown(<FoundPurchases words="lait" />, [[['receipts', 'search', 'lait'], [place('jar', 'lait'), place('unsorted'), place('ignored')]]])))
       .toEqual(['family: lait', 'label: À ranger', 'label: Ignorés'])

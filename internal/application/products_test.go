@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -216,26 +217,46 @@ func (h *house) waiting(t *testing.T, label string) Unsorted {
 	return all[i]
 }
 
-func TestLabelsOfADepartmentShareItsFamily(t *testing.T) {
-	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE 250G", "MIEL 500G"))
-	h.sort(t, "MIEL 500G", "miel 500g", "miel") // corrected by the person
-	for _, label := range []string{"LAIT 1L", "BEURRE 250G"} {
-		w := h.waiting(t, label)
-		if w.Family != "frais" {
-			t.Errorf("%s: got %q", label, w.Family)
+func TestLabelsOfADepartmentGoToTheirNeeds(t *testing.T) {
+	h := newHouse(10, receipt(1, "LAIT 1L", "BEURRE UNE 250G", "BEURRE DEUX 500G", "MIEL 500G"))
+	for label, want := range map[string]string{"LAIT 1L": "lait", "BEURRE UNE 250G": "beurre", "BEURRE DEUX 500G": "beurre"} {
+		if w := h.waiting(t, label); w.Family != want || w.FamilyToCheck {
+			t.Errorf("%s: got %+v", label, w)
 		}
-		h.sort(t, label, w.Product, w.Family)
 	}
-	if len(h.items) != 2 || h.items[0].Name != "miel" || h.items[1].Name != "frais" || len(h.products) != 3 {
-		t.Errorf("got %v, %v", h.items, h.products)
+	// No need is known: its own name, to check, never the department.
+	if w := h.waiting(t, "MIEL 500G"); w.Family != "miel" || !w.FamilyToCheck {
+		t.Errorf("got %+v", w)
+	}
+}
+
+func TestARenamedFamilyIsFollowed(t *testing.T) {
+	h := newHouse(10, receipt(1, "BEURRE UNE 250G", "BEURRE DEUX 500G"))
+	h.sort(t, "BEURRE UNE 250G", "beurre une 250g", "beurre")
+	item := h.items[0]
+	item.Name = "matière grasse"
+	_, err := h.sorting.Update(ctx, item)
+	must(t, err)
+	if got := h.waiting(t, "BEURRE DEUX 500G").Family; got != "matière grasse" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestALabelAlreadySortedKeepsItsFamily(t *testing.T) {
+	h := newHouse(10, receipt(1, "BEURRE UNE 250G"), receipt(2, "BEURRE UNE 250G"))
+	h.sort(t, "BEURRE UNE 250G", "beurre une 250g", "frais")
+	left, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	if len(left) != 0 || len(h.items) != 1 || h.items[0].Name != "frais" {
+		t.Errorf("got %v, %v", left, h.items)
 	}
 }
 
 func TestTheDepartmentIsThatOfTheLatestPurchase(t *testing.T) {
-	older, newer := receipt(1, "LAIT 1L"), receipt(5, "LAIT 1L")
-	newer.Lines[0].Department = "CREMERIE"
+	older, newer := receipt(1, "ROQ 100G"), receipt(5, "ROQ 100G")
+	older.Lines[0].Department, newer.Lines[0].Department = "LEGUMES", "FROMAGE LS"
 	h := newHouse(10, older, newer)
-	if got := h.waiting(t, "LAIT 1L").Family; got != "cremerie" {
+	if got := h.waiting(t, "ROQ 100G").Family; got != "roquefort" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -296,10 +317,48 @@ func TestARefusedRowRefusesTheBatch(t *testing.T) {
 	}
 	h := newHouse(10, receipt(1, "A"))
 	var invalid domain.InvalidError
-	for _, n := range []int{0, 51} {
-		if err := h.sorting.AssignAll(ctx, make([]LabelNames, n)); !errors.As(err, &invalid) {
-			t.Errorf("%d labels: got %v", n, err)
+	if err := h.sorting.AssignAll(ctx, nil); !errors.As(err, &invalid) {
+		t.Errorf("no label: got %v", err)
+	}
+}
+
+func TestABatchHasNoLimit(t *testing.T) {
+	var labels []string
+	var batch []LabelNames
+	for i := range 200 {
+		label := fmt.Sprintf("ARTICLE %d", i)
+		labels = append(labels, label)
+		batch = append(batch, LabelNames{label, fmt.Sprintf("article %d", i), "divers"})
+	}
+	h := newHouse(10, receipt(1, labels...))
+	must(t, h.sorting.AssignAll(ctx, batch))
+	if len(h.labels) != 200 || len(h.products) != 200 || len(h.items) != 1 {
+		t.Fatalf("got %d labels, %d products, %d items", len(h.labels), len(h.products), len(h.items))
+	}
+	must(t, h.sorting.Forget(ctx, labels))
+	if len(h.labels) != 0 || len(h.products) != 0 || len(h.items) != 0 {
+		t.Errorf("left %d labels, %d products, %d items", len(h.labels), len(h.products), len(h.items))
+	}
+}
+
+// Two labels of one new product, from two departments, must not refuse the batch as suggested.
+func TestANewProductIsSuggestedOneFamily(t *testing.T) {
+	first, second := receipt(1, "SH DOUX", "SH DOUX"), receipt(2, "Sh doux")
+	first.Lines[0].Department, first.Lines[1].Department = "BOUCHERIE", "BOUCHERIE"
+	second.Lines[0].Department = "FRAIS"
+	h := newHouse(10, first, second)
+	unsorted, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	var batch []LabelNames
+	for _, l := range unsorted {
+		if l.Family != "steak haché" || l.FamilyToCheck { // the one of the most bought
+			t.Errorf("%s: got %q", l.Label, l.Family)
 		}
+		batch = append(batch, LabelNames{l.Label, l.Product, l.Family})
+	}
+	must(t, h.sorting.AssignAll(ctx, batch))
+	if len(h.labels) != 2 || len(h.products) != 1 {
+		t.Errorf("got %v, %v", h.labels, h.products)
 	}
 }
 

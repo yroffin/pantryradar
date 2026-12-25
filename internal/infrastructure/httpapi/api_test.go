@@ -1,10 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -113,13 +116,13 @@ func build(app core.App, box domain.Mailbox) API {
 	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
 	settle := application.NewSettleList(list, purchases)
 	aisles := store.Aisles{App: app}
-	sorting := application.NewSorting(purchases, items, signals, list, settle)
+	sorting := application.NewSorting(purchases, items, signals, list, settle, domain.Needs{})
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
 	return API{
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
-		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
+		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
 		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
@@ -137,7 +140,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
-		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"POST", "products/x/move"},
+		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"PATCH", "products/x"}, {"POST", "reset"}, {"POST", "products/x/move"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
@@ -148,19 +151,19 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 }
 
 func TestAnswers(t *testing.T) {
-	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`, `"product":"beurre"`, `"family":"beurre"`, `"toCheck":[]`, `"similar":[]`, `"retailers":["carrefour"]`)
+	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`, `"product":"beurre"`, `"family":"beurre"`, `"toCheck":[]`, `"familyToCheck":true`, `"similar":[]`, `"retailers":["carrefour"]`)
 	run(t, ann, "GET", "/api/placard/labels/ignored", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/products", http.StatusOK, "[]")
 	run(t, ann, "POST", "/api/placard/labels/forget", http.StatusBadRequest, `"status":400`)
 	run(t, ann, "GET", "/api/placard/pantry", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`,
-		`"spending":{"cents":265,"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
+		`"spending":{`, `"cents":265`, `"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
-	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`)
 }
 
 func TestThePantryNamesTheProducts(t *testing.T) {
@@ -239,10 +242,10 @@ func TestSourceAnswers(t *testing.T) {
 	}, nil, "", ann, "GET", at, http.StatusOK, `"sources":[{"label":"BEURRE","retailer":"carrefour","count":1,"number":"1","at":"`)
 	runPrepared(t, func(tb testing.TB, app core.App) {
 		if err := (store.Imports{App: app}).Record(tb.Context(), domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "why",
-			Channel: domain.ChannelForwarded, At: time.Now()}, domain.Sources{}); err != nil {
+			Channel: domain.ChannelForwarded, At: time.Now()}, domain.Sources{Subject: "Mon ticket", SentAt: time.Date(2026, 12, 18, 17, 0, 0, 0, time.UTC)}); err != nil {
 			tb.Fatal(err)
 		}
-	}, nil, "", ann, "GET", "/api/placard/imports", http.StatusOK, `"retailer":""`, `"channel":"forwarded"`)
+	}, nil, "", ann, "GET", "/api/placard/imports", http.StatusOK, `"subject":"Mon ticket","sentAt":"2026-12-18T17:00:00Z"`, `"retailer":""`, `"channel":"forwarded"`)
 }
 
 func TestDownload(t *testing.T) {
@@ -256,6 +259,51 @@ func TestDownload(t *testing.T) {
 	if answer.Body.String() != "%PDF" || h.Get("Content-Disposition") != "attachment; filename=1.pdf" ||
 		h.Get("Content-Type") != "application/pdf" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Cache-Control") != "private, no-store" {
 		t.Errorf("got %q, %v", answer.Body, h)
+	}
+}
+
+// oneMail holds the same mail for every collection.
+type oneMail struct{ raw []byte }
+
+func (b oneMail) Open(context.Context) (domain.MailSession, error) { return b, nil }
+func (oneMail) Close() error                                       { return nil }
+func (oneMail) Search(context.Context) ([]domain.MailRef, error) {
+	return []domain.MailRef{{MessageID: "m"}}, nil
+}
+func (b oneMail) Read(context.Context, domain.MailRef) (domain.Mail, bool, error) {
+	return domain.Mail{MessageID: "m", Raw: b.raw}, true, nil
+}
+
+func TestScanAcceptsMailsWithoutDMARCWhenAsked(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext is not installed (poppler-utils)")
+	}
+	raw, err := os.ReadFile("../receiptmail/testdata/receipt.eml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := tests.NewTestApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+	api := build(app, oneMail{bytes.Replace(raw, []byte("dmarc=pass"), []byte("other=pass"), 1)})
+	for _, c := range []struct {
+		body string
+		want domain.ImportStatus
+	}{{"", domain.ImportFailed}, {`{"withoutDmarc":false}`, domain.ImportFailed}, {`{"withoutDmarc":true}`, domain.ImportDone}} {
+		e := &core.RequestEvent{App: app}
+		e.Request = httptest.NewRequest("POST", "/api/placard/scan", strings.NewReader(c.body))
+		e.Request.Header.Set("Content-Type", "application/json")
+		answer := httptest.NewRecorder()
+		e.Response = answer
+		if err := api.scan(e); err != nil || answer.Code != http.StatusAccepted {
+			t.Fatalf("%q: got %d, %v", c.body, answer.Code, err)
+		}
+		api.Collect.Wait()
+		if trace, err := api.Imports.Find(t.Context(), "m"); err != nil || trace.Status != c.want {
+			t.Errorf("%q: got %+v, %v", c.body, trace, err)
+		}
 	}
 }
 
@@ -313,6 +361,15 @@ func TestTheMapOverHTTP(t *testing.T) {
 		if err := app.Save(honey); err != nil {
 			tb.Fatal(err)
 		}
+		for id, name := range map[string]string{"butter000000001": "beurre 250g", "butter000000002": "beurre 500g"} {
+			product := core.NewRecord(mustCollection(tb, app, "product"))
+			product.Id = id
+			product.Set("name", name)
+			product.Set("item", item.ID)
+			if err := app.Save(product); err != nil {
+				tb.Fatal(err)
+			}
+		}
 		if err := (store.Aisles{App: app}).Change(tb.Context(), domain.AisleChange{
 			Save: []domain.Aisle{{Name: "crémerie", Column: 1}}, ItemIDs: []string{item.ID}}); err != nil {
 			tb.Fatal(err)
@@ -330,7 +387,12 @@ func TestTheMapOverHTTP(t *testing.T) {
 	play("DELETE", "aisles/x", "", 404, `"status":404`)
 	play("POST", "items/place", `{"itemIds":[]}`, 400, `"status":400`)
 	play("POST", "items/place", `{"itemIds":["x"],"aisle":{"name":"eaux"}}`, 404, `"status":404`)
+	play("PATCH", "products/butter000000001", `{"name":"Beurre doux 250g"}`, 204)
+	play("PATCH", "products/butter000000001", `{"name":"BEURRE 500G"}`, 409, `"taken":"beurre 500g"`)
+	play("PATCH", "products/butter000000001", `{"name":" "}`, 400, `"status":400`)
+	play("PATCH", "products/x", `{"name":"miel"}`, 404, `"status":404`)
 	play("POST", "products/x/move", `{"family":"BEURRE"}`, 409, `"taken":"beurre"`)
+	play("POST", "reset", "", 204)
 	play("PATCH", "items/honey0000000001", `{"name":"Miel de fleurs","kind":"cyclic"}`, 200, `"name":"miel de fleurs"`)
 	play("PATCH", "items/honey0000000001", `{"name":"BEURRE","kind":"cyclic"}`, 409, `"taken":"beurre"`)
 	play("POST", "products/x/move", `{"family":"sirop"}`, 404, `"status":404`)

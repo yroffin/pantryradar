@@ -17,12 +17,13 @@ type Sorting struct {
 	signals   domain.Signals
 	list      domain.ShoppingList
 	settle    *SettleList
+	needs     domain.Needs
 }
 
 // NewSorting builds the use case.
 func NewSorting(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
-	settle *SettleList) *Sorting {
-	return &Sorting{purchases: purchases, items: items, signals: signals, list: list, settle: settle}
+	settle *SettleList, needs domain.Needs) *Sorting {
+	return &Sorting{purchases: purchases, items: items, signals: signals, list: list, settle: settle, needs: needs}
 }
 
 // Unsorted is a label waiting for its names, with those proposed.
@@ -66,7 +67,7 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 			sorted = append(sorted, domain.SortedLabel{Label: label, Department: department, ProductID: id})
 		}
 	}
-	catalog := domain.NewCatalog(h.products, items, sorted)
+	catalog := domain.NewCatalog(h.products, items, sorted, u.needs)
 	out := []Unsorted{}
 	for _, use := range uses {
 		if _, done := h.labels[use.Label]; !done {
@@ -78,6 +79,16 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	slices.SortFunc(out, func(a, b Unsorted) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
 	})
+	// The department may give two needs to one new product, sold by two shops: a batch gives it one family.
+	families := map[string]domain.Suggestion{}
+	for i, l := range out {
+		product := domain.Fold(l.Product)
+		if first, twin := families[product]; twin {
+			out[i].Family, out[i].FamilyToCheck = first.Family, first.FamilyToCheck
+		} else if l.Product != "" && l.Family != "" {
+			families[product] = l.Suggestion
+		}
+	}
 	return out, nil
 }
 
@@ -111,17 +122,14 @@ func (u *Sorting) Assign(ctx context.Context, label, productName, itemName strin
 	return product, err
 }
 
-// maxBatch is the most labels sorted at once.
-const maxBatch = 50
-
 // LabelNames is a label with the names chosen for it.
 type LabelNames struct{ Label, Product, Family string }
 
 // AssignAll sorts labels at once, all or nothing. Unlike Assign, it never corrects an earlier
 // choice. A refusal is a LabelError.
 func (u *Sorting) AssignAll(ctx context.Context, batch []LabelNames) error {
-	if len(batch) == 0 || len(batch) > maxBatch {
-		return domain.Invalid("between 1 and 50 labels are sorted at once")
+	if len(batch) == 0 {
+		return domain.Invalid("no label to sort")
 	}
 	placements, err := u.place(ctx, batch)
 	if err != nil {

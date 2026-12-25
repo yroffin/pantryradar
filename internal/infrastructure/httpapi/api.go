@@ -30,6 +30,8 @@ type API struct {
 	Imports   domain.Imports
 	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
 	ScanMaxDays int
+	// AcceptWithoutDMARC is told on screen: every collection then accepts these mails.
+	AcceptWithoutDMARC bool
 	// Ended receives the result of the collections started from the app.
 	Ended func(domain.ScanRun, error)
 	// Users is the auth collection; Allows says who belongs to the household.
@@ -61,6 +63,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.POST("/aisles", a.createAisle)
 	g.PATCH("/aisles/{id}", a.updateAisle)
 	g.DELETE("/aisles/{id}", a.deleteAisle)
+	g.PATCH("/products/{id}", a.renameProduct)
 	g.POST("/products/{id}/move", a.moveProduct)
 	g.GET("/list", a.list)
 	g.POST("/list", a.addToList)
@@ -72,6 +75,7 @@ func (a API) Register(se *core.ServeEvent) {
 	g.POST("/labels/forget", a.forgetLabels)
 	g.POST("/labels", a.sortLabel)
 	g.POST("/labels/batch", a.sortLabels)
+	g.POST("/reset", a.reset)
 	g.GET("/overview", a.overview)
 	g.GET("/imports", a.imports)
 	g.POST("/scan", a.scan)
@@ -152,7 +156,7 @@ func answer(e *core.RequestEvent, body any, err error) error {
 func (a API) me(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{
 		"email": e.Auth.Email(), "name": e.Auth.GetString("name"), "canScan": a.Collect.HasMailbox(),
-		"scanMaxDays": a.ScanMaxDays,
+		"scanMaxDays": a.ScanMaxDays, "acceptWithoutDmarc": a.AcceptWithoutDMARC,
 	})
 }
 
@@ -286,15 +290,17 @@ func (a API) products(e *core.RequestEvent) error {
 
 func (a API) labels(e *core.RequestEvent) error {
 	type use struct {
-		Label      string            `json:"label"`
-		Department string            `json:"department"`
-		Count      int               `json:"count"`
-		Last       string            `json:"last"`
-		Product    string            `json:"product"`
-		Family     string            `json:"family"`
-		ToCheck    []string          `json:"toCheck"`
-		Similar    []followedJSON    `json:"similar"`
-		Retailers  []domain.Retailer `json:"retailers"`
+		Label      string   `json:"label"`
+		Department string   `json:"department"`
+		Count      int      `json:"count"`
+		Last       string   `json:"last"`
+		Product    string   `json:"product"`
+		Family     string   `json:"family"`
+		ToCheck    []string `json:"toCheck"`
+		// FamilyToCheck tells that no need was recognised in the label.
+		FamilyToCheck bool              `json:"familyToCheck"`
+		Similar       []followedJSON    `json:"similar"`
+		Retailers     []domain.Retailer `json:"retailers"`
 	}
 	uses, err := a.Sorting.Unsorted(e.Request.Context())
 	out := make([]use, 0, len(uses))
@@ -304,7 +310,7 @@ func (a API) labels(e *core.RequestEvent) error {
 			similar = append(similar, followedJSON{Product: s.Product, Family: s.Family})
 		}
 		out = append(out, use{Label: u.Label, Department: u.Department, Count: u.Count, Last: u.Last.Format(time.RFC3339),
-			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), Similar: similar,
+			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), FamilyToCheck: u.FamilyToCheck, Similar: similar,
 			Retailers: append([]domain.Retailer{}, u.Retailers...)})
 	}
 	return answer(e, out, err)
@@ -521,6 +527,16 @@ func toScan(r domain.ScanRun) scanJSON {
 
 // scan starts a collection and answers at once: the app follows it with scanRun.
 func (a API) scan(e *core.RequestEvent) error {
+	var in struct {
+		WithoutDMARC bool `json:"withoutDmarc"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	if in.WithoutDMARC {
+		run, err := a.Collect.StartWithoutDMARC(e.Request.Context(), a.Ended)
+		return started(e, run, err)
+	}
 	run, err := a.Collect.Start(e.Request.Context(), domain.ScanFromApp, a.Ended)
 	return started(e, run, err)
 }

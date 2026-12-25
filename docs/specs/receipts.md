@@ -11,7 +11,10 @@
   neither read nor recorded: they are collected once the limit is raised or removed.
 - The mailbox is `IMAP_MAILBOX`, else the folder the server marks as "all mail", else INBOX.
   It is opened read-only.
-- A mail is refused when its sender is not authenticated by Gmail (ADR 0004). A mail found in the folder
+- A mail is refused when its sender is not authenticated by Gmail (ADR 0004). With `ACCEPT_WITHOUT_DMARC=1`, a
+  mail of Magasins U that Gmail gave no DMARC verdict is accepted when it holds a valid DKIM signature of the
+  very domain of the shop (ADR 0025). So
+  it is for one collection started with `withoutDmarc`. A DMARC verdict other than `pass` always refuses it. A mail found in the folder
   the server marks as `\Sent` needs no verdict: the owner of the mailbox sent it (ADR 0017). Nor does a
   file given to `placard import` that has none, when its sender is in `ALLOWED_EMAILS`.
 - In a mail of Magasins U, the receipt is the attachment named `Ticket de caisse*`, and must be one of
@@ -22,11 +25,15 @@
 - The import of a receipt is all or nothing, and happens once per receipt number.
 - A receipt already there is not changed by another import, unless it was invalidated.
 - An unreadable mail does not stop the collection. It is recorded in `mail_import` with the reason,
-  and read again only when the version of the reader grows.
+  and read again only when the version of the reader grows, or when `ACCEPT_WITHOUT_DMARC=1` or
+  `withoutDmarc` now accepts it.
+- A refused sender is told with the verdicts of Gmail: `dmarc`, `dkim` (of the domain of the sender only) and `spf`,
+  `none` when one is missing.
 
 ## Sources
 - Each mail read, successfully or not, keeps in `mail_import` its PDF, the text the parser
   received and the mail itself. A failed reading keeps what it reached.
+- Its subject, 200 characters at most, and its date are kept too. The oldest mails have none.
 - The PDF of an unknown format is kept when it is the only one of its mail.
 - The stored mail has its headers, its texts and the receipt. Any other attachment, the card slip
   first, keeps its headers but not its content.
@@ -84,7 +91,7 @@
 
 ## Collection
 - Starts on `SCAN_CRON` (every hour by default, `off` for never) and on demand (`POST /scan`,
-  which answers 202 with its id at once). It runs in the server, whatever becomes of the request.
+  which answers 202 with its id at once; `{"withoutDmarc": true}` accepts, this time, the mails signed without DMARC verdict). It runs in the server, whatever becomes of the request.
 - One at a time: another start is refused (409), a scheduled one is skipped. 30 minutes at most.
 - Steps: open the mailbox, search, read, save, update the list. Each has a state and a duration.
   Mails are read and saved one by one: these two steps go together.
@@ -116,16 +123,20 @@
 ## Labels
 - A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
 - Unsorted labels are listed with their department, their retailers and number of purchases, the most
-  bought first, and with the names suggested for them.
+  bought first, and with the names suggested for them. Labels suggested the same new product are suggested
+  the same family, the one of the most bought.
 - A label printed by two shops is one label, linked to one product.
 - Sorting a label takes the name of a product and of its family (pantry.md). Each is found whatever
   the case and accents, or created. A product already there keeps its family.
-- `POST /labels/batch` sorts 50 labels at most, all or nothing. A refusal names the label and the
+- `POST /labels/batch` sorts any number of labels at once, all or nothing. A refusal names the label and the
   reason: never printed, already sorted or ignored, name empty or too long, new product given two
   families. It never replaces an earlier choice.
 - `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
   No receipt changes. A product left without label is deleted. So is its family when it has no other
   product, unless a person put something in it: a place on the list, a signal, a kind, a duration. What sorting removed from the list does not come back.
+- `POST /reset` forgets all that people made of the receipts, all or nothing: the links of the labels, ignored ones included,
+  the products, the families with their settings and signals, the shopping list, the aisles. Receipts, mails and collections do
+  not change, so every label is to sort again.
 
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one
@@ -140,10 +151,28 @@
   is told as to check.
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
-- Suggested family: that of the product; else of the same product in another quantity; else the
-  family whose words are all in the name; else the department of the latest purchase, as printed but
-  in lower case, or the family already of this name whatever its accents. Without department, or when
-  it is too long for a name: the first word of the name, or two when the first is too vague (sauce,
-  pain). Linking words and numbers do not count.
+- Suggested family, the first that applies:
+  - that of the product, else of the same product in another quantity;
+  - when its need is known (Needs), the family that holds the most products of this need, whatever its name; else
+    the family named like the need, created when there is none;
+  - the family whose words begin the name of the product;
+  - else the name of the product without its quantity, told as a family to check (`familyToCheck`).
+  The department is never suggested. It only tells which terms of the needs count: that of the latest purchase.
 - The products of the suggested family, then those with the same first word, are given with it.
 - Suggestions are computed on each request. Ignored labels are not used.
+
+## Needs
+- A need is what the household runs out of ("croissants"), with the terms that begin the names of its products.
+- A term is compared with the name read in the label, without accents, plural nor quantity. Only sizes and
+  numbers may come before it: "mini pizza" is a pizza, "salade de riz" is not "riz".
+- A term may be limited to the departments whose name contains a word. The longest term wins, then the most
+  precise department.
+- When the shop may have cut the label, its last word also stands for a word it begins, from 4 letters, unless
+  two needs could be meant.
+- The base is in the app (`internal/infrastructure/needs/needs.txt`). `needs.txt`, in the data directory, completes it
+  when it is there: a new name adds a need, a name of the base replaces its terms, a name without term removes it, and
+  a term already in another need leaves it. Removing a need the base does not have changes nothing.
+- One need per line, `name: term | term @department`; `#` starts a comment line. Both files are read at startup.
+  A line that cannot be read, a name given twice, or a term given to two needs for the same department stops the app,
+  with the file and the line.
+- They only change the suggestions, never what is sorted. `POST /reset` leaves the file alone.

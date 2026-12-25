@@ -18,8 +18,8 @@ const water: PantryShelf = { ...milk, item: { ...milk.item, id: 'w', name: 'eau'
 const aisles: Aisle[] = [{ id: 'a', name: 'crémerie', column: 0, rank: 0 }, { id: 'b', name: 'cave', column: 0, rank: 1 }]
 const plan = drawPlan(aisles, [milk, water])
 
-const panel = (piece: Piece, editable = true) => renderToStaticMarkup(
-  <QueryClientProvider client={new QueryClient()}>
+const panel = (piece: Piece, editable = true, client = new QueryClient()) => renderToStaticMarkup(
+  <QueryClientProvider client={client}>
     <MemoryRouter><Details plan={plan} aisles={aisles} shelves={[milk, water]} piece={piece} editable={editable} busy={false} onMove={() => {}} onWrite={() => {}} /></MemoryRouter>
   </QueryClientProvider>,
 )
@@ -38,11 +38,11 @@ describe('the panel of the map', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.moveAisle)
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.rename)
   })
-  it('marks what is selected, then the levels around it', () => {
+  it('goes from the aisle down to what is selected, each with its icon', () => {
     const icons = (piece: Piece) => [...panel(piece, false).matchAll(/data-icon="(\w+)"/g)].map((m) => m[1])
     expect(icons({ kind: 'aisle', id: 'a' })).toEqual(['aisle', 'family', 'product'])
-    expect(icons({ kind: 'family', id: 'm' })).toEqual(['family', 'aisle'])
-    expect(icons({ kind: 'product', id: 'p' })).toEqual(['product', 'family', 'aisle'])
+    expect(icons({ kind: 'family', id: 'm' })).toEqual(['aisle', 'family'])
+    expect(icons({ kind: 'product', id: 'p' })).toEqual(['aisle', 'family', 'product', 'label'])
     // Its title has none: it is not an aisle yet.
     expect(icons({ kind: 'crate', id: 'crate:EAUX' })).toEqual(['family', 'product'])
     expect(panel({ kind: 'aisle', id: 'a' }, false)).toMatch(/1 famille<.*1 produit</)
@@ -54,17 +54,46 @@ describe('the panel of the map', () => {
     expect(panel({ kind: 'family', id: 'w' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Déplacer vers le rayon/)
     expect(panel({ kind: 'aisle', id: 'a' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Nom du rayon/)
   })
-  it('renames a family or an aisle, nothing else, and not on a phone', () => {
+  it('renames a product, a family or an aisle, not a crate, and not on a phone', () => {
     const field = (name: string) => new RegExp(`<input[^>]*value="${name}"`)
     const family = panel({ kind: 'family', id: 'm' })
     expect(family).toMatch(/data-icon="family"(?:(?!data-icon).)*Nom de la famille/)
     expect(family).toMatch(field('lait'))
+    const product = panel({ kind: 'product', id: 'p' })
+    expect(product).toMatch(field('lait 1l'))
+    expect(product).toContain(t.plan.productHint)
+    expect(family).not.toContain(t.plan.productHint)
     // Nothing to save until the name changes.
     expect(family).toMatch(/<button type="submit"[^>]*disabled=""[^>]*>Renommer</)
     expect(panel({ kind: 'aisle', id: 'a' })).toMatch(field('crémerie'))
-    for (const html of [panel({ kind: 'family', id: 'm' }, false), panel({ kind: 'product', id: 'p' }), panel({ kind: 'crate', id: 'crate:EAUX' })]) {
+    for (const html of [panel({ kind: 'family', id: 'm' }, false), panel({ kind: 'product', id: 'p' }, false), panel({ kind: 'crate', id: 'crate:EAUX' })]) {
       expect(html).not.toContain(t.plan.rename)
     }
+  })
+  it('shows the labels of a product, its own only, on a phone too', () => {
+    const client = new QueryClient()
+    const product = (id: string, labels: string[]) => ({ id, name: id, labels, sources: [], bought: [], perKilo: false, prices: [] })
+    client.setQueryData(['insight', 'm'], { shelf: milk, trend: '', listed: '', products: [product('p', ['LAIT DEMI ECR 1L', 'LAIT 1/2 ECREME']), product('q', ['LAIT ENTIER'])] })
+    for (const editable of [true, false]) {
+      const html = panel({ kind: 'product', id: 'p' }, editable, client)
+      expect(html).toMatch(/Libellés sur vos tickets.*>LAIT DEMI ECR 1L<.*>LAIT 1\/2 ECREME</)
+      expect(html).not.toContain('LAIT ENTIER')
+      expect(html).not.toContain('/administration/tickets')
+    }
+    for (const piece of [{ kind: 'family', id: 'm' }, { kind: 'aisle', id: 'a' }, { kind: 'crate', id: 'crate:EAUX' }] as const) {
+      expect(panel(piece, true, client)).not.toContain('LAIT DEMI')
+    }
+  })
+  it('does not wait for the labels, and tells when they fail', async () => {
+    const waiting = panel({ kind: 'product', id: 'p' })
+    expect(waiting).toContain(t.loading)
+    expect(waiting).toContain(t.plan.toFamily)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+    await client.prefetchQuery({ queryKey: ['insight', 'm'], queryFn: () => Promise.reject(new Error('offline')) })
+    const failed = panel({ kind: 'product', id: 'p' }, true, client)
+    expect(failed).toContain(t.plan.labelsFailed)
+    expect(failed).toContain(t.retry)
+    expect(failed).toContain(t.plan.toFamily)
   })
   it('deletes only an empty aisle', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).not.toContain(t.plan.deleteAisle)
@@ -80,6 +109,11 @@ describe('the panel of the map', () => {
   })
 })
 
+it('says where the product that has the name is', () => {
+  expect(t.plan.productTaken('lait 1l', 'lait')).toBe('Le produit « lait 1l » existe déjà, dans la famille « lait ».')
+  expect(t.plan.productTaken('lait 1l', '')).toBe('Le produit « lait 1l » existe déjà.')
+})
+
 it('says what a drop would do', () => {
   expect(t.plan.would(plan, { kind: 'product', id: 'p' }, { kind: 'family', itemId: 'w' })).toBe('Mettre « lait 1l » dans la famille « eau »')
   expect(t.plan.would(plan, { kind: 'product', id: 'p' }, { kind: 'newFamily', aisleId: 'b' })).toBe('Faire de « lait 1l » une nouvelle famille du rayon « cave »')
@@ -90,6 +124,11 @@ it('says what a drop would do', () => {
 it('draws the products as boxes: a jar is a whole family', () => {
   expect(map).toContain('<Pack ')
   expect(map).not.toMatch(/<(Full)?Jar /)
+})
+
+it('has one size of text beside the map', () => {
+  // The title of the screen aside, no text has a size of its own.
+  expect(screen.match(/(?<![\w-])(lg:)?text-(xs|sm|base|lg|xl|\dxl)\b/g)).toEqual(['text-base', 'lg:text-sm', 'lg:text-sm', 'text-xl'])
 })
 
 it('leaves the drawing library out of the other screens', () => {

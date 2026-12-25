@@ -63,6 +63,13 @@ type Aisles interface {
 	Change(ctx context.Context, change AisleChange) error
 }
 
+// Arrangement is all that people made of the receipts: the links of the labels, the products, the
+// families with what was said of them, the shopping list and the map.
+type Arrangement interface {
+	// Clear deletes it, all or nothing. Receipts, mails and collections stay.
+	Clear(ctx context.Context) error
+}
+
 // Labels links receipt labels to products.
 type Labels interface {
 	// List returns the product ID of each sorted label, "" for an ignored label.
@@ -113,6 +120,8 @@ type Mail struct {
 	Sent bool
 	// File tells that the operator gave it as a file.
 	File bool
+	// WithoutDMARC asks to accept it on the signature of its shop alone (ADR 0025).
+	WithoutDMARC bool
 }
 
 // MailRef points to a mail of a mailbox.
@@ -156,6 +165,9 @@ type ReceiptReader interface {
 	// Version grows each time the reader learns something: failed mails are then
 	// read again.
 	Version() int
+	// Reconsiders tells whether a mail this version refused, for this reason, has to be read again:
+	// a setting now accepts it, or whoever starts the collection does (Mail.WithoutDMARC).
+	Reconsiders(reason string, withoutDMARC bool) bool
 	// Read returns the sources it reached, even when it fails. The receipt then tells only
 	// its channel, and its retailer when the format was recognised.
 	Read(ctx context.Context, mail Mail) (Receipt, Sources, error)

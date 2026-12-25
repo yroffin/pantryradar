@@ -338,6 +338,8 @@ func toMailImport(r *core.Record) domain.MailImport {
 		Channel:       domain.Channel(r.GetString("channel")),
 		ReaderVersion: r.GetInt("reader_version"),
 		At:            at(r, "at"),
+		Subject:       r.GetString("subject"),
+		SentAt:        at(r, "sent_at"),
 	}
 	// The fields have the names of the sources.
 	for _, kind := range []domain.SourceKind{domain.SourcePDF, domain.SourceText, domain.SourceMail} {
@@ -363,6 +365,12 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport, sources doma
 	record.Set("at", trace.At.UTC())
 	if sources.Text != "" {
 		record.Set("text", sources.Text)
+	}
+	if sources.Subject != "" {
+		record.Set("subject", sources.Subject)
+	}
+	if !sources.SentAt.IsZero() {
+		record.Set("sent_at", sources.SentAt.UTC())
 	}
 	if err := attach(record, "pdf", sources.PDF, "receipt.pdf"); err != nil {
 		return err
@@ -699,6 +707,28 @@ func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
 			return notFound(err)
 		}
 		return tx.Delete(record)
+	})
+}
+
+// Arrangement implements domain.Arrangement.
+type Arrangement struct{ App core.App }
+
+// Clear deletes every record made by sorting and arranging, in one transaction.
+func (s Arrangement) Clear(context.Context) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		// What points to a record goes before it.
+		for _, collection := range []string{"list_entry", "stock_signal", "label", "product", "item", "aisle"} {
+			records, err := all(tx, collection, "")
+			if err != nil {
+				return err
+			}
+			for _, r := range records {
+				if err := tx.Delete(r); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	})
 }
 

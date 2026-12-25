@@ -73,6 +73,8 @@ export interface LabelUse {
   family: string
   /** Words of the product that may be cut short. */
   toCheck: string[]
+  /** No need was recognised: the family is only the name of the product. */
+  familyToCheck: boolean
   similar: Followed[]
   /** The shops that printed it. */
   retailers: Retailer[]
@@ -94,7 +96,7 @@ export function refusalOf(error: unknown): { label: string; reason: Refusal } | 
   return label && reason ? { label, reason } : null
 }
 
-/** The name already given to another aisle or family, when it is why the server refused. */
+/** The name already given to another aisle, family or product, when it is why the server refused. */
 export function takenName(error: unknown): string | null {
   if (!(error instanceof ClientResponseError)) return null
   return (error.response as { taken?: string }).taken ?? null
@@ -167,6 +169,8 @@ export interface Me {
   canScan: boolean
   /** 0 when the age of the mails is not limited. */
   scanMaxDays: number
+  /** The server accepts them at each collection: nothing to choose. */
+  acceptWithoutDmarc: boolean
 }
 
 export interface ScanStep {
@@ -199,6 +203,9 @@ export type SourceKind = 'pdf' | 'text' | 'mail'
 export interface MailTrace {
   id: string
   messageId: string
+  /** '' when the mail gives none, or was read before they were kept. */
+  subject: string
+  sentAt: string
   error: string
   at: string
   readerVersion: number
@@ -304,6 +311,9 @@ export const api = {
   deleteAisle: (aisleId: string) => send<void>('DELETE', `aisles/${id(aisleId)}`),
   /** In an aisle, in a new one, or in the reserve with an empty ID. */
   place: (itemIds: string[], to: { aisleId: string } | { aisle: Omit<Aisle, 'id'> }) => send<{ aisleId: string }>('POST', 'items/place', { itemIds, ...to }),
+  /** Forgets all that was sorted and arranged. The receipts stay. */
+  reset: () => send<void>('POST', 'reset'),
+  renameProduct: (productId: string, name: string) => send<void>('PATCH', `products/${id(productId)}`, { name }),
   /** To a family, or to a new one in an aisle, or in the reserve with an empty ID. */
   moveProduct: (productId: string, to: { itemId: string } | { family: string; aisleId: string }) => send<{ itemId: string }>('POST', `products/${id(productId)}/move`, to),
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),
@@ -328,7 +338,7 @@ export const api = {
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
   rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
-  scan: () => send<{ id: string }>('POST', 'scan'),
+  scan: (withoutDmarc: boolean) => send<{ id: string }>('POST', 'scan', { withoutDmarc }),
   scans: () => send<Scan[]>('GET', 'scans'),
   scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),
 }

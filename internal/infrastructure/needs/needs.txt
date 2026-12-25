@@ -1,0 +1,160 @@
+# What the household runs out of, whatever the brand, the size and the shop (ADR 0026).
+#
+#   name of the family: beginning of a product name | another one | another one @department
+#
+# A term is compared without accents, plural nor quantity. Sizes and numbers may come before it: "mini
+# pizza" is a pizza. The longest term wins. @department limits a term to the departments whose name contains it.
+# To change it at home, write needs.txt in the data directory instead (README).
+
+# Meat
+steak haché: steak haché | haché | viande hachée | sh @bouch
+steak à griller: steak à griller | onglet | bavette | entrecôte | faux filet | rumsteck
+steak végétal: steak soj | steak végétal | aiguillettes végéta | aiguillettes végétales | chipos végétales | supr pané veget | knacki végétale
+saucisses: saucisse | knacki | chipolata | merguez
+filet de poulet: filet poulet | filet de poulet | flt poulet | blanc de poulet | escalope poulet | escalope de poulet
+poulet apéritif: grignottes | ailer | ailes de poulet | wings | wingsparty | nuggets | broch poulet | cordon bl | cordon bleu
+jambon blanc: jambon blanc | jambon paris | jambon de paris | jambon supérieur | jbn | jbon
+jambon cru: jambon cru | jambon sec | jambon serrano | jb cru | i freschi jb cru | i freschi chif speck | viande de grisons | viande des grisons
+saucisson: saucisson | i freschi saucisson | fuet | tapas fuet | chorizo | choriz | rosette | fin tr rosette | pavé poiv | pavé poivre
+andouille: andouille
+pâté: pâté de | pâté campagne | pâté croûte
+charcuterie apéritif: chiffonnade | planche charcuterie | planche mixte
+lardons: lardons | allumettes de jambon | dés jambon | dés de jambon
+
+# Fish
+poisson pané: poisson pané | fish&chips | croustil limand | flt eglefin | flt limand | flt merlu | filet merlu
+saumon fumé: saumon fumé | saumon marin | émincés saumon | truite fumé | truite fumée
+surimi: surimi | batonnets surimi | batonnets de surimi
+acras: acras
+
+# Cheese
+fromage râpé: emmental râpé | emmental pas râpé | gruyère râpé | fromage râpé
+parmesan: parmesan | parmigiano | cop parm
+camembert: camembert
+brie: brie | pte brie | pointe de brie
+comté: comté
+roquefort: roquefort | roqu aop
+mont d'or: mont d'or
+morbier: morbier
+chèvre: ste maure | crottin de chèvre | bûche de chèvre | fromage de chèvre
+mimolette: mimolette
+feta: feta | salakis
+abondance: abondance
+raclette: raclette
+mascarpone: mascarpone
+fromage à burger: fro fondu | cheddar | v q r
+
+# Dairy and eggs
+beurre: beurre
+crème fraîche: crème fraîche | crème fr | crème entière | crème légère | crème épaisse | crème liquide
+lait: lait @lait | lait frais | lait demi-écrémé | lait entier | lait écrémé | lt 1/2e | lt fr
+lait végétal: bois epea | boisson amande | boisson avoine | boisson soja | lait d'amande | lait d'avoine | lait de soja
+lait aromatisé: boisson vanille | boisson chocolat
+yaourt: yaourt | skyr | fromage blanc
+compote: compote | dessert fruit
+dessert lacté: crème dessert | crem dess | dess liégeois | liégeois | riz lait | riz au lait | tiramisu | viennetta | mousse chocolat | mousse au chocolat
+œufs: œufs
+
+# Fruit and vegetables
+salade: laitue | coeur de laitue | coeur laitue | feuille chene | feuille de chene | jeune pousse | mélange jeunes pousses | trio mach | mâche | roquette | batavia | légumes 4g et
+tomates: tomate | mélange tomate
+carottes: carotte | baby carottes
+poivrons: poivron
+oignons: oignon
+pommes de terre: pomme de terre
+concombre: concombre
+radis: radis
+poireaux: poireau
+champignons: champignon | champ paris | champ eminc | champ émincés
+herbes fraîches: basilic | thym | persil | ciboulette | coriandre | menthe @legume | bouquet garni
+citrons: citron | flt citron | filet citron
+clémentines: clémentine
+bananes: banane
+avocats: avocat
+croûtons: croûtons
+
+# Bread and pastries
+pain: pain à l'épeautre | pain campagne | pain de campagne | pain complet | camusette
+baguette: baguette
+pain de mie: pain de mie | pain mie | 100% mie
+pain burger: brioches burger | pain burger | hamb geant | hot dog
+croissants: croissant
+pain au chocolat: pain au chocolat | pain chocolat
+pain au lait: pain au lait
+brioche: brioche
+crêpes fourrées: crêpes fourrées
+
+# Ready to eat
+pizza: pizza
+frites: frites | frite pomme | mc cain cote | wedg | pommes duchesses
+nems: nem | samossa | plateau asiatique
+riz cantonais: riz cantonais
+verrines: ver crem | ver duo | ver saumon | verr | verrin | verrines
+blinis: blinis
+galettes de sarrasin: galettes sarrasin | galettes de sarrasin
+gnocchi: gnocchi
+pâte à tarte: pate à tarte | pate brisée | pate feuilletée
+tortillas: tortillas | wraps | kit fajitas
+nouilles instantanées: noui ins | nouilles | ramen
+soupe: soupe | potage | velouté
+gaspacho: gaspacho
+choucroute: choucroute
+plats en conserve: choucroute garnie | petit salé | saucisses lentilles | saucisse toulouse lentil | gratin dauphinois | torti bolognaise | confit cnrd | cassoulet
+
+# Groceries
+pâtes: pâtes | capellini | coudes | coquillettes | farfalle | fusilli | macaroni | penne | spaghetti | tagliatelles
+riz: riz
+farine: farine
+sucre: sucre | cassonade
+sel: sel | gros sel
+huile: huile
+huile d'olive: huile olive | huile d'olive
+café: café | cfe
+céréales: céréales | cer tresor | muesli
+haricots verts: haricots vert
+légumes en conserve: macédoine | pois très fins | petits pois | ratatouille | maïs
+tomates en conserve: tomates entière pelées | tomates pelées
+sauce tomate: sauce tomate | concentré tomate | dble concentre | double concentré
+pesto: pesto | sauce pesto
+sauce soja: sauce soja
+sauces froides: sauce burger | sauce deluxe | sauce tartare | sauce poivre | sauce 3 poivres | sauce fish&chips
+mayonnaise: mayonnaise
+moutarde: moutarde | maille moutarde
+ketchup: ketchup | ketchu
+cornichons: cornichon | corn ef
+olives: olive | oliv vert
+sauce apéritif: sauce apero | tzatziki | tarama | caviar d'aubergines | tapenade | tartinable | salsa | chunky salsa | sauce doritos | houmous | guacamole
+chips: chips | hips sav | doritos | pringl | pringles | crunchy nachips | nacho chips | belin | tuc | 3ds bug | gressins
+
+# Sweets
+biscuits: biscuit | pt ecolier | sable | speculoos | prince | madeleine | génoise
+barres de céréales: bar cer | barr avoine | barr cer | barre crls | barre protein | barre céréales
+chocolat: chocolat lait | chocolat noir | maitre chocolatier
+chocolats: ferrero | kit kat | nestl aft | chocolat mallow
+bonbons: bonbon | tic tac | dragolo | dragibus
+pâte à tartiner: pate tartiner | pate à tartiner
+
+# Drinks
+eau: eau min | eau minerale | eau source | eau de source | eau gazeuse
+cola: cola | breizh cola | c cola | coca
+soda: breizh agrum | breizh thé | limonade | lipton | oasis | orangina
+sirop: sirop | pulco
+jus d'orange: jus d'orange | jus orange | pur jus d'orange | pur jus orange
+bière: bière
+bière sans alcool: desperad virg | desperados punch
+rosé: anjou rosé | c anjou rosé | cabernet anjou rosé | cabern anjou rosé | cvt c anjou rosé
+vin rouge: cab sauv
+vin sans alcool: 0° alcool | 0° rouge
+bulles: champagne | champ brt | crémant | prosecco
+
+# House and animals
+papier toilette: papier toil | papier toilette
+mouchoirs: mouchoir
+shampoing: shampoing | shp
+lessive: lessive | less liquide
+alcool ménager: alcool ménager
+croquettes chat: perfect adulte | perfect senior | croquettes chat
+croquettes chien: fido croq | croq mix chien | croquettes chien
+pâtée chien: chicken casser | cottage pie | pâtée chien
+friandises chien: biscrok
+litière: litière

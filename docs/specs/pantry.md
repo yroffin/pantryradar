@@ -1,8 +1,8 @@
 # Spec: Pantry
 
 An item is a family of products ("beurre"), whatever their brand and size: it is what runs out. Its
-stock is estimated each time, never stored. A family may be as wide as a department of the shop
-("laits et derives"): its products then share one stock and one rhythm. A product ("beurre doux 250g") is what is bought: it
+stock is estimated each time, never stored. It is meant to be one need, what replaces what at home: the products of
+a family share one stock and one rhythm, however wide a person makes it. A product ("beurre doux 250g") is what is bought: it
 belongs to one family and carries the labels and the prices.
 
 The products followed in a family are those bought at least once, on receipts that count. The usual
@@ -37,6 +37,9 @@ in it, from 0 without gap. It only places things, and the spending of Habitudes
 - A family on the list that receives a product bought since leaves the list, as after a sorting.
 - A name already given to another aisle, or family, is refused (409), with that name (`taken`), also when renaming
   (`PATCH /items/{id}`).
+- `PATCH /products/{id}` renames a product. Its labels, purchases, prices, family and place on the list stay. Its quantity is
+  read again in the new name (Units), which may change the stock and the rhythm of its family. The name of
+  another product is refused the same way: two products are never merged.
 
 ## Units
 - The content of a product is read in its name: `x12` is 12 pieces, `2x25cl` 500 millilitres. A

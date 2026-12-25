@@ -76,6 +76,47 @@ func TestFailedMailsAreReadAgainByANewReader(t *testing.T) {
 	}
 }
 
+func TestASettingMakesRefusedMailsReadAgain(t *testing.T) {
+	h := newHouse(10)
+	h.mailbox.mails = []domain.Mail{{MessageID: "m", Raw: []byte("r-1")}, {MessageID: "n", Raw: []byte("r-2")}}
+	h.scan(t)
+	h.reader.receipts["r-1"] = receipt(1, "BEURRE")
+	h.reader.accepts = h.imports[0].Error
+	h.mailbox.read = nil
+	if r := h.scan(t); r.Counts.Imported != 1 || len(h.mailbox.read) != 1 {
+		t.Errorf("only the mail refused for this reason is read again: %+v, %v", r, h.mailbox.read)
+	}
+	h.mailbox.read = nil
+	h.scan(t)
+	if len(h.mailbox.read) != 0 {
+		t.Error("a mail imported is not read again")
+	}
+}
+
+func TestOneCollectionAcceptsMailsWithoutDMARC(t *testing.T) {
+	h := newHouse(10)
+	h.mailbox.mails = []domain.Mail{{MessageID: "m", Raw: []byte("r-1")}, {MessageID: "n", Raw: []byte("r-2")}}
+	h.scan(t)
+	h.reader.receipts["r-1"] = receipt(1, "BEURRE")
+	h.reader.signed = h.imports[0].Error
+	if r := h.scan(t); r.Counts.New != 0 || len(h.reader.asked) != 0 {
+		t.Fatalf("an ordinary collection must not accept them: %+v, %v", r, h.reader.asked)
+	}
+	_, err := h.collect.StartWithoutDMARC(ctx, nil)
+	must(t, err)
+	h.collect.Wait()
+	trace, err := fakeImports{h.store}.Find(ctx, "m")
+	must(t, err)
+	if len(h.reader.asked) != 1 || h.reader.asked[0] != "m" || trace.Status != domain.ImportDone {
+		t.Errorf("got %v, %+v", h.reader.asked, trace)
+	}
+	h.mailbox.mails = append(h.mailbox.mails, domain.Mail{MessageID: "o", Raw: []byte("r-3")})
+	h.scan(t)
+	if len(h.reader.asked) != 1 {
+		t.Error("the choice must not outlive its collection")
+	}
+}
+
 func TestCollectWithoutMailbox(t *testing.T) {
 	h := newHouse(10)
 	u := NewCollect(nil, h.importer, fakeScans{h.store}, h.clock)
