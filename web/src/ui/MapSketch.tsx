@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
-import { colourOf, FullJar } from './Jar'
+import { colourOf } from './Jar'
 import { Icon } from './kit'
+import { Pack } from './Pack'
 import { Legend, Mark } from './sketch'
 
 // Small drawings of the map for the guide, with the shapes of StoreMap and without its library.
@@ -9,19 +10,19 @@ import { Legend, Mark } from './sketch'
 const e = t.guide.plan.example
 const lit = 'bg-highlight/30 outline-3 outline-highlight'
 
-function JarOf({ family, product, size = 34 }: { family: string; product?: string | undefined; size?: number }) {
+function PackOf({ family, product, size = 34 }: { family: string; product?: string | undefined; size?: number }) {
   return (
     <span className="flex min-w-0 flex-col items-center text-center text-xs leading-tight">
-      <FullJar colour={colourOf(family)} size={size} />
+      <Pack colour={colourOf(family)} size={size} />
       {product && <span className="mt-1 text-text-muted">{product}</span>}
     </span>
   )
 }
 
-function Family({ name, jars = 1, received = false }: { name: string; jars?: number; received?: boolean }) {
+function Family({ name, products = 1, received = false }: { name: string; products?: number; received?: boolean }) {
   return (
     <span className={`flex flex-col items-center gap-1 rounded-lg border-2 border-dashed border-text-muted/50 px-2 py-1.5 ${received ? lit : ''}`}>
-      <span className="flex gap-1">{Array.from({ length: jars }, (_, i) => <JarOf key={i} family={name} size={26} />)}</span>
+      <span className="flex gap-1">{Array.from({ length: products }, (_, i) => <PackOf key={i} family={name} size={26} />)}</span>
       <span className="text-xs leading-none font-semibold">{name}</span>
     </span>
   )
@@ -61,7 +62,7 @@ export function MapParts() {
         <span className="relative">
           <Mark n={2} />
           <Aisle name={e.aisle}>
-            <span className="relative"><Mark n={3} /><Family name={e.family} jars={2} /></span>
+            <span className="relative"><Mark n={3} /><Family name={e.family} products={2} /></span>
             <Family name={e.other} />
           </Aisle>
         </span>
@@ -75,7 +76,7 @@ export function MapParts() {
 const { family, product, crate, aisle } = t.guide.plan.moves
 const moves = [
   { ...family, piece: <Family name={e.waiting} />, target: <Aisle name={e.aisle} received><Family name={e.other} /></Aisle> },
-  { ...product, piece: <JarOf family={e.family} product={e.product} />, target: <Family name={e.other} received /> },
+  { ...product, piece: <PackOf family={e.family} product={e.product} />, target: <Family name={e.other} received /> },
   { ...crate, piece: <Family name={e.waiting} />, target: <Free received /> },
   { ...aisle, piece: <Aisle name={e.aisle}><Family name={e.other} /></Aisle>, target: <Free received /> },
 ]
@@ -107,16 +108,16 @@ export function MapZoom() {
       <li className="flex flex-col gap-2">
         <span aria-hidden="true" className={frame}>
           <span className="font-bold">{e.aisle}</span>
-          <span className="flex gap-1">{[e.family, e.family, e.other].map((name, i) => <JarOf key={i} family={name} size={14} />)}</span>
+          <span className="flex gap-1">{[e.family, e.family, e.other].map((name, i) => <PackOf key={i} family={name} size={14} />)}</span>
         </span>
         {far}
       </li>
       <li className="flex flex-col gap-2">
-        <span aria-hidden="true" className={frame}><Family name={e.family} jars={2} /></span>
+        <span aria-hidden="true" className={frame}><Family name={e.family} products={2} /></span>
         {middle}
       </li>
       <li className="flex flex-col gap-2">
-        <span aria-hidden="true" className={frame}><JarOf family={e.family} product={e.product} size={44} /></span>
+        <span aria-hidden="true" className={frame}><PackOf family={e.family} product={e.product} size={44} /></span>
         {near}
       </li>
     </ul>

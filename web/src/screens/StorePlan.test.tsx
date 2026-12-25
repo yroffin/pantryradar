@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import app from '../App.tsx?raw'
+import map from '../ui/StoreMap.tsx?raw'
 import screen from './StorePlan.tsx?raw'
 import type { Aisle, PantryShelf } from '../api/client'
 import { t } from '../i18n'
@@ -56,6 +57,11 @@ it('says what a drop would do', () => {
   expect(t.plan.would(plan, { kind: 'product', id: 'p' }, { kind: 'newFamily', aisleId: 'b' })).toBe('Faire de « lait 1l » une nouvelle famille du rayon « cave »')
   expect(t.plan.would(plan, { kind: 'crate', id: 'crate:EAUX' }, { kind: 'place', column: 1, rank: 0 })).toBe('Créer un rayon ici avec 1 famille')
   expect(t.plan.would(plan, { kind: 'aisle', id: 'a' }, { kind: 'place', column: 1, rank: 0 })).toBe('Déplacer le rayon « crémerie » ici')
+})
+
+it('draws the products as boxes: a jar is a whole family', () => {
+  expect(map).toContain('<Pack ')
+  expect(map).not.toMatch(/<(Full)?Jar /)
 })
 
 it('leaves the drawing library out of the other screens', () => {

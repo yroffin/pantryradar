@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Aisle, PantryShelf } from '../api/client'
-import { drawPlan, dropAt, familiesOf, find, freeColumn, freePlace, jarRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Piece, type Plan, type Rect } from './plan'
+import { drawPlan, dropAt, familiesOf, find, freeColumn, freePlace, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Piece, type Plan, type Rect } from './plan'
 
 const family = (name: string, products: number, at: Partial<PantryShelf> = {}): PantryShelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 0, daysLeft: 0, level: 0, lastPurchase: '',
@@ -43,9 +43,9 @@ describe('the map', () => {
   it('keeps the name of an aisle or crate clear of the products', () => {
     for (const block of plan.blocks) for (const bay of block.bays) expect(bay.y).toBeGreaterThanOrEqual(title)
   })
-  it('puts a shelf under every row of jars', () => {
+  it('puts a shelf under every row of products', () => {
     for (const block of plan.blocks) {
-      const feet = new Set(block.bays.flatMap((bay) => bay.lids.map((lid) => bay.y + lid.y + jarRow)))
+      const feet = new Set(block.bays.flatMap((bay) => bay.lids.map((lid) => bay.y + lid.y + packRow)))
       expect([...feet].filter((y) => !block.boards.includes(y))).toEqual([])
     }
     // Nine products of one family, six to a shelf, then the other family.

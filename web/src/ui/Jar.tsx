@@ -4,7 +4,7 @@ import type { Shelf } from '../api/client'
 // What is in the jar: a colour per item, always the same. The level is the information.
 const contents = [1, 2, 3, 4, 5].map((n) => `var(--color-jar-${n})`)
 
-/** The colour of a family, in its jar and on the map. */
+/** The colour of a family, in its jar and on its products. */
 export const colourOf = (name: string) => {
   let sum = 0
   for (const letter of name) sum += letter.codePointAt(0) ?? 0
@@ -36,7 +36,7 @@ export function Jar({ shelf, size = 80 }: { shelf: Shelf; size?: number }) {
   )
 }
 
-/** The same jar on the map, always full: the map does not tell the stock. */
+/** The same jar, always full: a family, where its stock is not told. */
 export function FullJar({ colour, size }: { colour: string | undefined; size: number }) {
   return (
     <svg width={size} height={(size * 106) / 80} viewBox="0 0 80 106" aria-hidden="true">

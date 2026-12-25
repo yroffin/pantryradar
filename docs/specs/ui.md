@@ -19,7 +19,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - Avant de commander, one label at a time in Ranger, Collecte and the sign-in stay in one narrow column. Plan always
     takes the whole window.
 
-- **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought,
+- **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought, a box,
   with its price), "libellé" (as printed on the receipts).
 - **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
   whatever the system asks for. A button of the bar switches to light and back; this browser remembers
@@ -95,12 +95,12 @@ Only Plan du magasin needs a wider screen, to rearrange.
   refresh. The ignored labels are at the bottom, with "Refaire".
 - **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.
   - The shop: aisles in columns, each with its name and its number of families at its top, then its families, by
-    name. The products stand on shelves as the jars of Placard, in the same colour, the name of the family then
-    theirs under them, and a dashed line around each family. The jars are always full: the map does not tell the stock. Families that left the habits
+    name. The products stand on shelves as boxes, all alike, in the colour of the jar of their family, whose name then
+    theirs are under them, and a dashed line around each family. A jar is a whole family, so there is none here: the map does not tell the stock. Families that left the habits
     are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
   - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
     "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
-  - From afar, only aisles and crates have their name, in full and never over a jar; closer, the families, then
+  - From afar, only aisles and crates have their name, in full and never over a product; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
     What is selected shows its family and its aisle, with a link to Famille.

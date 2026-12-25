@@ -496,7 +496,7 @@ export const t = {
       parts: [
         { name: 'La réserve', text: 'garde les familles que personne n’a placées, dans une caisse par rayon du ticket.' },
         { name: 'Un rayon', text: 'est à vous : vous choisissez son nom et sa place.' },
-        { name: 'Une famille', text: 'est entourée de pointillés. Chaque bocal est un de ses produits.' },
+        { name: 'Une famille', text: 'est entourée de pointillés. Chaque boîte est un de ses produits.' },
         { name: 'Une place libre', text: 'attend un nouveau rayon.' },
       ],
       zoomTitle: 'Se rapprocher',
@@ -505,8 +505,8 @@ export const t = {
       movesTitle: 'Déplacer',
       movesText: 'Glissez, puis lâchez. Ce qui va recevoir s’éclaire, et une phrase dit ce qui va se passer.',
       moves: {
-        family: { name: 'Une famille vers un rayon', text: 'Elle s’y range, avec tous ses produits. Prenez-la par son nom, sous les bocaux.' },
-        product: { name: 'Un produit vers une famille', text: 'Il change de famille, avec ses achats et ses prix. Prenez-le par son bocal.' },
+        family: { name: 'Une famille vers un rayon', text: 'Elle s’y range, avec tous ses produits. Prenez-la par son nom, sous les boîtes.' },
+        product: { name: 'Un produit vers une famille', text: 'Il change de famille, avec ses achats et ses prix. Prenez-le par sa boîte.' },
         crate: { name: 'Une famille vers une place libre', text: 'Un nouveau rayon est créé, et vous choisissez son nom. Une caisse entière de la réserve se glisse de la même façon.' },
         aisle: { name: 'Un rayon vers une autre place', text: 'Il se déplace avec ses familles. Prenez-le par son nom.' },
       },

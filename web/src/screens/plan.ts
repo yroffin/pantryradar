@@ -6,14 +6,14 @@ export interface Point { x: number; y: number }
 export interface Rect extends Point { width: number; height: number }
 
 type Product = PantryShelf['products'][number]
-/** A product: its jar and its name. Its place is in its bay. */
+/** A product: its pack and its name. Its place is in its bay. */
 export interface Lid extends Point { product: Product }
 /** A family. Its place is in its block. */
 export interface Bay extends Rect { shelf: PantryShelf; lids: Lid[] }
 interface Holder extends Rect {
   id: string
   bays: Bay[]
-  /** How far down each shelf is, under the jars. */
+  /** How far down each shelf is, under the products. */
   boards: number[]
 }
 export interface AisleBlock extends Holder { kind: 'aisle'; aisle: Aisle }
@@ -38,13 +38,13 @@ export type Target =
   | { kind: 'newFamily'; aisleId: string }
   | { kind: 'place'; column: number; rank: number }
 
-/** From top to bottom: the jar, its shelf, the name of the family, the one of the product. */
-export const jarRow = 80
+/** From top to bottom: the pack, its shelf, the name of the family, the one of the product. */
+export const packRow = 80
 export const familyRow = 30
-export const tile = { width: 84, height: jarRow + familyRow + 38 }
+export const tile = { width: 84, height: packRow + familyRow + 38 }
 /** The name of an aisle or crate, above its families. */
 export const title = 60
-/** From afar, the names under the jars are hidden: the jars take their place, and leave more to the title. */
+/** From afar, the names under the products are hidden: the packs take their place, and leave more to the title. */
 export const farDrop = 48
 export const inner = 14
 const bayPad = 10
@@ -64,7 +64,7 @@ function pack(shelves: PantryShelf[], left: number, top: number, width: number):
   const boards: number[] = []
   let [x, y, row] = [left, top, 0]
   const close = () => {
-    for (let at = y; at < y + row; at += tile.height) boards.push(at + jarRow)
+    for (let at = y; at < y + row; at += tile.height) boards.push(at + packRow)
   }
   for (const shelf of [...shelves].sort((a, b) => byName(a.item, b.item))) {
     const perRow = Math.min(Math.max(shelf.products.length, 1), most)

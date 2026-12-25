@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { colourOf, FullJar } from './Jar'
+import { Pack } from './Pack'
 
 /** From an aisle down to the receipt, with the shapes of the map. */
 export function Hierarchy() {
@@ -17,7 +18,10 @@ export function Hierarchy() {
           <ul className="mt-3 grid grid-cols-2 gap-2">
             {e.products.map((p) => (
               <li key={p.name} className="min-w-0 rounded-lg bg-muted p-2.5">
-                <Level name={t.guide.levels.product}><span className="font-semibold break-words">{p.name}</span></Level>
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0"><Pack colour={colourOf(e.family)} size={30} /></span>
+                  <Level name={t.guide.levels.product}><span className="font-semibold break-words">{p.name}</span></Level>
+                </div>
                 <div className="mt-2 border-t border-border pt-2">
                   <Level name={t.guide.levels.label}><span className="font-mono text-xs break-words">{p.label}</span></Level>
                 </div>
