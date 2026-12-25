@@ -71,14 +71,15 @@ Only Plan du magasin needs a wider screen, to rearrange.
   The screen tells the words to check and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
-- **Plan du magasin** (`/plan`), "Plan" in the menu: the shop seen from above.
-  - The shop: aisles in columns, each with its families, by name, and their products, drawn as lids of jars
-    in the colour of the family in Placard. Families that left the habits are faded. An aisle keeps its place:
-    at most, it slides down its column.
-  - The reserve, beside it: a crate per department with the families nobody placed, "Sans rayon" last.
-    Without any aisle, a sentence tells how to start.
-  - From afar, only aisles and crates have their name; closer, the families, then the products. "Tout voir"
-    shows everything. The background moves the map, the wheel zooms.
+- **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.
+  - The shop: aisles in columns, each with its name and its number of families at its top, then its families, by
+    name. The products stand on shelves as the jars of Placard, in the same colour, the name of the family then
+    theirs under them. The jars are always full: the map does not tell the stock. Families that left the habits
+    are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
+  - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
+    "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
+  - From afar, only aisles and crates have their name, in full and never over a jar; closer, the families, then
+    the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
     What is selected shows its family and its aisle, with a link to Produit.
   - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family

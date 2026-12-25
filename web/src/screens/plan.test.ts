@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Aisle, PantryShelf } from '../api/client'
-import { drawPlan, dropAt, familiesOf, find, freePlace, rectOf, targetRect, wholeOf, type Piece, type Plan, type Rect } from './plan'
+import { drawPlan, dropAt, familiesOf, find, freeColumn, freePlace, jarRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Piece, type Plan, type Rect } from './plan'
 
 const family = (name: string, products: number, at: Partial<PantryShelf> = {}): PantryShelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 0, daysLeft: 0, level: 0, lastPurchase: '',
@@ -20,7 +20,7 @@ const rect = (p: Plan, piece: Piece): Rect => {
   return r
 }
 const middle = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
-/** Beside the families of an aisle, on its name. */
+/** Above the families of an aisle, on its name. */
 const edge = (id: string) => { const r = rect(plan, { kind: 'aisle', id }); return { x: r.x + 5, y: r.y + 5 } }
 
 describe('the map', () => {
@@ -39,6 +39,32 @@ describe('the map', () => {
       expect(apart(block.bays)).toBe(true)
       for (const b of block.bays) expect(b.x + b.width <= block.width && b.y + b.height <= block.height).toBe(true)
     }
+  })
+  it('keeps the name of an aisle or crate clear of the products', () => {
+    for (const block of plan.blocks) for (const bay of block.bays) expect(bay.y).toBeGreaterThanOrEqual(title)
+  })
+  it('puts a shelf under every row of jars', () => {
+    for (const block of plan.blocks) {
+      const feet = new Set(block.bays.flatMap((bay) => bay.lids.map((lid) => bay.y + lid.y + jarRow)))
+      expect([...feet].filter((y) => !block.boards.includes(y))).toEqual([])
+    }
+    // Nine products of one family, six to a shelf, then the other family.
+    expect(plan.blocks[0]?.boards).toHaveLength(3)
+  })
+  it('is no larger than what it holds, with a free column to drop on', () => {
+    const free = freeColumn(plan)
+    expect(free.x + free.width).toBe(plan.floor.width)
+    expect(plan.blocks.filter((b) => b.kind === 'aisle' && b.x + b.width > free.x)).toEqual([])
+    const crates = (n: number) => drawPlan([], Array.from({ length: n }, (_, i) => family(`f${i}`, 1, { department: `D${i}` }))).reserve
+    expect(crates(1).width).toBeLessThan(crates(4).width)
+    expect(crates(1).height).toBeLessThan(crates(4).height)
+    expect(crates(0).width).toBe(0)
+  })
+  it('writes a name in full, smaller when it is long', () => {
+    expect(nameSize('Frais', 500, 100, 96)).toBeGreaterThan(nameSize('Produits laitiers et dérivés', 500, 100, 96))
+    // The longest word is never cut.
+    expect(nameSize('Surgelés', 8 * tile.width, 100, 28)).toBe(28)
+    expect(8 * 0.6 * nameSize('Surgelés', 100, 100, 96)).toBeLessThanOrEqual(100)
   })
   it('keeps the place of the other columns when an aisle grows', () => {
     const before = drawPlan([aisle('a'), aisle('b', 0, 1), aisle('c', 1)], [])

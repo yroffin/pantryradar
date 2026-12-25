@@ -1,9 +1,9 @@
 import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewportStore, ViewportPortal, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { department, t } from '../i18n'
-import { bayTitle, crateTitle, dropAt, endCap, rectOf, targetRect, tile, wholeOf, type Bay, type Block, type Piece, type Plan, type Rect, type Target } from '../screens/plan'
-import { colourOf } from './Jar'
+import { dropAt, familyRow, farDrop, freeColumn, inner, jarRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Bay, type Block, type Piece, type Plan, type Rect, type Target } from '../screens/plan'
+import { colourOf, FullJar } from './Jar'
 
 // The only module that knows React Flow (ADR 0021). What a drop means is decided in plan.ts.
 
@@ -43,7 +43,7 @@ function nodesOf(plan: Plan): MapNode[] {
         return [
           { id: bayId, type: 'bay', parentId: id, position: { x: bay.x, y: bay.y }, width: bay.width, height: bay.height, data: { bay } },
           ...bay.lids.map((lid): LidNode => ({
-            id: nodeId({ kind: 'product', id: lid.product.id }), type: 'lid', parentId: bayId, position: { x: lid.x, y: lid.y }, ...tile,
+            id: nodeId({ kind: 'product', id: lid.product.id }), type: 'lid', parentId: bayId, position: { x: lid.x, y: lid.y }, ...tile, style: { pointerEvents: 'none' },
             data: { name: lid.product.name, colour: colourOf(name) ?? '', faded: bay.shelf.status === 'forgotten' },
           })),
         ]
@@ -58,43 +58,50 @@ const levelOf = (zoom: number) => (zoom < 0.5 ? 'far' : zoom < 0.85 ? 'middle' :
 const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNode>) {
   const aisle = block.kind === 'aisle'
   const name = department(aisle ? block.aisle.name : block.department)
+  const width = block.width - 2 * inner
+  const sizes = {
+    '--near': `${nameSize(name, aisle ? width - 110 : width, title - 10, aisle ? 28 : 22)}px`,
+    '--wide': `${nameSize(name, width, title + farDrop - 12, 72)}px`,
+    '--title': `${title + farDrop - 4}px`,
+    height: title,
+  } as CSSProperties
   return (
-    <div title={name} className={`relative size-full rounded-2xl ${aisle ? 'bg-surface shadow-[0_6px_0_var(--color-border)] ring-4 ring-primary' : 'bg-muted/60 outline-2 outline-dashed outline-text-muted/50'}`}>
-      {aisle ? (
-        <span style={{ width: endCap }} className="absolute inset-y-0 left-0 flex items-center justify-center overflow-hidden rounded-l-xl bg-primary py-2 text-xl font-bold text-on-primary">
-          <span className="max-h-full truncate [writing-mode:vertical-rl] rotate-180 group-data-[level=far]/map:hidden">{name}</span>
-        </span>
-      ) : (
-        <span style={{ height: crateTitle }} className="flex items-center px-3 text-sm font-semibold text-text-muted group-data-[level=far]/map:hidden">
-          <span className="truncate">{name}</span>
-        </span>
-      )}
+    <div title={name} className={`relative size-full rounded-2xl bg-surface ring-2 ring-border group-data-[level=far]/map:ring-5 ${aisle ? 'shadow-card' : ''}`}>
+      {aisle && <span className="absolute top-4 left-0 h-7 w-1.5 rounded-r-full bg-primary group-data-[level=far]/map:hidden" />}
+      <div style={sizes} className="flex items-center gap-3 px-3.5 group-data-[level=far]/map:h-(--title)! group-data-[level=far]/map:justify-center group-data-[level=far]/map:text-center">
+        <span className={`min-w-0 text-[length:var(--near)] leading-[1.1] font-bold group-data-[level=far]/map:text-[length:min(var(--far),var(--wide))] ${aisle ? '' : 'text-text-muted'}`}>{name}</span>
+        {aisle && <span className="ml-auto shrink-0 text-base text-text-muted group-data-[level=far]/map:hidden">{t.plan.count(block.bays.length)}</span>}
+      </div>
+      {block.boards.map((y) => (
+        <span key={y} style={{ top: y, left: inner, right: inner }} className={`absolute h-1 translate-y-(--drop) rounded-full ${aisle ? 'bg-primary/50' : 'bg-border'}`} />
+      ))}
     </div>
   )
 })
 
 const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
   const { name } = bay.shelf.item
+  // On each of its shelves, when it has several.
+  const rows = [...new Set([0, ...bay.lids.map((lid) => lid.y)])]
   return (
-    <div title={name} className={`size-full rounded-xl bg-background ring-1 ring-border ring-inset ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
-      <span style={{ height: bayTitle }} className="flex items-center justify-center overflow-hidden px-1.5 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:text-lg group-data-[level=near]/map:text-sm">
-        <span className="line-clamp-2 break-words">{name}</span>
-      </span>
+    <div title={name} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
+      {rows.map((y) => (
+        <span key={y} style={{ top: y + jarRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:text-lg group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:text-sm group-data-[level=near]/map:leading-none">
+          <span className="line-clamp-2 break-words">{name}</span>
+        </span>
+      ))}
     </div>
   )
 })
 
-/** The lid of a jar, seen from above. */
+/** Between the jar and its name, the name of the family is the one to touch. */
 const LidView = memo(function LidView({ data: { name, colour, faded } }: NodeProps<LidNode>) {
   return (
-    <div title={name} className={`flex size-full flex-col items-center ${faded ? 'opacity-50' : ''}`}>
-      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" className="shrink-0">
-        <circle cx="28" cy="30" r="25" fill="var(--color-shadow)" opacity="0.2" />
-        <circle cx="28" cy="27" r="24" fill={colour} stroke="var(--color-primary)" strokeWidth="4" />
-        <circle cx="28" cy="27" r="16" fill="none" stroke="var(--color-surface)" strokeWidth="2" opacity="0.6" />
-        <circle cx="28" cy="27" r="6" fill="var(--color-primary)" />
-      </svg>
-      <span className="line-clamp-2 w-full px-0.5 text-center text-xs leading-tight break-words group-data-[level=far]/map:hidden group-data-[level=middle]/map:hidden">{name}</span>
+    <div title={name} className={`relative size-full ${faded ? 'opacity-50' : ''}`}>
+      <span style={{ height: jarRow }} className="pointer-events-auto flex translate-y-(--drop) items-end justify-center">
+        <FullJar colour={colour} size={56} />
+      </span>
+      <span style={{ top: jarRow + familyRow + 4 }} className="pointer-events-auto absolute inset-x-0 line-clamp-2 px-0.5 text-center text-xs leading-tight break-words text-text-muted group-data-[level=far]/map:hidden group-data-[level=middle]/map:hidden">{name}</span>
     </div>
   )
 })
@@ -102,17 +109,7 @@ const LidView = memo(function LidView({ data: { name, colour, faded } }: NodePro
 const nodeTypes = { block: BlockView, bay: BayView, lid: LidView }
 
 const placed = ({ x, y, width, height }: Rect) => ({ transform: `translate(${x}px, ${y}px)`, width, height })
-
-/** The names of the aisles and crates, over what they hold: readable from afar. */
-function FarNames({ plan, dragged }: { plan: Plan; dragged: string | undefined }) {
-  return plan.blocks.filter((b) => b.id !== dragged).map((b) => (
-    <div key={b.id} style={{ ...placed(b), zIndex: 2000 }} className="pointer-events-none absolute hidden items-center justify-center p-1 group-data-[level=far]/map:flex">
-      <span className={`line-clamp-3 max-w-full rounded-xl bg-surface/90 px-2 text-center leading-tight font-bold break-words hyphens-auto ${b.kind === 'aisle' ? 'text-[length:var(--far)] text-primary' : 'text-[length:min(var(--far),2.1rem)] text-text-muted'}`}>
-        {department(b.kind === 'aisle' ? b.aisle.name : b.department)}
-      </span>
-    </div>
-  ))
-}
+const around = ({ x, y, width, height }: Rect, by: number): Rect => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by })
 
 function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: StoreMapProps) {
   const flow = useReactFlow<MapNode>()
@@ -142,16 +139,17 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
     return { piece, target: point && dropAt(plan, piece, flow.screenToFlowPosition({ x: point.clientX, y: point.clientY }, { snapToGrid: false })) }
   }
   const lit = aim?.target && targetRect(plan, aim.target, aim.piece.id)
+  const waiting = plan.blocks.reduce((n, b) => n + (b.kind === 'crate' ? b.bays.length : 0), 0)
   const chosen = !aim && selected && rectOf(plan, selected)
 
   return (
-    <div data-level={level} style={{ '--far': `${farSize}px` } as CSSProperties} className="group/map relative size-full">
+    <div data-level={level} style={{ '--far': `${farSize}px`, '--drop': level === 'far' ? `${farDrop}px` : '0px' } as CSSProperties} className="group/map relative size-full">
       <ReactFlow
         nodes={nodes} onNodesChange={onNodesChange} nodeTypes={nodeTypes}
         nodesDraggable={movable} nodesConnectable={false} nodesFocusable={false} elementsSelectable={false}
         // The panel does it all with the keyboard: hundreds of stops would not help.
         disableKeyboardA11y deleteKeyCode={null} selectionKeyCode={null} multiSelectionKeyCode={null}
-        onInit={() => void flow.fitBounds(wholeOf(plan), { padding: 0 })} minZoom={0.05} maxZoom={2} zoomOnDoubleClick={false} nodeDragThreshold={4}
+        onInit={() => void flow.fitBounds(wholeOf(plan), { padding: 0 })} minZoom={0.02} maxZoom={2} zoomOnDoubleClick={false} nodeDragThreshold={4}
         onlyRenderVisibleElements
         onNodeClick={(_, node) => onSelect(pieceOf(node.id))} onPaneClick={() => onSelect(null)}
         onNodeDragStart={(_, node) => {
@@ -171,10 +169,15 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
         }}
       >
         <ViewportPortal>
-          <div style={{ ...placed({ x: plan.floor.x - 40, y: plan.floor.y - 40, width: plan.floor.width + 80, height: plan.floor.height + 80 }), zIndex: -1 }} className="floor pointer-events-none absolute rounded-3xl ring-1 ring-border" />
+          <div style={{ ...placed(around(plan.floor, 40)), zIndex: -1 }} className="floor pointer-events-none absolute rounded-3xl ring-2 ring-border group-data-[level=far]/map:ring-5" />
+          {movable && <div style={{ ...placed(freeColumn(plan)), zIndex: -1 }} className="pointer-events-none absolute flex items-center justify-center rounded-2xl text-4xl text-text-muted/70 outline-3 outline-border outline-dashed group-data-[level=far]/map:outline-6">{t.plan.free}</div>}
           <MapTitle at={plan.floor}>{t.plan.shop}</MapTitle>
-          <MapTitle at={plan.reserve}>{t.plan.reserve}</MapTitle>
-          <FarNames plan={plan} dragged={aim?.piece.id} />
+          {waiting > 0 && (
+            <>
+              <div style={{ ...placed(around(plan.reserve, 40)), zIndex: -1 }} className="pointer-events-none absolute rounded-3xl outline-3 outline-border outline-dashed group-data-[level=far]/map:outline-6" />
+              <MapTitle at={plan.reserve}>{t.plan.reserve}<span className="ml-6 text-4xl font-normal">{t.plan.toPlace(waiting)}</span></MapTitle>
+            </>
+          )}
           {chosen && <div style={{ ...placed(chosen), zIndex: 2001 }} className="pointer-events-none absolute rounded-2xl outline-4 outline-offset-2 outline-text" />}
           {lit && <div style={{ ...placed(lit), zIndex: 999 }} className="pointer-events-none absolute rounded-2xl bg-highlight/40 outline-6 outline-highlight" />}
         </ViewportPortal>
@@ -188,8 +191,8 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
   )
 }
 
-function MapTitle({ at, children }: { at: Rect; children: string }) {
-  return <p style={{ transform: `translate(${at.x}px, ${at.y - 130}px)` }} className="pointer-events-none absolute text-6xl font-bold whitespace-nowrap text-text-muted/70">{children}</p>
+function MapTitle({ at, children }: { at: Rect; children: ReactNode }) {
+  return <p style={{ transform: `translate(${at.x}px, ${at.y - 120}px)` }} className="pointer-events-none absolute text-6xl font-bold whitespace-nowrap text-text-muted/70">{children}</p>
 }
 
 export default function StoreMap(props: StoreMapProps) {

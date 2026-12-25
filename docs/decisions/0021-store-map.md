@@ -16,6 +16,8 @@ go back to its department, which is computed.
 - React Flow 13 (MIT), pinned, draws the map. One module imports it, `web/src/ui/StoreMap.tsx`, loaded with
   a dynamic import. Places, and what a drop means, are pure functions of `web/src/screens/plan.ts`, tested
   without a browser.
+- The map lays the aisles out as seen from above, but draws the products from the front, as the jars of
+  Placard on shelves: they are recognised at once, and their names have room.
 - Rearranging takes a screen of 1024 px. Under that, the map is read only: the exception to "phone first".
 - Every drag has its equivalent in the panel, as every swipe has its button (ADR 0006).
 

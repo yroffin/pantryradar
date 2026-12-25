@@ -34,11 +34,9 @@
     conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x;
 }
 
-/* The tiles of the shop, seen from above. */
+/* The ground of the shop, dotted as the one behind the titles. */
 @utility floor {
-  background:
-    linear-gradient(var(--color-border) 2px, transparent 2px) 0 0 / 76px 76px,
-    linear-gradient(90deg, var(--color-border) 2px, var(--color-surface) 2px) 0 0 / 76px 76px;
+  background: radial-gradient(var(--color-border) 2px, transparent 3px) 0 0 / 48px 48px var(--color-background);
 }
 
 /* What does not count. */

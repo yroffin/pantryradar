@@ -35,3 +35,14 @@ export function Jar({ shelf, size = 80 }: { shelf: Shelf; size?: number }) {
     </svg>
   )
 }
+
+/** The same jar on the map, always full: the map does not tell the stock. */
+export function FullJar({ colour, size }: { colour: string | undefined; size: number }) {
+  return (
+    <svg width={size} height={(size * 106) / 80} viewBox="0 0 80 106" aria-hidden="true">
+      <path d={glass} fill={colour} stroke="var(--color-primary)" strokeWidth="3" />
+      <rect x="13" y="12" width="54" height="14" rx="4" fill="var(--color-primary)" />
+      <rect x="34" y="4" width="12" height="9" rx="4" fill="var(--color-primary)" />
+    </svg>
+  )
+}

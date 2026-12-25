@@ -6,11 +6,16 @@ export interface Point { x: number; y: number }
 export interface Rect extends Point { width: number; height: number }
 
 type Product = PantryShelf['products'][number]
-/** A product, seen from above. Its place is in its bay. */
+/** A product: its jar and its name. Its place is in its bay. */
 export interface Lid extends Point { product: Product }
 /** A family. Its place is in its block. */
 export interface Bay extends Rect { shelf: PantryShelf; lids: Lid[] }
-interface Holder extends Rect { id: string; bays: Bay[] }
+interface Holder extends Rect {
+  id: string
+  bays: Bay[]
+  /** How far down each shelf is, under the jars. */
+  boards: number[]
+}
 export interface AisleBlock extends Holder { kind: 'aisle'; aisle: Aisle }
 /** The families of a department that nobody placed. */
 export interface CrateBlock extends Holder { kind: 'crate'; department: string }
@@ -33,42 +38,53 @@ export type Target =
   | { kind: 'newFamily'; aisleId: string }
   | { kind: 'place'; column: number; rank: number }
 
-export const tile = { width: 84, height: 92 }
-export const endCap = 48
-export const crateTitle = 40
-export const bayTitle = 40
+/** From top to bottom: the jar, its shelf, the name of the family, the one of the product. */
+export const jarRow = 80
+export const familyRow = 30
+export const tile = { width: 84, height: jarRow + familyRow + 38 }
+/** The name of an aisle or crate, above its families. */
+export const title = 60
+/** From afar, the names under the jars are hidden: the jars take their place, and leave more to the title. */
+export const farDrop = 48
+export const inner = 14
 const bayPad = 10
 const gap = 24
-const inner = 8
-const aisleWidth = endCap + 6 * tile.width + 2 * bayPad + 2 * inner
+const between = 8
+const aisleWidth = 6 * tile.width + 2 * bayPad + 2 * inner
 const crateWidth = 2 * tile.width + 2 * bayPad + 2 * inner
-const crateColumns = 6
-const reserveWidth = crateColumns * (crateWidth + gap) - gap
-const emptyBlock = 120
+const emptyBlock = 150
 const step = aisleWidth + gap
 
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, 'fr')
 
 /** Families side by side, in rows. By name: a purchase must not move them. */
-function pack(shelves: PantryShelf[], left: number, top: number, width: number): { bays: Bay[]; bottom: number } {
+function pack(shelves: PantryShelf[], left: number, top: number, width: number): { bays: Bay[]; boards: number[]; bottom: number } {
   const most = Math.floor((width - 2 * bayPad) / tile.width)
   const bays: Bay[] = []
+  const boards: number[] = []
   let [x, y, row] = [left, top, 0]
+  const close = () => {
+    for (let at = y; at < y + row; at += tile.height) boards.push(at + jarRow)
+  }
   for (const shelf of [...shelves].sort((a, b) => byName(a.item, b.item))) {
     const perRow = Math.min(Math.max(shelf.products.length, 1), most)
     const size = {
       width: perRow * tile.width + 2 * bayPad,
-      height: bayTitle + Math.max(Math.ceil(shelf.products.length / perRow), 1) * tile.height,
+      height: Math.max(Math.ceil(shelf.products.length / perRow), 1) * tile.height,
     }
-    if (x > left && x + size.width > left + width) [x, y, row] = [left, y + row + inner, 0]
+    if (x > left && x + size.width > left + width) {
+      close()
+      ;[x, y, row] = [left, y + row + between, 0]
+    }
     const lids = [...shelf.products].sort(byName).map((product, i) => ({
-      product, x: bayPad + (i % perRow) * tile.width, y: bayTitle + Math.floor(i / perRow) * tile.height,
+      product, x: bayPad + (i % perRow) * tile.width, y: Math.floor(i / perRow) * tile.height,
     }))
     bays.push({ shelf, x, y, ...size, lids })
-    x += size.width + inner
+    x += size.width + between
     row = Math.max(row, size.height)
   }
-  return { bays, bottom: y + row }
+  close()
+  return { bays, boards, bottom: y + row }
 }
 
 /** Draws the map: the shop, and the reserve on its left, or under it when the screen is narrow. */
@@ -77,33 +93,53 @@ export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder =
   const bottoms = new Map<number, number>()
   for (const aisle of [...aisles].sort((a, b) => a.column - b.column || a.rank - b.rank)) {
     const y = bottoms.get(aisle.column) ?? 0
-    const { bays, bottom } = pack(shelves.filter((s) => s.aisleId === aisle.id), endCap + inner, inner, aisleWidth - endCap - 2 * inner)
+    const { bays, boards, bottom } = pack(shelves.filter((s) => s.aisleId === aisle.id), inner, title, aisleWidth - 2 * inner)
     const height = Math.max(bottom + inner, emptyBlock)
-    blocks.push({ kind: 'aisle', id: aisle.id, aisle, bays, x: aisle.column * step, y, width: aisleWidth, height })
+    blocks.push({ kind: 'aisle', id: aisle.id, aisle, bays, boards, x: aisle.column * step, y, width: aisleWidth, height })
     bottoms.set(aisle.column, y + height + gap)
   }
   // One free column at least, and room under the longest.
   const columns = Math.max(3, ...aisles.map((a) => a.column + 2))
-  const floor = { x: 0, y: 0, width: columns * step - gap, height: Math.max(900, ...[...bottoms.values()].map((b) => b + 240)) }
+  const floor = { x: 0, y: 0, width: columns * step - gap, height: Math.max(480, ...[...bottoms.values()].map((b) => b + emptyBlock + gap)) }
 
-  const origin = reserveUnder ? { x: 0, y: floor.height + 160 } : { x: -reserveWidth - 100, y: 0 }
   const crates = new Map<string, PantryShelf[]>()
   for (const s of shelves) if (!s.aisleId) crates.set(s.department, [...(crates.get(s.department) ?? []), s])
+  // About as high as wide beside the shop, as wide as the shop under it. Those without department take
+  // the whole width, that must not be the one of a single crate.
+  const least = crates.has('') ? 3 : 1
+  const crateColumns = crates.size === 0 ? 0 : Math.max(least, Math.min(6, reserveUnder ? crates.size : Math.ceil(Math.sqrt(crates.size))))
+  const reserveWidth = Math.max(crateColumns * (crateWidth + gap) - gap, 0)
+  const origin = reserveUnder ? { x: 0, y: floor.height + 220 } : { x: -reserveWidth - 140, y: 0 }
   const tops = Array.from({ length: crateColumns }, () => 0)
   for (const department of [...crates.keys()].sort((a, b) => Number(a === '') - Number(b === '') || a.localeCompare(b, 'fr'))) {
     const wide = department === ''
     const top = wide ? Math.max(...tops) : Math.min(...tops)
     const column = wide ? 0 : tops.indexOf(top)
     const width = wide ? reserveWidth : crateWidth
-    const { bays, bottom } = pack(crates.get(department) ?? [], inner, crateTitle, width - 2 * inner)
+    const { bays, boards, bottom } = pack(crates.get(department) ?? [], inner, title, width - 2 * inner)
     const height = bottom + inner
-    blocks.push({ kind: 'crate', id: `crate:${department}`, department, bays, x: origin.x + column * (crateWidth + gap), y: origin.y + top, width, height })
+    blocks.push({ kind: 'crate', id: `crate:${department}`, department, bays, boards, x: origin.x + column * (crateWidth + gap), y: origin.y + top, width, height })
     if (wide) tops.fill(top + height + gap)
     else tops[column] = top + height + gap
   }
-  const reserve = { ...origin, width: reserveWidth, height: Math.max(...tops) }
+  const reserve = { ...origin, width: reserveWidth, height: Math.max(...tops, gap) - gap }
   if (!reserveUnder) floor.height = Math.max(floor.height, reserve.height)
   return { blocks, floor, columns, reserve }
+}
+
+/** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high. */
+export function nameSize(name: string, width: number, height: number, most: number): number {
+  for (let size = most; size > 10; size -= 2) {
+    const perLine = Math.floor(width / (size * 0.6))
+    let [lines, used, whole] = [1, 0, true]
+    for (const { length } of name.split(' ')) {
+      if (length > perLine) whole = false
+      if (used > 0 && used + 1 + length > perLine) [lines, used] = [lines + 1, length]
+      else used += length + (used > 0 ? 1 : 0)
+    }
+    if (whole && lines * size * 1.1 <= height) return size
+  }
+  return 10
 }
 
 /** Everything there is to see, with the titles above. */
@@ -171,6 +207,9 @@ export function targetRect(plan: Plan, target: Target, dragged = ''): Rect | und
   const last = there.at(-1)
   return { x, y: last ? last.y + last.height + gap : 0, width: aisleWidth, height: emptyBlock }
 }
+
+/** The last column of the shop, always empty. */
+export const freeColumn = ({ floor }: Plan): Rect => ({ x: floor.width - aisleWidth, y: 0, width: aisleWidth, height: floor.height })
 
 /** Where a new aisle goes when nobody shows the place: under the shortest of the columns in use. */
 export function freePlace(plan: Plan): { column: number; rank: number } {
