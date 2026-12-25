@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, pb } from '../api/client'
-import { about, department, duration, t } from '../i18n'
+import { duration, t } from '../i18n'
 import { MonthBars } from '../ui/charts'
 import { Button, Failure, Icon, Loading, Screen } from '../ui/kit'
+import { Spending } from './Spending'
 
 export function Habits() {
   const overview = useQuery({ queryKey: ['overview'], queryFn: api.overview })
@@ -11,7 +12,6 @@ export function Habits() {
   if (overview.isPending) return <Loading />
   if (overview.isError) return <Screen><Failure retry={() => void overview.refetch()} /></Screen>
   const o = overview.data
-  const most = o.departments[0]?.cents ?? 1
   const items = [...(pantry.data ?? [])].sort((a, b) => a.item.name.localeCompare(b.item.name, 'fr'))
   return (
     <Screen>
@@ -23,19 +23,7 @@ export function Habits() {
           <MonthBars months={o.months} />
         </section>
       )}
-      {o.departments.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2>{t.habits.departments}</h2>
-          <ul className="flex flex-col gap-3">
-            {o.departments.map((d) => (
-              <li key={d.name}>
-                <div className="flex justify-between gap-4"><span>{department(d.name)}</span><span className="font-semibold tabular-nums">{about(d.cents)}</span></div>
-                <div className="mt-1 h-3 rounded-full bg-muted"><div className="h-full rounded-full bg-highlight" style={{ width: `${(d.cents / most) * 100}%` }} /></div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {o.spending.places.length > 0 && <Spending cents={o.spending.cents} places={o.spending.places} />}
       {items.length > 0 && (
         <section>
           <h2>{t.habits.products}</h2>

@@ -11,7 +11,7 @@ with each family (`products`, empty when there is none).
 
 The department of a family is the one printed on the receipts for most of its purchases, the latest
 when equal, then the first by name. Every purchase that counts is used, however old. It is computed,
-never stored, and only places the jar on screen, where nobody gave it an aisle. `GET /pantry` gives it as printed (`department`, empty
+never stored, and only places the jar on screen, and its spending, where nobody gave it an aisle. `GET /pantry` gives it as printed (`department`, empty
 when never bought or bought without department).
 
 Names of families and products are in lower case, wherever they are typed. Each is unique among its
@@ -19,7 +19,8 @@ kind, whatever the case and accents. A family and a product may share a name.
 
 ## Aisles
 An aisle is a part of the shop, as the household draws it on the map (ui.md): a name, a column and a rank
-in it, from 0 without gap. It only places things: stock, rhythm, review, list and spending ignore it.
+in it, from 0 without gap. It only places things, and the spending of Habitudes
+(insights.md): stock, rhythm, review and list ignore it.
 
 - A family stands in the aisle where someone placed it, else in the aisle named like its department,
   whatever the case and accents, else in the reserve. A product stands where its family stands.

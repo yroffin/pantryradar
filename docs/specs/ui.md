@@ -37,7 +37,10 @@ Only Plan du magasin needs a wider screen, to rearrange.
   recommander", under the card, selects the one to take, the usual one at first; the card is then
   smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
-- **Habitudes** (`/habitudes`): overview, then every item.
+- **Habitudes** (`/habitudes`): overview, then every item. "Où part l'argent" (insights.md) gives the total, a bar
+  for each of the five largest places, then the others in one line, "Autres rayons", with their number and sum, which
+  unfolds them. A place unfolds its families, the largest first, each a link to Produit, then "À ranger", a link to
+  Ranger, and "Ignorés". Several can be open at once.
 - **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months and price of
   one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the

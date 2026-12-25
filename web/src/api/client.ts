@@ -148,7 +148,17 @@ export interface Overview {
   averageBasketCents: number
   tripsPerMonth: number
   months: Amount[]
-  departments: Amount[]
+  /** Over 90 days, the largest place first. */
+  spending: { cents: number; places: PlaceSpend[] }
+}
+
+/** What was spent in an aisle of the map, else in a department; without either, its name is empty. */
+export interface PlaceSpend {
+  name: string
+  cents: number
+  families: { itemId: string; name: string; cents: number }[]
+  unsortedCents: number
+  ignoredCents: number
 }
 
 export interface Me {

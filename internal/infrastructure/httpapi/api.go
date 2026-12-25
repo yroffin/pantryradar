@@ -414,6 +414,21 @@ func (a API) itemInsight(e *core.RequestEvent) error {
 	})
 }
 
+// placeSpendJSON is what was spent in an aisle, or in a department.
+type placeSpendJSON struct {
+	Name          string            `json:"name"`
+	Cents         int               `json:"cents"`
+	Families      []familySpendJSON `json:"families"`
+	UnsortedCents int               `json:"unsortedCents"`
+	IgnoredCents  int               `json:"ignoredCents"`
+}
+
+type familySpendJSON struct {
+	ItemID string `json:"itemId"`
+	Name   string `json:"name"`
+	Cents  int    `json:"cents"`
+}
+
 func (a API) overview(e *core.RequestEvent) error {
 	type amount struct {
 		Name  string `json:"name"`
@@ -427,9 +442,14 @@ func (a API) overview(e *core.RequestEvent) error {
 	for _, m := range o.Months {
 		months = append(months, amount{Name: m.Month, Cents: m.AmountCents})
 	}
-	departments := make([]amount, 0, len(o.Departments))
-	for _, d := range o.Departments {
-		departments = append(departments, amount{Name: d.Department, Cents: d.AmountCents})
+	places := make([]placeSpendJSON, 0, len(o.Spending.Places))
+	for _, p := range o.Spending.Places {
+		place := placeSpendJSON{Name: p.Name, Cents: p.AmountCents, UnsortedCents: p.UnsortedCents,
+			IgnoredCents: p.IgnoredCents, Families: []familySpendJSON{}}
+		for _, f := range p.Families {
+			place.Families = append(place.Families, familySpendJSON{ItemID: f.ItemID, Name: f.Name, Cents: f.AmountCents})
+		}
+		places = append(places, place)
 	}
 	since := ""
 	if o.Since != nil {
@@ -437,7 +457,8 @@ func (a API) overview(e *core.RequestEvent) error {
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"receipts": o.Receipts, "since": since, "averageBasketCents": o.AverageBasketCents,
-		"tripsPerMonth": o.TripsPerMonth, "months": months, "departments": departments,
+		"tripsPerMonth": o.TripsPerMonth, "months": months,
+		"spending": map[string]any{"cents": o.Spending.AmountCents, "places": places},
 	})
 }
 

@@ -120,7 +120,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
 		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
-		Insights:  application.NewInsights(purchases, items, signals, list, now),
+		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
 		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
 		Archive:   application.NewArchive(receipts, imports),
@@ -153,7 +153,8 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/products", http.StatusOK, "[]")
 	run(t, ann, "POST", "/api/placard/labels/forget", http.StatusBadRequest, `"status":400`)
 	run(t, ann, "GET", "/api/placard/pantry", http.StatusOK, "[]")
-	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`)
+	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`,
+		`"spending":{"cents":265,"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
