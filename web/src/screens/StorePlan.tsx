@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, takenName, type Aisle, type PantryShelf } from '../api/client'
 import { department, t } from '../i18n'
@@ -9,6 +9,11 @@ import { drawPlan, familiesOf, find, freePlace, type Piece, type Plan, type Targ
 
 // React Flow comes with this screen only (ADR 0021).
 const StoreMap = lazy(() => import('../ui/StoreMap'))
+
+/** One size for all the text beside the map, buttons and fields included; only the name of what is selected
+ *  is larger. 16 px on a phone, where Safari zooms on a smaller field. */
+const textClass = 'text-base lg:text-sm'
+const field = `${fieldClass} font-normal lg:text-sm`
 
 const wide = '(min-width: 1024px)'
 /** Rearranging takes room: a phone only consults the map. */
@@ -136,7 +141,7 @@ export function StorePlan() {
     <main className="flex h-[calc(100dvh-var(--header))] flex-col pb-[env(safe-area-inset-bottom)]">
       <div className="flex flex-wrap items-center gap-x-5 px-5 py-1">
         <h1 className="text-xl">{t.plan.title}</h1>
-        <div className="ml-auto flex gap-5">
+        <div className={`ml-auto flex gap-5 ${textClass}`}>
           {isWide && (
             <Button tone="quiet" disabled={write.isPending} onClick={() => ask({ level: 'aisle', title: t.plan.nameAisle, name: '', save: (name) => createAisle({ name, ...freePlace(plan) }, []) })}>
               {t.plan.addAisle}
@@ -153,7 +158,7 @@ export function StorePlan() {
             </Suspense>
           </MapBoundary>
         </section>
-        <aside className="flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l">
+        <aside className={`${textClass} flex max-h-[42%] flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-5 lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l`}>
           <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-2 empty:hidden">
             {done && (
               <>
@@ -166,7 +171,7 @@ export function StorePlan() {
           </div>
           <p role="alert" className="font-semibold text-alert empty:hidden">{failed ? t.plan.failed : ''}</p>
           <Picker plan={plan} selected={selected} onPick={show} />
-          {!isWide && <p className="text-sm text-text-muted">{t.plan.readOnly}</p>}
+          {!isWide && <p className="text-text-muted">{t.plan.readOnly}</p>}
           {selected ? (
             <Details
               key={`${selected.kind}/${selected.id}`} plan={plan} aisles={aisles.data} shelves={pantry.data} piece={selected}
@@ -213,11 +218,11 @@ function NameDialog({ naming, busy, problem, onSave, onCancel }: { naming: Namin
     if (name.trim() && !busy) onSave(name.trim())
   }
   return (
-    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className="m-auto w-96 max-w-[90vw] rounded-card bg-surface p-6 text-text backdrop:bg-shadow/50">
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className={`${textClass} m-auto w-96 max-w-[90vw] rounded-card bg-surface p-6 text-text backdrop:bg-shadow/50`}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-2 font-semibold">
           <Levelled level={naming.level}>{naming.title}</Levelled>
-          <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} className={`${fieldClass} font-normal`} />
+          <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} className={field} />
         </label>
         <p role="alert" className="text-alert empty:hidden">{problem}</p>
         <div className="flex justify-end gap-3">
@@ -248,9 +253,9 @@ function Picker({ plan, selected, onPick }: { plan: Plan; selected: Piece | null
     onPick(value === '' ? null : { kind: value.slice(0, at) as Piece['kind'], id: value.slice(at + 1) })
   }
   return (
-    <label className="flex flex-col gap-1 text-sm font-semibold">
+    <label className="flex flex-col gap-1 font-semibold">
       {t.plan.find}
-      <select value={selected ? keyOf(selected) : ''} onChange={(e) => pick(e.target.value)} className={`${fieldClass} font-normal`}>
+      <select value={selected ? keyOf(selected) : ''} onChange={(e) => pick(e.target.value)} className={field}>
         <option value="">{t.plan.nothing}</option>
         {groups.map((g) => g.pieces.length > 0 && (
           <optgroup key={g.kind} label={g.label}>
@@ -273,7 +278,7 @@ interface DetailsProps {
   onWrite: (action: () => Promise<Done>) => void
 }
 
-/** What is selected, and the moves of the map without dragging. */
+/** What is selected, from the widest level down to it, and the moves of the map without dragging. */
 export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, onWrite }: DetailsProps) {
   const found = find(plan, piece)
   if (!found) return null
@@ -286,13 +291,14 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="break-words">{level ? <Levelled level={level} size={22} unsaid>{name}</Levelled> : name}</h2>
-        {bay ? (
-          <dl className="mt-1 text-text-muted">
-            {lid && <div><dt className="inline-flex align-top"><Levelled level="family">{t.plan.family}</Levelled></dt> <dd className="inline text-text">{bay.shelf.item.name}</dd></div>}
+        {bay && (
+          <dl className="mb-1 text-text-muted">
             <div><dt className="inline-flex align-top"><Levelled level="aisle">{t.plan.aisle}</Levelled></dt> <dd className="inline text-text">{standsIn}</dd></div>
+            {lid && <div><dt className="inline-flex align-top"><Levelled level="family">{t.plan.family}</Levelled></dt> <dd className="inline text-text">{bay.shelf.item.name}</dd></div>}
           </dl>
-        ) : (
+        )}
+        <h2 className="break-words">{level ? <Levelled level={level} size={22} unsaid>{name}</Levelled> : name}</h2>
+        {!bay && (
           <p className="mt-1 flex flex-wrap gap-x-4 text-text-muted">
             <Levelled level="family">{t.plan.count(block.bays.length)}</Levelled>
             <Levelled level="product">{t.plan.countProducts(block.bays.reduce((n, b) => n + b.lids.length, 0))}</Levelled>
@@ -304,8 +310,14 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
           </Link>
         )}
       </div>
-      {editable && piece.kind === 'product' && (
+      {bay && lid && <Labels itemId={bay.shelf.item.id} productId={lid.product.id} />}
+      {editable && piece.kind === 'product' && lid && (
         <>
+          <Rename
+            key={lid.product.name} level="product" label={t.plan.productName} hint={t.plan.productHint} current={lid.product.name} busy={busy} onWrite={onWrite}
+            save={(name) => api.renameProduct(lid.product.id, name)} done={t.plan.productRenamed}
+            refused={(name) => t.plan.productTaken(name, shelves.find((s) => s.products.some((p) => p.name === name))?.item.name ?? '')}
+          />
           <Choice
             level="family" label={t.plan.toFamily} action={t.plan.move} busy={busy}
             options={shelves.filter((s) => s.item.id !== bay?.shelf.item.id).map((s) => s.item).sort((a, b) => a.name.localeCompare(b.name, 'fr'))}
@@ -349,9 +361,9 @@ function Choice({ level, label, action, options, busy, onChoose }: { level: Leve
   const valid = options.some((o) => o.id === id)
   return (
     <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) onChoose(id) }}>
-      <label className="flex flex-col gap-1 text-sm font-semibold">
+      <label className="flex flex-col gap-1 font-semibold">
         <Levelled level={level}>{label}</Levelled>
-        <select value={valid ? id : ''} onChange={(e) => setId(e.target.value)} className={`${fieldClass} font-normal`}>
+        <select value={valid ? id : ''} onChange={(e) => setId(e.target.value)} className={field}>
           <option value="">{t.plan.choose}</option>
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
@@ -361,14 +373,36 @@ function Choice({ level, label, action, options, busy, onChoose }: { level: Leve
   )
 }
 
+/** The names a product has on the receipts. The rest of the panel does not wait for them. */
+function Labels({ itemId, productId }: { itemId: string; productId: string }) {
+  const insight = useQuery({ queryKey: ['insight', itemId], queryFn: () => api.insight(itemId) })
+  const labels = insight.data?.products.find((p) => p.id === productId)?.labels ?? []
+  return (
+    <section>
+      <h3 className="text-[length:inherit] font-semibold"><Levelled level="label">{t.item.labels}</Levelled></h3>
+      {insight.isPending && <p role="status" className="text-text-muted">{t.loading}</p>}
+      {insight.isError && (
+        <div role="alert" className="flex flex-col items-start">
+          <p>{t.plan.labelsFailed}</p>
+          <Button tone="quiet" onClick={() => void insight.refetch()}>{t.retry}</Button>
+        </div>
+      )}
+      <ul className="text-text-muted empty:hidden">
+        {labels.map((l) => <li key={l} className="break-words">{l}</li>)}
+      </ul>
+    </section>
+  )
+}
+
 /** Names are kept in lower case: another case is no other name. */
-function Rename({ level, label, current, busy, save, done, refused, onWrite }: {
-  level: Level; label: string; current: string; busy: boolean; save: (name: string) => Promise<unknown>; done: string
+function Rename({ level, label, hint, current, busy, save, done, refused, onWrite }: {
+  level: Level; label: string; hint?: string; current: string; busy: boolean; save: (name: string) => Promise<unknown>; done: string
   /** Why a name that another one has is refused. */
   refused: (name: string) => string; onWrite: DetailsProps['onWrite']
 }) {
   const [name, setName] = useState(current)
   const [taken, setTaken] = useState('')
+  const hintId = useId()
   const wanted = name.trim()
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -386,10 +420,11 @@ function Rename({ level, label, current, busy, save, done, refused, onWrite }: {
   }
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm font-semibold">
+      <label className="flex flex-col gap-1 font-semibold">
         <Levelled level={level}>{label}</Levelled>
-        <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} font-normal`} />
+        <input value={name} aria-describedby={hint ? hintId : undefined} maxLength={60} onChange={(e) => setName(e.target.value)} className={field} />
       </label>
+      {hint && <p id={hintId} className="text-text-muted">{hint}</p>}
       <p role="alert" className="text-alert empty:hidden">{taken}</p>
       <Button type="submit" tone="plain" disabled={busy || !wanted || wanted.toLocaleLowerCase('fr') === current}>{t.plan.rename}</Button>
     </form>
@@ -411,7 +446,7 @@ function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: 
         save={(name) => api.updateAisle({ ...aisle, name })} done={t.plan.renamed} refused={t.plan.aisleTaken}
       />
       <fieldset className="grid grid-cols-2 gap-2">
-        <legend className="mb-1 text-sm font-semibold">{t.plan.moveAisle}</legend>
+        <legend className="mb-1 font-semibold">{t.plan.moveAisle}</legend>
         {steps.map((s) => <Button key={s.label} tone="plain" disabled={busy || s.off} onClick={() => onMove(s.to[0], s.to[1])}>{s.label}</Button>)}
       </fieldset>
       {empty && (

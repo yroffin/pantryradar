@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yroffin/placard/internal/domain"
@@ -128,6 +129,73 @@ func TestAProductTakesItsPurchasesToItsNewFamily(t *testing.T) {
 	must(t, err)
 	if slices.ContainsFunc(h.items, func(i domain.Item) bool { return i.ID == butter.ID }) || list[0].Product != "beurre 250g" {
 		t.Errorf("got %+v, %+v", h.items, list)
+	}
+}
+
+func TestAProductRenamedKeepsEverythingButItsQuantity(t *testing.T) {
+	h := arranged(t)
+	before := h.shelf(t, "frais")
+	must(t, h.shopping.Add(ctx, before.Item.ID, "product beurre 250g"))
+	must(t, h.arranging.RenameProduct(ctx, "product beurre 250g", " Beurre DOUX 250g "))
+	after := h.shelf(t, "frais")
+	if after.Purchases != before.Purchases || after.UnitDays != before.UnitDays || len(after.Products) != len(before.Products) {
+		t.Errorf("got %+v, want %+v", after, before)
+	}
+	if !slices.ContainsFunc(after.Products, func(p domain.Product) bool {
+		return p.ID == "product beurre 250g" && p.Name == "beurre doux 250g"
+	}) {
+		t.Errorf("got %+v", after.Products)
+	}
+	list, err := h.shopping.List(ctx)
+	must(t, err)
+	if len(list) != 1 || list[0].Product != "beurre doux 250g" {
+		t.Errorf("got %+v", list)
+	}
+	if labels, err := h.sorting.Unsorted(ctx); err != nil || len(labels) != 0 {
+		t.Errorf("its labels must stay sorted: %+v, %v", labels, err)
+	}
+}
+
+func TestAProductNameIsRefused(t *testing.T) {
+	h := arranged(t)
+	var taken domain.TakenError
+	if err := h.arranging.RenameProduct(ctx, "product beurre 250g", "CREME 20cl"); !errors.As(err, &taken) || taken.Name != "crème 20cl" {
+		t.Errorf("got %v", err)
+	}
+	must(t, h.arranging.RenameProduct(ctx, "product beurre 250g", "BEURRE 250G")) // its own name
+	var invalid domain.InvalidError
+	for _, name := range []string{"  ", strings.Repeat("a", 61)} {
+		if err := h.arranging.RenameProduct(ctx, "product beurre 250g", name); !errors.As(err, &invalid) {
+			t.Errorf("%q: got %v", name, err)
+		}
+	}
+	if err := h.arranging.RenameProduct(ctx, "ghost", "miel"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestAResetSendsEveryLabelBackToSort(t *testing.T) {
+	h := arranged(t)
+	milk := h.shelf(t, "lait").Item.ID
+	_, err := h.arranging.Create(ctx, domain.Aisle{Name: "boissons"}, []string{milk})
+	must(t, err)
+	must(t, h.shopping.Add(ctx, milk, ""))
+	must(t, h.arranging.Reset(ctx))
+
+	waiting, err := h.sorting.Unsorted(ctx)
+	must(t, err)
+	if len(waiting) != 3 {
+		t.Errorf("got %+v", waiting)
+	}
+	shelves, err := h.pantry.Shelves(ctx)
+	must(t, err)
+	if len(shelves) != 0 {
+		t.Errorf("got %+v", shelves)
+	}
+	// The receipts are still there: sorted again, the purchases are back.
+	h.sort(t, "BEURRE", "beurre 250g", "beurre")
+	if got := h.shelf(t, "beurre").Purchases; got != 3 {
+		t.Errorf("got %d purchases", got)
 	}
 }
 

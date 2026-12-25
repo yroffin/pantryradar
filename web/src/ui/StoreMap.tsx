@@ -57,6 +57,9 @@ function nodesOf(plan: Plan): MapNode[] {
 /** From afar, only the aisles have a name; then the families, then the products. */
 const levelOf = (zoom: number) => (zoom < 0.5 ? 'far' : zoom < 0.85 ? 'middle' : 'near')
 
+/** The size of all that is under the names of the aisles: families, products, counts. Larger when less close, to be read. */
+const small = { far: 15, middle: 15, near: 12 }
+
 const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNode>) {
   const aisle = block.kind === 'aisle'
   const name = department(aisle ? block.aisle.name : block.department)
@@ -64,7 +67,7 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
   // An aisle has its icon. A crate is not one yet.
   const icon = aisle ? 2.5 : 0
   const sizes = {
-    '--near': `${nameSize(name, aisle ? width - 110 : width, title - 10, aisle ? 28 : 22, icon)}px`,
+    '--near': `${nameSize(name, aisle ? width - 110 : width, title - 10, 22, icon)}px`,
     '--wide': `${nameSize(name, width, title + farDrop - 12, 72, icon)}px`,
     '--title': `${title + farDrop - 4}px`,
     height: title,
@@ -74,9 +77,9 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
       {aisle && <span className="absolute top-4 left-0 h-7 w-1.5 rounded-r-full bg-primary group-data-[level=far]/map:hidden" />}
       <div style={sizes} className="flex items-center gap-3 px-3.5 group-data-[level=far]/map:h-(--title)! group-data-[level=far]/map:justify-center group-data-[level=far]/map:text-center">
         <span className={`min-w-0 text-[length:var(--near)] leading-[1.1] font-bold group-data-[level=far]/map:text-[length:min(var(--far),var(--wide))] ${aisle ? '' : 'text-text-muted'}`}>
-          {aisle ? <Levelled level="aisle" size="1em" unsaid>{name}</Levelled> : name}
+          {aisle ? <Levelled level="aisle" size="1em" unsaid className="text-left">{name}</Levelled> : name}
         </span>
-        {aisle && <span className="ml-auto shrink-0 text-base text-text-muted group-data-[level=far]/map:hidden">{t.plan.count(block.bays.length)}</span>}
+        {aisle && <span className="ml-auto shrink-0 text-(length:--small) text-text-muted group-data-[level=far]/map:hidden">{t.plan.count(block.bays.length)}</span>}
       </div>
       {block.boards.map((y) => (
         <span key={y} style={{ top: y, left: inner, right: inner }} className={`absolute h-1 translate-y-(--drop) rounded-full ${aisle ? 'bg-primary/50' : 'bg-border'}`} />
@@ -87,7 +90,7 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
 
 const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
   const { name } = bay.shelf.item
-  const sizes = { '--near': `${familySize(name, bay.width - 8, 14)}px`, '--middle': `${familySize(name, bay.width - 8, 18)}px` } as CSSProperties
+  const sizes = { '--fit': `${familySize(name, bay.width - 8, small.middle)}px` } as CSSProperties
   // On each of its shelves, when it has several.
   const rows = [...new Set([0, ...bay.lids.map((lid) => lid.y)])]
   return (
@@ -95,7 +98,7 @@ const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
       {/* From afar, it goes down with the products, clear of the name of the aisle. */}
       <span className="absolute inset-x-0 top-(--drop) bottom-0 rounded-xl border-2 border-dashed border-text-muted/50 group-data-[level=far]/map:border-4" />
       {rows.map((y) => (
-        <span key={y} style={{ top: y + packRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:text-[length:var(--middle)] group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:text-[length:var(--near)] group-data-[level=near]/map:leading-none">
+        <span key={y} style={{ top: y + packRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center text-[length:min(var(--small),var(--fit))] leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:leading-none">
           <Levelled level="family" size="1em" unsaid textClass="line-clamp-2">{name}</Levelled>
         </span>
       ))}
@@ -110,7 +113,7 @@ const LidView = memo(function LidView({ data: { name, colour, faded } }: NodePro
       <span style={{ height: packRow }} className="pointer-events-auto flex translate-y-(--drop) items-end justify-center">
         <Pack colour={colour} size={56} />
       </span>
-      <span style={{ top: packRow + familyRow + 4 }} className="pointer-events-auto absolute inset-x-0 line-clamp-2 px-0.5 text-center text-xs leading-tight break-words text-text-muted group-data-[level=far]/map:hidden group-data-[level=middle]/map:hidden">{name}</span>
+      <span style={{ top: packRow + familyRow + 4 }} className="pointer-events-auto absolute inset-x-0 line-clamp-2 px-0.5 text-center text-(length:--small) leading-tight break-words text-text-muted group-data-[level=far]/map:hidden group-data-[level=middle]/map:hidden">{name}</span>
     </div>
   )
 })
@@ -124,7 +127,7 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
   const flow = useReactFlow<MapNode>()
   const level = useViewportStore((s) => levelOf(s.transform[2]))
   // Names seen from afar keep their size on screen, by steps: not a drawing per turn of the wheel.
-  const farSize = useViewportStore((s) => Math.min(Math.round(14 / Math.max(s.transform[2], 0.05) / 8) * 8, 96))
+  const farSize = useViewportStore((s) => Math.min(Math.round(14 / Math.max(s.transform[2], 0.05) / 4) * 4, 96))
   const drawn = useMemo(() => nodesOf(plan), [plan])
   const [nodes, setNodes, onNodesChange] = useNodesState(drawn)
   const [aim, setAim] = useState<{ piece: Piece; target: Target | undefined } | null>(null)
@@ -152,7 +155,7 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
   const chosen = !aim && selected && rectOf(plan, selected)
 
   return (
-    <div data-level={level} style={{ '--far': `${farSize}px`, '--drop': level === 'far' ? `${farDrop}px` : '0px' } as CSSProperties} className="group/map relative size-full">
+    <div data-level={level} style={{ '--far': `${farSize}px`, '--small': `${small[level]}px`, '--drop': level === 'far' ? `${farDrop}px` : '0px' } as CSSProperties} className="group/map relative size-full">
       <ReactFlow
         nodes={nodes} onNodesChange={onNodesChange} nodeTypes={nodeTypes}
         nodesDraggable={movable} nodesConnectable={false} nodesFocusable={false} elementsSelectable={false}
@@ -179,12 +182,12 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
       >
         <ViewportPortal>
           <div style={{ ...placed(around(plan.floor, 40)), zIndex: -1 }} className="floor pointer-events-none absolute rounded-3xl ring-2 ring-border group-data-[level=far]/map:ring-5" />
-          {movable && <div style={{ ...placed(freeColumn(plan)), zIndex: -1 }} className="pointer-events-none absolute flex items-center justify-center rounded-2xl text-4xl text-text-muted/70 outline-3 outline-border outline-dashed group-data-[level=far]/map:outline-6">{t.plan.free}</div>}
+          {movable && <div style={{ ...placed(freeColumn(plan)), zIndex: -1 }} className="pointer-events-none absolute flex items-center justify-center rounded-2xl text-(length:--far) text-text-muted/70 outline-3 outline-border outline-dashed group-data-[level=far]/map:outline-6">{t.plan.free}</div>}
           <MapTitle at={plan.floor}>{t.plan.shop}</MapTitle>
           {waiting > 0 && (
             <>
               <div style={{ ...placed(around(plan.reserve, 40)), zIndex: -1 }} className="pointer-events-none absolute rounded-3xl outline-3 outline-border outline-dashed group-data-[level=far]/map:outline-6" />
-              <MapTitle at={plan.reserve}>{t.plan.reserve}<span className="ml-6 text-4xl font-normal">{t.plan.toPlace(waiting)}</span></MapTitle>
+              <MapTitle at={plan.reserve}>{t.plan.reserve}<span className="ml-[0.75em] text-(length:--far) font-normal">{t.plan.toPlace(waiting)}</span></MapTitle>
             </>
           )}
           {chosen && <div style={{ ...placed(chosen), zIndex: 2001 }} className="pointer-events-none absolute rounded-2xl outline-4 outline-offset-2 outline-text" />}
@@ -192,7 +195,7 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
         </ViewportPortal>
       </ReactFlow>
       {aim && (
-        <p role="status" className="pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded-full bg-text px-5 py-2 text-center font-semibold text-background">
+        <p role="status" className="pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded-full bg-text px-5 py-2 text-center text-sm font-semibold text-background">
           {aim.target ? t.plan.would(plan, aim.piece, aim.target) : t.plan.wouldNothing}
         </p>
       )}
@@ -200,8 +203,9 @@ function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: S
   )
 }
 
+/** As large on screen at every distance, above the ground it names. */
 function MapTitle({ at, children }: { at: Rect; children: ReactNode }) {
-  return <p style={{ transform: `translate(${at.x}px, ${at.y - 120}px)` }} className="pointer-events-none absolute text-6xl font-bold whitespace-nowrap text-text-muted/70">{children}</p>
+  return <p style={{ transform: `translate(${at.x}px, ${at.y - 52}px) translateY(-100%)` }} className="pointer-events-none absolute text-[length:calc(var(--far)*1.3)] leading-none font-bold whitespace-nowrap text-text-muted/70">{children}</p>
 }
 
 export default function StoreMap(props: StoreMapProps) {

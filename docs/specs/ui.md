@@ -108,15 +108,21 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - The name of an aisle and the one of a family follow their icon. A product has none: its box is enough.
   - From afar, only aisles and crates have their name, in full and never over a product; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
+  - Sizes of the text. Beside the map, one for everything, fields and buttons included (14 px, 16 under 1024 px), and a larger
+    one for the name of what is selected. On the map, one for aisles and crates, and one for families, products and counts;
+    only a name too long for its place is smaller. "Le magasin", "La réserve" and "Place libre" keep their size on
+    screen at every distance.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
-    What is selected shows its icon, its family and its aisle with theirs, and a link to Famille.
+    What is selected is told from the widest level: its aisle, its family, then itself, each with its icon, and a link
+    to Famille. A product then shows its labels, as printed, loaded when it is selected.
   - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
     there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
     to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
     drop elsewhere changes nothing.
   - A new family or aisle asks for its name, suggested. One already used is refused, with where the family is.
   - The panel does every move without dragging, with the keyboard. It also adds an aisle, deletes an empty one, and renames
-    an aisle or a family. A name already used is refused under its field, with where the family is.
+    an aisle, a family or a product. A name already used is refused under its field, with where what has it is. Under the name of
+    a product, a sentence says that its quantity counts in the stock.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
@@ -124,6 +130,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
   collections.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
+  "Réinitialiser", under "Repartir de zéro", forgets all that was sorted and arranged (receipts.md). It asks first, with the
+  number of families, products and aisles, what goes and what stays; the keyboard starts on "Annuler". It then leads to
+  Ranger. It cannot be undone.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of

@@ -94,7 +94,7 @@ export function refusalOf(error: unknown): { label: string; reason: Refusal } | 
   return label && reason ? { label, reason } : null
 }
 
-/** The name already given to another aisle or family, when it is why the server refused. */
+/** The name already given to another aisle, family or product, when it is why the server refused. */
 export function takenName(error: unknown): string | null {
   if (!(error instanceof ClientResponseError)) return null
   return (error.response as { taken?: string }).taken ?? null
@@ -304,6 +304,9 @@ export const api = {
   deleteAisle: (aisleId: string) => send<void>('DELETE', `aisles/${id(aisleId)}`),
   /** In an aisle, in a new one, or in the reserve with an empty ID. */
   place: (itemIds: string[], to: { aisleId: string } | { aisle: Omit<Aisle, 'id'> }) => send<{ aisleId: string }>('POST', 'items/place', { itemIds, ...to }),
+  /** Forgets all that was sorted and arranged. The receipts stay. */
+  reset: () => send<void>('POST', 'reset'),
+  renameProduct: (productId: string, name: string) => send<void>('PATCH', `products/${id(productId)}`, { name }),
   /** To a family, or to a new one in an aisle, or in the reserve with an empty ID. */
   moveProduct: (productId: string, to: { itemId: string } | { family: string; aisleId: string }) => send<{ itemId: string }>('POST', `products/${id(productId)}/move`, to),
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),

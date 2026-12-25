@@ -135,7 +135,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox, allows func(email string) bo
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
-		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
+		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
 		Collect:   application.NewCollect(mailbox, importer, store.Scans{App: app}, now),

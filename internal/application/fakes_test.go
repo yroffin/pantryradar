@@ -39,7 +39,15 @@ type (
 	fakeSignals  struct{ *store }
 	fakeList     struct{ *store }
 	fakeScans    struct{ *store }
+
+	fakeArrangement struct{ *store }
 )
+
+func (f fakeArrangement) Clear(context.Context) error {
+	f.items, f.products, f.aisles, f.signals, f.entries = nil, nil, nil, nil, nil
+	clear(f.labels)
+	return nil
+}
 
 func (f fakeReceipts) List(context.Context) ([]domain.Receipt, error) {
 	var out []domain.Receipt
@@ -172,6 +180,10 @@ func (f fakeProducts) List(context.Context) ([]domain.Product, error) {
 	return slices.Clone(f.products), nil
 }
 func (f fakeProducts) Save(_ context.Context, p domain.Product) (domain.Product, error) {
+	if i := slices.IndexFunc(f.store.products, func(q domain.Product) bool { return q.ID == p.ID }); i >= 0 {
+		f.store.products[i] = p
+		return p, nil
+	}
 	p.ID = "product " + p.Name
 	f.store.products = append(f.store.products, p)
 	return p, nil
@@ -364,7 +376,7 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.pantry = NewPantry(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
 	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
-	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, h.sorting, settle)
+	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, fakeArrangement{s}, h.sorting, settle)
 	h.insights = NewInsights(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h
 }

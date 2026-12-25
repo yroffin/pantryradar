@@ -126,6 +126,9 @@
 - `POST /labels/forget` sends labels back to those to sort, all or nothing, ignored ones included.
   No receipt changes. A product left without label is deleted. So is its family when it has no other
   product, unless a person put something in it: a place on the list, a signal, a kind, a duration. What sorting removed from the list does not come back.
+- `POST /reset` forgets all that people made of the receipts, all or nothing: the links of the labels, ignored ones included,
+  the products, the families with their settings and signals, the shopping list, the aisles. Receipts, mails and collections do
+  not change, so every label is to sort again.
 
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one

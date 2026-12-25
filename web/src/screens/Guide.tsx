@@ -137,6 +137,7 @@ export function Guide() {
               </div>
               <InvalidateSketch />
             </Beside>
+            <p className="max-w-prose">{g.admin.resetText}</p>
           </Part>
         </Column>
       </div>

@@ -70,6 +70,20 @@ func (a API) placeItems(e *core.RequestEvent) error {
 	return answer(e, map[string]string{"aisleId": in.AisleID}, err)
 }
 
+func (a API) reset(e *core.RequestEvent) error {
+	return answer(e, nil, a.Arranging.Reset(e.Request.Context()))
+}
+
+func (a API) renameProduct(e *core.RequestEvent) error {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	return answer(e, nil, a.Arranging.RenameProduct(e.Request.Context(), e.Request.PathValue("id"), in.Name))
+}
+
 // moveProduct takes the ID of a family, or the name of a new one with its aisle, "" for the reserve.
 // It answers with the ID of the family.
 func (a API) moveProduct(e *core.RequestEvent) error {

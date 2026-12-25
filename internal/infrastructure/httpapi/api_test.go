@@ -119,7 +119,7 @@ func build(app core.App, box domain.Mailbox) API {
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
-		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
+		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
 		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
@@ -137,7 +137,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
-		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"POST", "products/x/move"},
+		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"PATCH", "products/x"}, {"POST", "reset"}, {"POST", "products/x/move"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
@@ -313,6 +313,15 @@ func TestTheMapOverHTTP(t *testing.T) {
 		if err := app.Save(honey); err != nil {
 			tb.Fatal(err)
 		}
+		for id, name := range map[string]string{"butter000000001": "beurre 250g", "butter000000002": "beurre 500g"} {
+			product := core.NewRecord(mustCollection(tb, app, "product"))
+			product.Id = id
+			product.Set("name", name)
+			product.Set("item", item.ID)
+			if err := app.Save(product); err != nil {
+				tb.Fatal(err)
+			}
+		}
 		if err := (store.Aisles{App: app}).Change(tb.Context(), domain.AisleChange{
 			Save: []domain.Aisle{{Name: "crémerie", Column: 1}}, ItemIDs: []string{item.ID}}); err != nil {
 			tb.Fatal(err)
@@ -330,7 +339,12 @@ func TestTheMapOverHTTP(t *testing.T) {
 	play("DELETE", "aisles/x", "", 404, `"status":404`)
 	play("POST", "items/place", `{"itemIds":[]}`, 400, `"status":400`)
 	play("POST", "items/place", `{"itemIds":["x"],"aisle":{"name":"eaux"}}`, 404, `"status":404`)
+	play("PATCH", "products/butter000000001", `{"name":"Beurre doux 250g"}`, 204)
+	play("PATCH", "products/butter000000001", `{"name":"BEURRE 500G"}`, 409, `"taken":"beurre 500g"`)
+	play("PATCH", "products/butter000000001", `{"name":" "}`, 400, `"status":400`)
+	play("PATCH", "products/x", `{"name":"miel"}`, 404, `"status":404`)
 	play("POST", "products/x/move", `{"family":"BEURRE"}`, 409, `"taken":"beurre"`)
+	play("POST", "reset", "", 204)
 	play("PATCH", "items/honey0000000001", `{"name":"Miel de fleurs","kind":"cyclic"}`, 200, `"name":"miel de fleurs"`)
 	play("PATCH", "items/honey0000000001", `{"name":"BEURRE","kind":"cyclic"}`, 409, `"taken":"beurre"`)
 	play("POST", "products/x/move", `{"family":"sirop"}`, 404, `"status":404`)

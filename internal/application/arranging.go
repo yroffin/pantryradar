@@ -12,16 +12,20 @@ type Arranging struct {
 	aisles   domain.Aisles
 	items    domain.Items
 	products domain.Products
+	all      domain.Arrangement
 	// sorting knows which families nothing uses any more.
 	sorting *Sorting
 	settle  *SettleList
 }
 
 // NewArranging builds the use case.
-func NewArranging(aisles domain.Aisles, items domain.Items, products domain.Products, sorting *Sorting,
-	settle *SettleList) *Arranging {
-	return &Arranging{aisles: aisles, items: items, products: products, sorting: sorting, settle: settle}
+func NewArranging(aisles domain.Aisles, items domain.Items, products domain.Products, all domain.Arrangement,
+	sorting *Sorting, settle *SettleList) *Arranging {
+	return &Arranging{aisles: aisles, items: items, products: products, all: all, sorting: sorting, settle: settle}
 }
+
+// Reset forgets every link made on the receipts, to start again: all their labels are to sort.
+func (u *Arranging) Reset(ctx context.Context) error { return u.all.Clear(ctx) }
 
 // Aisles returns the aisles, by column then rank.
 func (u *Arranging) Aisles(ctx context.Context) ([]domain.Aisle, error) { return u.aisles.List(ctx) }
@@ -129,6 +133,32 @@ func (u *Arranging) Split(ctx context.Context, productID, family, aisleID string
 		}
 	}
 	return u.move(ctx, productID, domain.Item{Name: name, Kind: domain.KindCyclic, AisleID: aisleID})
+}
+
+// RenameProduct changes the name of a product. Everything else stays with it: only its quantity, read
+// in the name, may change the stock.
+func (u *Arranging) RenameProduct(ctx context.Context, id, name string) error {
+	name, err := domain.CleanName(name)
+	if err != nil {
+		return err
+	}
+	products, err := u.products.List(ctx)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(products, func(p domain.Product) bool { return p.ID == id })
+	if at < 0 {
+		return domain.ErrNotFound
+	}
+	for _, p := range products {
+		if p.ID != id && domain.SameName(p.Name, name) {
+			return domain.TakenError{Name: p.Name}
+		}
+	}
+	product := products[at]
+	product.Name = name
+	_, err = u.products.Save(ctx, product)
+	return err
 }
 
 func (u *Arranging) move(ctx context.Context, productID string, family domain.Item) (domain.Item, error) {

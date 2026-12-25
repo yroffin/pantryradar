@@ -702,6 +702,28 @@ func (s Aisles) Change(_ context.Context, change domain.AisleChange) error {
 	})
 }
 
+// Arrangement implements domain.Arrangement.
+type Arrangement struct{ App core.App }
+
+// Clear deletes every record made by sorting and arranging, in one transaction.
+func (s Arrangement) Clear(context.Context) error {
+	return s.App.RunInTransaction(func(tx core.App) error {
+		// What points to a record goes before it.
+		for _, collection := range []string{"list_entry", "stock_signal", "label", "product", "item", "aisle"} {
+			records, err := all(tx, collection, "")
+			if err != nil {
+				return err
+			}
+			for _, r := range records {
+				if err := tx.Delete(r); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
 // Labels implements domain.Labels.
 type Labels struct{ App core.App }
 

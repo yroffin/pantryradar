@@ -63,6 +63,13 @@ type Aisles interface {
 	Change(ctx context.Context, change AisleChange) error
 }
 
+// Arrangement is all that people made of the receipts: the links of the labels, the products, the
+// families with what was said of them, the shopping list and the map.
+type Arrangement interface {
+	// Clear deletes it, all or nothing. Receipts, mails and collections stay.
+	Clear(ctx context.Context) error
+}
+
 // Labels links receipt labels to products.
 type Labels interface {
 	// List returns the product ID of each sorted label, "" for an ignored label.

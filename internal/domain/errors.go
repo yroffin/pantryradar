@@ -39,7 +39,7 @@ type LabelError struct {
 
 func (e LabelError) Error() string { return "label " + e.Label + ": " + string(e.Reason) }
 
-// TakenError refuses a name that another aisle or family has.
+// TakenError refuses a name that another aisle, family or product has.
 type TakenError struct{ Name string }
 
 func (e TakenError) Error() string { return "the name is taken: " + e.Name }

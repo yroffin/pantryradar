@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, type Scan, type ScanStep } from '../api/client'
 import { refreshWhile, useScans } from '../api/scans'
 import { t } from '../i18n'
+import { Reset } from './Reset'
 import { BackLink, Button, Column, Columns, columnsClass, Failure, Icon, Loading, Problem, Screen } from '../ui/kit'
 
 export function Administration() {
@@ -56,6 +57,7 @@ export function Administration() {
               <Icon name="next" size={20} />
             </Link>
           </div>
+          <Reset />
         </Column>
         {scans.data.length > 0 && (
           <section>
