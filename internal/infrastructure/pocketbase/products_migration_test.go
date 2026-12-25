@@ -13,9 +13,9 @@ import (
 func TestItemsBecomeFamilies(t *testing.T) {
 	app := newApp(t)
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	reverted, err := runner.Down(5)
+	reverted, err := runner.Down(6)
 	must(t, err)
-	if len(reverted) != 5 || reverted[4] != "1798300000_products.go" {
+	if len(reverted) != 6 || reverted[5] != "1798300000_products.go" {
 		t.Fatalf("reverted %v", reverted)
 	}
 	save := func(collection string, values map[string]any) string {

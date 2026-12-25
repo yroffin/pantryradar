@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { t } from '../i18n'
+import { money, t } from '../i18n'
+import { State } from '../screens/Upload'
 import { cardClass, Icon } from './kit'
 
 // Small drawings of Administration for the guide, with invented receipts.
@@ -23,6 +24,43 @@ export function CollectSketch() {
           </span>
         </li>
       ))}
+    </ol>
+  )
+}
+
+/** The two steps of an upload, with invented files. */
+export function UploadSketch() {
+  const { files, load, lines, cents } = g.upload
+  const number = (n: 1 | 2) => <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-on-primary">{n}</span>
+  return (
+    <ol className={`${cardClass} flex flex-col gap-5 p-4`}>
+      <li className="flex gap-3">
+        {number(1)}
+        <div className="min-w-0 flex-1">
+          <p className="pt-0.5 font-semibold">{t.uploads.steps[1]}</p>
+          <ul>
+            {files.map((f) => (
+              <li key={f.name} className="flex items-center gap-2 border-b border-border py-2 text-sm">
+                <span className="text-text-muted"><Icon name="file" size={18} /></span>
+                <span className="min-w-0 flex-1 break-words">{f.name}</span>
+                <State state={f.state} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </li>
+      <li className="flex gap-3">
+        {number(2)}
+        <div className="min-w-0 flex-1">
+          <p className="pt-0.5 font-semibold">{t.uploads.steps[2]}</p>
+          <p className="flex items-center gap-2 py-2 text-sm">
+            <span aria-hidden="true" className="grid size-5 place-items-center rounded bg-primary text-on-primary"><Icon name="check" size={14} /></span>
+            <span className="flex-1">{t.receipts.shop({ retailer: 'fourgon' })}, {t.receipts.lines(lines)}</span>
+            <span className="font-semibold tabular-nums">{money(cents)}</span>
+          </p>
+          <span className="inline-block rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary">{load}</span>
+        </div>
+      </li>
     </ol>
   )
 }

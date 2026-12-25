@@ -7,7 +7,8 @@ import { Jar } from '../ui/Jar'
 import { ButtonLink, Column, Screen } from '../ui/kit'
 import { Levelled, type Level } from '../ui/Level'
 import { MapMoves, MapParts, MapZoom } from '../ui/MapSketch'
-import { CollectSketch, InvalidateSketch, RailSketch } from '../ui/ReceiptsSketch'
+import { CollectSketch, InvalidateSketch, RailSketch, UploadSketch } from '../ui/ReceiptsSketch'
+import { WayIn } from '../ui/Shop'
 import { chip } from '../ui/ProductChoice'
 
 const jar = (name: string, level: number, status: Shelf['status']): Shelf => ({
@@ -114,6 +115,14 @@ export function Guide() {
           </Part>
 
           <Part part={g.admin} to="/administration">
+            <dl className="flex max-w-prose flex-col gap-3">
+              {(['shop_mail', 'forwarded', 'upload'] as const).map((way) => (
+                <div key={way} className="flex flex-col items-start gap-1.5">
+                  <dt><WayIn way={way} /></dt>
+                  <dd className="text-text-muted">{g.admin.ways[way]}</dd>
+                </div>
+              ))}
+            </dl>
             <Beside>
               <div className="contents lg:flex lg:flex-col lg:gap-2">
                 <h3 className="font-semibold">{g.admin.collectTitle}</h3>
@@ -122,6 +131,13 @@ export function Guide() {
               <CollectSketch />
             </Beside>
             <p className="max-w-prose">{g.admin.after}</p>
+            <Beside>
+              <div className="contents lg:flex lg:flex-col lg:gap-2">
+                <h3 className="font-semibold">{g.admin.uploadTitle}</h3>
+                {g.admin.uploadTexts.map((text) => <p key={text}>{text}</p>)}
+              </div>
+              <UploadSketch />
+            </Beside>
             <Beside>
               <div className="contents lg:flex lg:flex-col lg:gap-2">
                 <h3 className="font-semibold">{g.admin.railTitle}</h3>

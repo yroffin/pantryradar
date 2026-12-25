@@ -83,8 +83,15 @@ func wire(se *core.ServeEvent, s settings.Settings) error {
 	if err != nil {
 		return err
 	}
-	api := buildAPI(app, mailbox, s, vocabulary)
+	layout, err := needs.Layout()
+	if err != nil {
+		return err
+	}
+	api := buildAPI(app, mailbox, s, vocabulary, layout)
 	api.Allows, api.ScanMaxDays, api.AcceptWithoutDMARC = s.Allows, s.ScanMaxDays, s.AcceptWithoutDMARC
+	if mailbox != nil {
+		api.ForwardTo = s.ForwardAddress()
+	}
 	api.Ended = func(run domain.ScanRun, err error) {
 		if err != nil {
 			app.Logger().Error("receipt collection", "error", err)
@@ -125,7 +132,7 @@ func schedule(app core.App, api httpapi.API, cron string) error {
 	})
 }
 
-func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabulary domain.Needs) httpapi.API {
+func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabulary domain.Needs, layout domain.Layout) httpapi.API {
 	receipts, imports := store.Receipts{App: app}, store.Imports{App: app}
 	items, labels := store.Items{App: app}, store.Labels{App: app}
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
@@ -136,14 +143,18 @@ func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabul
 	aisles := store.Aisles{App: app}
 	sorting := application.NewSorting(purchases, items, signals, list, settle, vocabulary)
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: s.Allows, AcceptWithoutDMARC: s.AcceptWithoutDMARC}, receipts, receipts, imports, settle, now)
+	collect := application.NewCollect(mailbox, importer, store.Scans{App: app}, now)
+	pantry := application.NewPantry(purchases, items, aisles, signals, list, now)
 	return httpapi.API{
-		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
+		Pantry:    pantry,
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
 		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
+		Stocking:  application.NewStocking(pantry, sorting, aisles, layout),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
-		Collect:   application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
+		Collect:   collect,
+		Upload:    application.NewUpload(collect, labels),
 		Archive:   application.NewArchive(receipts, imports),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items,
@@ -173,7 +184,7 @@ func importCommand(app core.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			api := buildAPI(app, nil, household, domain.Needs{}) // nothing is sorted here
+			api := buildAPI(app, nil, household, domain.Needs{}, domain.Layout{}) // nothing is sorted here
 			result, err := api.Import.ImportMails(cmd.Context(), mails)
 			if err != nil {
 				return err

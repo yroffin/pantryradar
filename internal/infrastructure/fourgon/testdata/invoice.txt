@@ -1,0 +1,44 @@
+                                                                         Envoyée par
+                                                                         LE FOURGON
+
+                                                                         À destination de
+Facture                                                                  Camille Exemple
+                                                                         1 rue Imaginaire
+Numéro                  LF-2026-12-15-1000042                            00000 Ville Imaginaire - France
+Date d’émission         15 déc. 2026                                     camille@example.com
+Date d’échéance         31 déc. 2026
+
+
+
+Produits                                                    Qté       Prix u. HT    TVA (%)      Total HT
+Jus de raisin [100cl] [Verger Exemple]                    6 unités       2,60 €       5.5%        15,60 €
+EAN : 0000000000017
+
+Coquillettes [500g] [Le Fourgon]                          4 unités       1,40 €       5.5%         5,60 €
+EAN : 0000000000024
+
+Savon liquide - Nouvelle formule 25                        1 unité       5,20 €        20%         5,20 €
+lavages [50cl] [Marque Exemple]
+EAN : 0000000000031
+
+Gourde 230 ml [Le Fourgon]                                 1 unité       1,00 €       5.5%         1,00 €
+-
+
+Limonade [75cl] - Bio [Marque Exemple]                    6 unités       1,70 €       5.5%        10,20 €
+
+LE FOURGON | SAS, au capital social de 1 000,00 € | N° SIREN 000.000.000                         1/2
+Produits                                                    Qté       Prix u. HT    TVA (%)      Total HT
+EAN : 0000000000048
+
+
+Détails TVA                                                   Récapitulatif
+Taux                 Montant TVA          Base HT             Total HT                            37,60 €
+5.5%                      1,79 €          32,40 €             Total TVA                            2,83 €
+20%                       1,04 €           5,20 €
+                                                              Total TTC                           40,43 €
+
+
+Mention spéciale
+Commande #1000001
+
+LE FOURGON | SAS, au capital social de 1 000,00 € | N° SIREN 000.000.000                         2/2

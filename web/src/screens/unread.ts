@@ -1,7 +1,7 @@
 import type { MailTrace } from '../api/client'
 
 /** Why a mail gave no receipt, as told on screen. */
-export type Why = 'signedOnly' | 'sender' | 'unchecked' | 'stranger' | 'noReceipt' | 'format' | 'several' | 'line' | 'sum' | 'count' | 'notSale' | 'incomplete' | 'file' | 'other'
+export type Why = 'signedOnly' | 'sender' | 'unchecked' | 'stranger' | 'noReceipt' | 'format' | 'several' | 'deposit' | 'line' | 'sum' | 'count' | 'notSale' | 'incomplete' | 'file' | 'other'
 
 // The server gives its reasons in English. The first one that matches wins; unread.test.ts checks that the
 // server still writes these words.
@@ -11,14 +11,15 @@ const reasons: [Exclude<Why, 'other'>, string[]][] = [
   ['unchecked', ['the mail was not checked by Gmail']],
   ['stranger', ['the sender is neither a known shop nor someone of the household']],
   ['noReceipt', ['no till receipt attached']],
-  ['format', ['unknown receipt format', 'this mail of Magasins U holds the receipt of another shop', 'name of the shop not found']],
+  ['format', ['unknown receipt format', 'this mail of Super U holds the receipt of another shop', 'name of the shop not found']],
   ['several', ['several receipts in one mail']],
+  ['deposit', ['deposits are not known yet']],
   ['line', ['unknown line ', 'weight without article', 'second weight of one article', 'no weight', 'weight of ', 'weight x price is not ', ', line %q']],
-  ['sum', ['lines add up to ', 'payments add up to ']],
+  ['sum', ['lines add up to ', 'payments add up to ', 'VAT of ']],
   ['count', ['pieces, the receipt says ']],
   ['notSale', ['this receipt is not a sale']],
-  ['incomplete', ['number of lines not found', 'total or footer not found', 'articles or total not found', 'payments not found', 'no article', 'date or last line not found', 'date of the receipt', 'two dates: ']],
-  ['file', ['the receipt is not base64', 'decode the receipt', 'the receipt is too big', 'content type: ', 'read attachments: ', 'pdftotext: ', 'read mail: ']],
+  ['incomplete', ['number of lines not found', 'total or footer not found', 'articles or total not found', 'payments not found', 'no article', 'date or last line not found', 'number or date not found', 'date of the receipt', 'two dates: ']],
+  ['file', ['the receipt is not base64', 'decode the receipt', 'the receipt is too big', 'the file is too big', 'content type: ', 'read attachments: ', 'pdftotext: ', 'read mail: ']],
 ]
 /** Every text expected from the server. */
 export const expected = reasons.flatMap(([, texts]) => texts)

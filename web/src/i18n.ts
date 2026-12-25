@@ -1,6 +1,6 @@
 import type { Details, Why } from './screens/unread'
 import { familiesOf, find, type Piece, type Plan, type Target } from './screens/plan'
-import type { Banner, Channel, LabelSource, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
+import type { Banner, Channel, LabelSource, Receipt, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
 
@@ -44,11 +44,16 @@ const unread: Record<Why, { title: string; advice: string }> = {
   count: { title: 'Le nombre d’articles ne tombe pas juste', advice: 'Une ligne a été mal lue ou manque. Comparez le texte au PDF.' },
   notSale: { title: 'Pas une vente', advice: 'Ce document n’est pas un ticket d’achat. Il n’y a rien à importer.' },
   incomplete: { title: 'Ticket incomplet', advice: 'Le total, la date ou les articles sont introuvables dans le texte. Comparez-le au PDF.' },
-  file: { title: 'Pièce jointe illisible', advice: 'Le fichier est abîmé, trop gros ou d’un type inattendu.' },
+  deposit: { title: 'Consigne', advice: 'Le lecteur ne connaît pas encore les consignes. Il faut faire évoluer l’application.' },
+  file: { title: 'Fichier illisible', advice: 'Le fichier est abîmé, trop gros ou d’un type inattendu.' },
   other: { title: 'Autre raison', advice: 'Le message ci-dessous vient du serveur.' },
 }
 const verdicts: Record<string, string> = { pass: 'valide', fail: 'en échec', none: 'absent', other: 'valide pour un autre domaine' }
+const fileSize = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const verdict = (found: string) => verdicts[found] ?? found
+
+/** As printed: the app puts the name of the shop before it. */
+const invoiceNumber = (number: string) => number.replace(/^lefourgon-/, '')
 
 /** French plural: 0 and 1 are singular. */
 export const plural = (n: number, one: string, many: string) => `${n} ${Math.abs(n) < 2 ? one : many}`
@@ -88,7 +93,7 @@ export const t = {
   version: (version: string) => (version === 'dev' ? version : `v${version}`),
   menu: {
     title: 'Menu', pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan',
-    admin: 'Administration', collect: 'Chercher les tickets', receipts: 'Tous les tickets', guide: 'Guide',
+    admin: 'Administration', collect: 'Sources de données', receipts: 'Tous les tickets', guide: 'Guide',
   },
   loading: 'Chargement',
   splash: { skip: 'Passer l’écran d’ouverture' },
@@ -129,17 +134,29 @@ export const t = {
     toBuy: 'à racheter',
   },
   scans: {
-    title: 'Collecte des tickets',
-    text: 'L’application lit les nouveaux tickets de votre boîte mail, sans rien y modifier.',
+    title: 'Sources de données',
+    text: 'D’où viennent vos achats, et comment ils entrent dans l’application.',
+    feed: 'Alimenter',
+    byMail: 'Par mail',
+    byMailText: 'Les tickets reçus dans votre boîte mail, sans rien y modifier.',
+    /** Before the address to send them to. */
+    forwardTo: 'Super U les envoie. Ceux de Carrefour se transfèrent à',
+    byFile: 'Par fichier',
+    byFileText: 'Le format est reconnu tout seul. Rien n’est chargé avant votre accord.',
+    shops: 'Enseignes',
+    came: (retailer: Retailer, n: number) => (retailer === 'fourgon' ? plural(n, 'facture', 'factures') : plural(n, 'ticket', 'tickets')),
+    last: (iso: string) => (iso ? `Dernier achat le ${parisLongDay.format(new Date(iso))}` : 'Rien pour l’instant'),
+    unreadable: (n: number) => plural(n, 'mail illisible', 'mails illisibles'),
     limit: (days: number) => (days === 1 ? 'Limité aux tickets du dernier jour.' : `Limité aux tickets des ${days} derniers jours.`),
     start: 'Chercher les tickets',
     withoutDmarc: 'Forcer l’acceptation sans DMARC',
     withoutDmarcText: 'Pour cette collecte seulement : prend aussi les anciens mails de l’enseigne que Gmail n’a pas vérifiés par DMARC, si leur signature est valide.',
+    withoutDmarcOn: 'Prochaine collecte sans DMARC.',
     withoutDmarcSet: 'Le réglage du serveur les accepte déjà à chaque collecte.',
     noMailbox: 'Aucune boîte mail n’est configurée. Renseignez IMAP_USER et IMAP_PASSWORD, puis redémarrez le serveur.',
     busy: 'Une collecte est déjà en cours. Ses tickets arriveront tout seuls.',
     unreadableMails: (n: number) => plural(n, 'ticket n’a pas pu être lu', 'tickets n’ont pas pu être lus'),
-    history: 'Dernières collectes',
+    history: 'Dernières alimentations',
     date: (iso: string) => {
       const at = new Date(iso)
       return `${parisDay.format(at)} à ${parisTime.format(at)}`
@@ -152,7 +169,9 @@ export const t = {
       return plural(Math.floor(seconds / 60), 'minute', 'minutes') + (rest ? ` ${plural(rest, 'seconde', 'secondes')}` : '')
     },
     status: { running: 'En cours', done: 'Réussie', incomplete: 'Incomplète', failed: 'Échouée' },
-    origin: { app: 'depuis l’application', schedule: 'automatique' },
+    origin: { app: 'depuis l’application', schedule: 'automatique', upload: 'fichiers déposés' },
+    /** For a screen reader, with the icon of the way in. */
+    kind: (s: Scan) => (s.origin === 'upload' ? 'Fichiers' : 'Mails'),
     /** What the last collection brought, under the button. */
     latest: (s: Scan) => {
       if (s.imported > 0) return plural(s.imported, 'ticket importé', 'tickets importés')
@@ -163,12 +182,14 @@ export const t = {
     outcome: (s: Scan) => {
       if (s.status === 'running') return ''
       const parts = []
-      if (s.imported > 0) parts.push(plural(s.imported, 'ticket importé', 'tickets importés'))
-      else if (s.status !== 'failed') parts.push('aucun nouveau ticket')
+      const upload = s.origin === 'upload'
+      if (s.imported > 0) parts.push(upload ? plural(s.imported, 'achat chargé', 'achats chargés') : plural(s.imported, 'ticket importé', 'tickets importés'))
+      else if (s.status !== 'failed') parts.push(upload ? 'aucun nouvel achat' : 'aucun nouveau ticket')
       if (s.reread > 0) parts.push(plural(s.reread, 'relu', 'relus'))
       if (s.unreadable > 0) parts.push(plural(s.unreadable, 'illisible', 'illisibles'))
       if (s.stillInvalid > 0) parts.push(`${s.stillInvalid} à revoir`)
-      return parts.map((p) => `, ${p}`).join('')
+      const names = s.shops.map((shop) => t.receipts.shop(shop))
+      return parts.map((p) => `, ${p}`).join('') + (names.length > 0 ? ` (${names.join(', ')})` : '')
     },
     steps: {
       open: 'Ouvrir la boîte mail',
@@ -200,6 +221,50 @@ export const t = {
           return state === 'running' ? '' : plural(s.removed, 'produit retiré', 'produits retirés')
       }
     },
+  },
+  uploads: {
+    title: 'Déposer des fichiers',
+    text: 'L’application reconnaît le format, puis vous vérifiez avant de charger.',
+    drop: 'Déposez vos fichiers ici',
+    pick: 'Choisir des fichiers',
+    formats: 'PDF reconnus : facture Le Fourgon, tickets Super U et Carrefour.',
+    tooMany: (max: number) => `${max} fichiers au maximum. Recommencez avec moins de fichiers.`,
+    ways: { shop_mail: 'Mail automatique', forwarded: 'Mail transféré', upload: 'Fichier déposé' } satisfies Record<Exclude<Channel, ''>, string>,
+    steps: { 1: 'Analyse', 2: 'Validation' },
+    ready: (n: number, all: number) => (n === 0 ? 'Aucun fichier prêt' : `${plural(n, 'fichier prêt', 'fichiers prêts')} sur ${all}`),
+    analysed: 'Analyse terminée. Rien n’a encore été chargé.',
+    size: (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} Ko` : `${fileSize.format(bytes / 1024 / 1024)} Mo`),
+    states: { ready: 'Prêt', loaded: 'Chargé', known: 'Déjà chargé', refused: 'À écarter', unknown: 'Format inconnu' },
+    /** An invoice is known by its number; a receipt, by its date. */
+    summary: (r: Receipt) => `${r.retailer === 'fourgon' ? `N° ${invoiceNumber(r.number)}, ` : ''}${parisLongDay.format(new Date(r.purchasedAt))}, ${plural(r.lineCount, 'ligne', 'lignes')}, ${money(r.totalCents)}`,
+    identity: (r: Receipt) => `N° ${invoiceNumber(r.number)}, ${r.retailer === 'fourgon' ? 'émise le ' : ''}${parisLongDay.format(new Date(r.purchasedAt))}`,
+    check: (n: number) => (n < 2 ? 'Vérifier ce fichier' : `Vérifier les ${n} fichiers`),
+    add: 'Ajouter des fichiers',
+    cancel: 'Annuler',
+    validate: 'Vérifiez avant de charger',
+    validateText: 'Décochez ce que vous ne voulez pas. Un achat chargé ne se modifie pas, il s’invalide.',
+    tick: (r: Receipt) => `Charger ${t.receipts.shop(r)}, ${parisLongDay.format(new Date(r.purchasedAt))}`,
+    lines: (n: number, withVat: boolean) => `${plural(n, 'ligne', 'lignes')}${withVat ? ', prix TTC' : ''}`,
+    withVat: 'La facture affiche des prix hors taxes. L’application compte ce que vous avez payé, TVA comprise.',
+    sums: 'Les lignes font bien le total',
+    sumsWithVat: 'Les lignes et la TVA font bien le total',
+    neverLoaded: 'Jamais chargé',
+    replaces: 'Remplace le ticket que vous avez invalidé',
+    newLabels: (n: number) => (n === 0 ? 'Aucun libellé à ranger' : `${plural(n, 'libellé', 'libellés')} à ranger après le chargement`),
+    load: (n: number) => (n === 0 ? 'Aucun achat coché' : n === 1 ? 'Charger cet achat' : `Charger ces ${n} achats`),
+    loading: 'Chargement en cours',
+    backToAnalysis: 'Revenir à l’analyse',
+    busy: 'Une collecte est en cours : rien n’a été chargé. Réessayez dans un instant.',
+    done: (n: number) => (n === 0 ? 'Aucun achat chargé' : plural(n, 'achat chargé', 'achats chargés')),
+    /** Newest first. */
+    doneText: (loaded: Receipt[]) => {
+      const total = money(loaded.reduce((sum, r) => sum + r.totalCents, 0))
+      const [first, last] = [loaded.at(-1), loaded[0]].map((r) => (r ? parisLongDay.format(new Date(r.purchasedAt)) : ''))
+      return first === last ? `${total} d’achats, le ${first}.` : `${total} d’achats, du ${first} au ${last}.`
+    },
+    toSort: (n: number) => (n === 1 ? '1 libellé est à ranger. Avant cela, il ne compte dans aucun rythme.' : `${n} libellés sont à ranger. Avant cela, ils ne comptent dans aucun rythme.`),
+    sort: (n: number) => `Ranger ${plural(n, 'libellé', 'libellés')}`,
+    again: 'Charger d’autres fichiers',
   },
   reset: {
     title: 'Repartir de zéro',
@@ -245,8 +310,9 @@ export const t = {
     lines: (n: number) => plural(n, 'ligne', 'lignes'),
     invalidated: 'invalidé',
     empty: 'Aucun ticket pour l’instant',
-    emptyText: 'Les tickets apparaîtront ici après la première collecte.',
-    collect: 'Aller à la collecte',
+    emptyText: 'Les tickets apparaîtront ici après la première collecte, ou le premier fichier déposé.',
+    collect: 'Ajouter des achats',
+    everyShop: 'Voir toutes les enseignes',
     unreadable: (n: number) => plural(n, 'mail illisible', 'mails illisibles'),
     why: unread,
     showMails: (n: number) => (n < 2 ? 'Voir le mail' : `Voir les ${n} mails`),
@@ -265,13 +331,16 @@ export const t = {
     files: { pdf: 'PDF', text: 'Texte', mail: 'Mail' } satisfies Record<SourceKind, string>,
     nothingKept: 'Aucun fichier conservé pour ce mail.',
     downloadFailed: 'Le téléchargement a échoué. Réessayez.',
-    one: (iso: string) => `Ticket du ${parisLongDay.format(new Date(iso))}`,
-    retailers: { '': 'Enseigne inconnue', u: 'Magasins U', carrefour: 'Carrefour' } satisfies Record<Retailer, string>,
+    one: (r: { retailer: Retailer; purchasedAt: string }) => `${r.retailer === 'fourgon' ? 'Facture' : 'Ticket'} du ${parisLongDay.format(new Date(r.purchasedAt))}`,
+    /** An invoice of Le Fourgon has a date but no time. */
+    at: (r: { retailer: Retailer; purchasedAt: string }) => (r.retailer === 'fourgon' ? parisDay.format(new Date(r.purchasedAt)) : t.scans.date(r.purchasedAt)),
+    document: (r: { retailer: Retailer; banner?: Banner }) => `${r.retailer === 'fourgon' ? 'Facture' : 'Ticket'} ${t.receipts.shop(r)}`,
+    retailers: { '': 'Enseigne inconnue', u: 'Super U', carrefour: 'Carrefour', fourgon: 'Le Fourgon' } satisfies Record<Retailer, string>,
     banners: { '': '', contact: 'Contact', market: 'Market', express: 'Express' } satisfies Record<Banner, string>,
     /** The retailer, with its banner when there is one. */
     shop: (r: { retailer: Retailer; banner?: Banner }) => [t.receipts.retailers[r.retailer], t.receipts.banners[r.banner ?? '']].filter(Boolean).join(' '),
-    channels: { '': 'Provenance inconnue', shop_mail: 'Envoyé par l’enseigne', forwarded: 'Transféré par le foyer' } satisfies Record<Channel, string>,
-    store: (r: { retailer: Retailer; banner?: Banner; store: string }) => `${t.receipts.shop(r)}, magasin ${r.store}`,
+    channels: { '': 'Provenance inconnue', shop_mail: 'Envoyé par l’enseigne', forwarded: 'Transféré par le foyer', upload: 'Déposé dans l’application' } satisfies Record<Channel, string>,
+    store: (r: { retailer: Retailer; banner?: Banner; store: string }) => (r.store ? `${t.receipts.shop(r)}, magasin ${r.store}` : t.receipts.shop(r)),
     source: (from: { retailer: Retailer; banner?: Banner; channel: Channel }) => `${t.receipts.shop(from)}. ${t.receipts.channels[from.channel]}.`,
     quantity: (l: ReceiptLine) =>
       l.weightGrams > 0
@@ -383,6 +452,28 @@ export const t = {
     },
     wouldNothing: 'Lâcher ici ne change rien',
   },
+  stock: {
+    open: (n: number) => (n > 0 ? `Mettre en rayon (${n})` : 'Mettre en rayon'),
+    /** Why there is nothing to propose. */
+    nothing: (unknown: number) =>
+      unknown === 0 ? 'Aucune famille n’attend dans la réserve.'
+        : unknown === 1 ? 'La famille de la réserve est à placer vous-même.' : `Les ${unknown} familles de la réserve sont à placer vous-même.`,
+    failed: 'La proposition de mise en rayon n’a pas pu être chargée.',
+    preview: 'Proposition, rien n’est enregistré',
+    quit: 'Quitter',
+    title: (families: number, aisles: number) => `${plural(families, 'famille', 'familles')} dans ${plural(aisles, 'rayon', 'rayons')}`,
+    text: 'Décochez ou corrigez ce qui ne va pas. Ce qui est déjà en rayon ne bouge pas.',
+    toCheck: 'À vérifier',
+    otherAisle: (aisle: string) => `Le ticket dit : ${department(aisle)}`,
+    aisleOf: (family: string) => `Rayon de « ${family} »`,
+    wholeAisle: (aisle: string) => `Tout le rayon ${aisle}`,
+    fresh: 'nouveau',
+    unknown: 'À placer vous-même',
+    accept: (n: number) => `Mettre ${plural(n, 'famille', 'familles')} en rayon`,
+    done: (n: number) => plural(n, 'famille mise en rayon', 'familles mises en rayon'),
+    moved: (family: string) => `« ${family} » a déjà été placée ailleurs. Rien n’a été enregistré.`,
+    taken: (aisle: string) => `Le rayon « ${aisle} » existe déjà. Rien n’a été enregistré.`,
+  },
   review: {
     title: 'Avant de commander',
     progress: (n: number, total: number) => `${n} sur ${total}`,
@@ -466,7 +557,7 @@ export const t = {
   },
   guide: {
     title: 'Comment ça marche',
-    intro: 'Vos tickets de caisse disent ce que vous achetez. L’application en déduit ce qu’il reste chez vous et ce qu’il faut racheter.',
+    intro: 'Vos tickets et vos factures disent ce que vous achetez. L’application en déduit ce qu’il reste chez vous et ce qu’il faut racheter.',
     levels: { aisle: 'Rayon', family: 'Famille', product: 'Produit', label: 'Libellé', receipt: 'Ticket' },
     example: {
       aisle: 'Crémerie',
@@ -486,7 +577,7 @@ export const t = {
       terms: [
         { name: 'Rayon', text: 'Une partie du magasin, comme vous la dessinez sur le plan. Il range les familles.' },
         { name: 'Famille', text: 'Ce qui s’épuise, quelle que soit la marque. C’est un bocal du placard : il a un niveau et un rythme.' },
-        { name: 'Produit', text: 'Ce que vous achetez, avec sa marque et sa taille. Il a un prix, que l’on suit dans le temps.' },
+        { name: 'Produit', text: 'Ce que vous achetez, avec sa taille et souvent sa marque. Il a un prix, que l’on suit dans le temps.' },
         { name: 'Libellé', text: 'Le nom imprimé sur le ticket. Un produit peut en avoir plusieurs, par exemple un par enseigne.' },
       ],
     },
@@ -494,7 +585,7 @@ export const t = {
       id: 'ranger', short: 'Ranger', title: 'Ranger les libellés', open: 'Ouvrir Ranger',
       text: 'Un ticket abrège les noms. Ranger, c’est dire une fois à quel produit et à quelle famille correspond un libellé.',
       steps: [
-        'Les tickets arrivent de votre boîte mail.',
+        'Vos achats arrivent par mail, ou dans les fichiers que vous déposez.',
         'Chaque nouveau libellé attend dans Ranger, avec un produit et une famille proposés.',
         'Vous validez ou corrigez. Un sac de caisse, par exemple, peut être ignoré.',
       ],
@@ -578,13 +669,31 @@ export const t = {
         { name: 'Sans glisser', text: 'Touchez un élément : le panneau propose les mêmes déplacements. Il permet aussi de renommer un produit, une famille ou un rayon, et de supprimer un rayon vide.' },
         { name: 'Les libellés d’un produit', text: 'Touchez un produit : le panneau montre les noms que vos tickets lui donnent.' },
         { name: 'Chercher sur le plan', text: 'Choisissez un rayon, une famille ou un produit dans la liste, et le plan s’en approche.' },
+        { name: 'Mettre en rayon', text: 'Le bouton propose un rayon pour chaque famille de la réserve, comme dans un supermarché. Vous corrigez, puis vous validez tout d’un coup. Vos rayons ne bougent pas, et vous pouvez recommencer après de nouveaux achats.' },
         { name: 'Rangement automatique', text: 'Une famille que vous n’avez pas placée va d’elle-même dans le rayon qui porte le nom imprimé sur vos tickets, s’il existe.' },
         { name: 'Sur un téléphone', text: 'Le plan se consulte seulement. Pour déplacer, il faut un écran plus large.' },
       ],
     },
     admin: {
-      id: 'administration', short: 'Administration', title: 'Suivre les tickets', open: 'Ouvrir Administration',
-      text: 'Tout part des tickets reçus par mail. Administration montre comment ils arrivent, et permet de les contrôler.',
+      id: 'administration', short: 'Administration', title: 'D’où viennent vos achats', open: 'Ouvrir Administration',
+      text: 'Vos achats arrivent de deux façons : par mail, ou dans des fichiers que vous déposez. Administration montre les deux, enseigne par enseigne.',
+      ways: {
+        shop_mail: 'Super U envoie ses tickets dans votre boîte. Rien à faire.',
+        forwarded: 'Carrefour n’envoie rien : transférez-vous le PDF du ticket, ou déposez-le.',
+        upload: 'Factures Le Fourgon, tickets Super U et Carrefour, en PDF.',
+      },
+      uploadTitle: 'Déposer des fichiers',
+      uploadTexts: [
+        'L’analyse reconnaît le format de chaque fichier d’après son contenu. Vous vérifiez ensuite les lignes et le total, et vous décochez ce que vous ne voulez pas.',
+        'Rien n’est chargé avant « Charger ». Si vous partez avant, il n’en reste aucune trace.',
+        'On ne corrige rien à cette étape : un fichier mal lu ne se charge pas. Une facture imprimée hors taxes est comptée TTC, comme vous l’avez payée.',
+      ],
+      upload: {
+        files: [{ name: 'facture.pdf', state: 'ready' }, { name: 'facture-octobre.pdf', state: 'known' }, { name: 'notice.pdf', state: 'unknown' }] as const,
+        load: 'Charger',
+        lines: 4,
+        cents: 3937,
+      },
       collectTitle: 'Chercher les tickets',
       collectText: 'Ce bouton lance une collecte, qui peut aussi démarrer toute seule à heures régulières. Vous la suivez étape par étape :',
       steps: {

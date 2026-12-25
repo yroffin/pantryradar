@@ -55,3 +55,34 @@ func TestTheMapIsStored(t *testing.T) {
 		t.Errorf("got %+v, %+v", all, moved)
 	}
 }
+
+func TestTheShopIsStockedAtOnce(t *testing.T) {
+	app := newApp(t)
+	aisles, items := Aisles{App: app}, Items{App: app}
+	var ids []string
+	for _, name := range []string{"beurre", "eau", "lait"} {
+		item, err := items.Save(ctx, domain.Item{Name: name, Kind: domain.KindCyclic})
+		must(t, err)
+		ids = append(ids, item.ID)
+	}
+	save := []domain.Aisle{{Name: "crèmerie"}, {Name: "boissons", Column: 1}}
+	half := domain.AisleChange{Save: save, Stock: []domain.AisleStock{{Aisle: "crèmerie", ItemIDs: ids[:1]}, {Aisle: "boissons", ItemIDs: []string{"ghost"}}}}
+	if err := aisles.Change(ctx, half); err == nil {
+		t.Error("a family that does not exist must be refused")
+	}
+	if drawn, err := aisles.List(ctx); err != nil || len(drawn) != 0 {
+		t.Errorf("half a change was kept: %+v, %v", drawn, err)
+	}
+	must(t, aisles.Change(ctx, domain.AisleChange{Save: save, Stock: []domain.AisleStock{
+		{Aisle: "crèmerie", ItemIDs: []string{ids[0], ids[2]}}, {Aisle: "boissons", ItemIDs: ids[1:2]}}}))
+	drawn, err := aisles.List(ctx)
+	must(t, err)
+	all, err := items.List(ctx)
+	must(t, err)
+	want := map[string]string{"beurre": drawn[0].ID, "lait": drawn[0].ID, "eau": drawn[1].ID}
+	for _, i := range all {
+		if i.AisleID != want[i.Name] {
+			t.Errorf("%s is in %q", i.Name, i.AisleID)
+		}
+	}
+}

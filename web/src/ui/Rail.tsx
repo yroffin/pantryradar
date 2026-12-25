@@ -45,7 +45,7 @@ export function Rail({ receipts, department }: { receipts: Receipt[]; department
     <div className="flex flex-col gap-2">
       {shown && (
         <p className="flex justify-between gap-3">
-          <span className="font-semibold">{t.scans.date(shown.purchasedAt)}</span>
+          <span className="font-semibold">{t.receipts.at(shown)}</span>
           <span className="tabular-nums">{money(shown.totalCents)}</span>
         </p>
       )}

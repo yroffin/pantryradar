@@ -54,6 +54,8 @@ const aisleWidth = 6 * tile.width + 2 * bayPad + 2 * inner
 const crateWidth = 2 * tile.width + 2 * bayPad + 2 * inner
 const emptyBlock = 150
 const step = aisleWidth + gap
+/** Side by side in the reserve, on the widest screen. */
+const mostCrates = 40
 
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, 'fr')
 
@@ -87,8 +89,28 @@ function pack(shelves: PantryShelf[], left: number, top: number, width: number):
   return { bays, boards, bottom: y + row }
 }
 
-/** Draws the map: the shop, and the reserve on its left, or under it when the screen is narrow. */
-export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder = false): Plan {
+/** The crates of the reserve in columns, from its corner. Those without department take the whole width. */
+function stack(crates: Map<string, PantryShelf[]>, columns: number): { blocks: CrateBlock[]; width: number; height: number } {
+  const reserveWidth = Math.max(columns * (crateWidth + gap) - gap, 0)
+  const tops = Array.from({ length: columns }, () => 0)
+  const blocks: CrateBlock[] = []
+  for (const department of [...crates.keys()].sort((a, b) => Number(a === '') - Number(b === '') || a.localeCompare(b, 'fr'))) {
+    const wide = department === ''
+    const top = wide ? Math.max(...tops) : Math.min(...tops)
+    const column = wide ? 0 : tops.indexOf(top)
+    const width = wide ? reserveWidth : crateWidth
+    const { bays, boards, bottom } = pack(crates.get(department) ?? [], inner, title, width - 2 * inner)
+    const height = bottom + inner
+    blocks.push({ kind: 'crate', id: `crate:${department}`, department, bays, boards, x: column * (crateWidth + gap), y: top, width, height })
+    if (wide) tops.fill(top + height + gap)
+    else tops[column] = top + height + gap
+  }
+  return { blocks, width: reserveWidth, height: Math.max(...tops, gap) - gap }
+}
+
+/** Draws the map: the shop, and the reserve on its left, or under it when the screen is narrow. `ratio`: how many
+ *  times wider than high the screen is. The reserve takes the shape that shows everything the largest. */
+export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder = false, ratio = 1): Plan {
   const blocks: Block[] = []
   const bottoms = new Map<number, number>()
   for (const aisle of [...aisles].sort((a, b) => a.column - b.column || a.rank - b.rank)) {
@@ -104,27 +126,29 @@ export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder =
 
   const crates = new Map<string, PantryShelf[]>()
   for (const s of shelves) if (!s.aisleId) crates.set(s.department, [...(crates.get(s.department) ?? []), s])
-  // About as high as wide beside the shop, as wide as the shop under it. Those without department take
-  // the whole width, that must not be the one of a single crate.
+  // As wide as the shop under it; beside it, about as high as wide, then wider as long as everything is seen larger.
+  // Those without department take the whole width, that must not be the one of a single crate.
   const least = crates.has('') ? 3 : 1
-  const crateColumns = crates.size === 0 ? 0 : Math.max(least, Math.min(6, reserveUnder ? crates.size : Math.ceil(Math.sqrt(crates.size))))
-  const reserveWidth = Math.max(crateColumns * (crateWidth + gap) - gap, 0)
-  const origin = reserveUnder ? { x: 0, y: floor.height + 220 } : { x: -reserveWidth - 140, y: 0 }
-  const tops = Array.from({ length: crateColumns }, () => 0)
-  for (const department of [...crates.keys()].sort((a, b) => Number(a === '') - Number(b === '') || a.localeCompare(b, 'fr'))) {
-    const wide = department === ''
-    const top = wide ? Math.max(...tops) : Math.min(...tops)
-    const column = wide ? 0 : tops.indexOf(top)
-    const width = wide ? reserveWidth : crateWidth
-    const { bays, boards, bottom } = pack(crates.get(department) ?? [], inner, title, width - 2 * inner)
-    const height = bottom + inner
-    blocks.push({ kind: 'crate', id: `crate:${department}`, department, bays, boards, x: origin.x + column * (crateWidth + gap), y: origin.y + top, width, height })
-    if (wide) tops.fill(top + height + gap)
-    else tops[column] = top + height + gap
+  const start = crates.size === 0 ? 0 : Math.max(least, Math.min(6, reserveUnder ? crates.size : Math.ceil(Math.sqrt(crates.size))))
+  const placed = (count: number): Plan => {
+    const { blocks: held, width, height } = stack(crates, count)
+    const origin = reserveUnder ? { x: 0, y: floor.height + 220 } : { x: -width - 140, y: 0 }
+    return {
+      blocks: [...blocks, ...held.map((b) => ({ ...b, x: origin.x + b.x, y: origin.y + b.y }))], columns, reserve: { ...origin, width, height },
+      floor: reserveUnder ? floor : { ...floor, height: Math.max(floor.height, height) },
+    }
   }
-  const reserve = { ...origin, width: reserveWidth, height: Math.max(...tops, gap) - gap }
-  if (!reserveUnder) floor.height = Math.max(floor.height, reserve.height)
-  return { blocks, floor, columns, reserve }
+  const scale = (plan: Plan) => {
+    const { width, height } = wholeOf(plan)
+    return Math.min(ratio / width, 1 / height)
+  }
+  let best = placed(start)
+  if (reserveUnder) return best
+  for (let count = start + 1; count <= (crates.has('') ? mostCrates : Math.min(crates.size, mostCrates)); count++) {
+    const wider = placed(count)
+    if (scale(wider) > scale(best)) best = wider
+  }
+  return best
 }
 
 /** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high.

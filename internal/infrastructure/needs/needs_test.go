@@ -46,6 +46,23 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestTheDrinksOfLeFourgon(t *testing.T) {
+	needs, err := Load(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for label, want := range map[string]string{
+		"Cidre brut [75cl]": "cidre", "Kombucha Gingembre [100cl] - Bio": "kombucha", "Thé Glacé Menthe [100cl]": "thé glacé",
+		"Citronnade [100cl]": "citronnade", "Pur jus de pomme [100cl]": "jus de pomme", "Le Cola [100cl]": "cola",
+		// A blend is another drink: it is left to a person.
+		"Pur jus pomme cassis [100cl]": "pur jus pomme cassis",
+	} {
+		if got := family(needs, label); got != want {
+			t.Errorf("%s: got %q", label, got)
+		}
+	}
+}
+
 func TestAWrongLineStopsTheStartup(t *testing.T) {
 	for line, why := range map[string]string{
 		"skyr":                          "colon",

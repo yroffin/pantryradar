@@ -3,6 +3,7 @@ package pocketbase
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -230,6 +231,7 @@ func TestScans(t *testing.T) {
 	first, err := scans.Save(ctx, run)
 	must(t, err)
 	first.Counts = domain.ScanCounts{Found: 7, New: 6, Read: 5, Unreadable: 1, Imported: 3, Known: 2, Removed: 4, Reread: 8, StillInvalid: 9}
+	first.Met(domain.Shop{Retailer: domain.RetailerCarrefour, Banner: domain.BannerMarket})
 	first.Fail(domain.StepSettle, "x")
 	first.Finish(start.Add(time.Minute))
 	_, err = scans.Save(ctx, first)
@@ -240,15 +242,15 @@ func TestScans(t *testing.T) {
 		t.Errorf("dates: %+v", got)
 	}
 	got.StartedAt, got.EndedAt = first.StartedAt, first.EndedAt
-	if got != first {
+	if !reflect.DeepEqual(got, first) {
 		t.Errorf("got  %+v\nwant %+v", got, first)
 	}
 
-	second, err := scans.Save(ctx, domain.NewScanRun(domain.ScanFromApp, start)) // same date
+	second, err := scans.Save(ctx, domain.NewUploadRun(start)) // same date
 	must(t, err)
 	last, err := scans.List(ctx, 1)
 	must(t, err)
-	if len(last) != 1 || last[0].ID != second.ID || !last[0].EndedAt.IsZero() {
+	if len(last) != 1 || last[0].Origin != domain.ScanFromUpload || last[0].Shops != nil || last[0].ID != second.ID || !last[0].EndedAt.IsZero() {
 		t.Errorf("got %+v", last)
 	}
 	must(t, scans.Prune(ctx, 1))

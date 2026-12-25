@@ -13,9 +13,9 @@ import (
 func TestOldCarrefourReceiptsComeFromContact(t *testing.T) {
 	app := newApp(t)
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	reverted, err := runner.Down(3)
+	reverted, err := runner.Down(4)
 	must(t, err)
-	if len(reverted) != 3 || reverted[2] != "1798500000_receipt_banner.go" {
+	if len(reverted) != 4 || reverted[3] != "1798500000_receipt_banner.go" {
 		t.Fatalf("reverted %v", reverted)
 	}
 	receipts := Receipts{App: app}

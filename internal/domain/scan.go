@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // ScanHistory is the number of collections kept.
 const ScanHistory = 100
@@ -12,6 +15,8 @@ type ScanOrigin string
 const (
 	ScanFromApp      ScanOrigin = "app"
 	ScanFromSchedule ScanOrigin = "schedule"
+	// ScanFromUpload is not a collection of mails: files were loaded in the app.
+	ScanFromUpload ScanOrigin = "upload"
 )
 
 // ScanStatus is the result of a collection.
@@ -72,7 +77,13 @@ type ScanCounts struct {
 	Removed int
 }
 
-// ScanRun is one collection of the receipt mails.
+// Shop is a retailer with its banner, if any.
+type Shop struct {
+	Retailer Retailer
+	Banner   Banner
+}
+
+// ScanRun is one collection of the receipt mails, or one loading of files.
 type ScanRun struct {
 	ID        string
 	Origin    ScanOrigin
@@ -84,6 +95,8 @@ type ScanRun struct {
 	Error  string
 	Steps  [ScanSteps]StepProgress
 	Counts ScanCounts
+	// Shops are those of the receipts imported and of the mails that could not be read.
+	Shops []Shop
 }
 
 // NewScanRun starts a collection.
@@ -93,6 +106,20 @@ func NewScanRun(origin ScanOrigin, now time.Time) ScanRun {
 		run.Steps[i].State = StepWaiting
 	}
 	return run
+}
+
+// NewUploadRun starts a loading of files: no mailbox is opened nor searched.
+func NewUploadRun(now time.Time) ScanRun {
+	run := NewScanRun(ScanFromUpload, now)
+	run.Steps[StepOpen].State, run.Steps[StepSearch].State = StepSkipped, StepSkipped
+	return run
+}
+
+// Met notes the shop of a receipt, once. An unknown shop is not noted.
+func (r *ScanRun) Met(shop Shop) {
+	if shop.Retailer != "" && !slices.Contains(r.Shops, shop) {
+		r.Shops = append(r.Shops, shop)
+	}
 }
 
 // Fail notes the reason of a failure and the step where it happened.

@@ -9,13 +9,13 @@ import (
 	"github.com/yroffin/placard/internal/domain"
 )
 
-// TestOldReceiptsComeFromMagasinsU goes back before the origin of receipts, then migrates.
-func TestOldReceiptsComeFromMagasinsU(t *testing.T) {
+// TestOldReceiptsComeFromSuperU goes back before the origin of receipts, then migrates.
+func TestOldReceiptsComeFromSuperU(t *testing.T) {
 	app := newApp(t)
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	reverted, err := runner.Down(4)
+	reverted, err := runner.Down(5)
 	must(t, err)
-	if len(reverted) != 4 || reverted[3] != "1798400000_receipt_origin.go" {
+	if len(reverted) != 5 || reverted[4] != "1798400000_receipt_origin.go" {
 		t.Fatalf("reverted %v", reverted)
 	}
 	receipts, imports := Receipts{App: app}, Imports{App: app}

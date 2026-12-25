@@ -48,6 +48,7 @@ type mailJSON struct {
 	At            string              `json:"at"`
 	ReaderVersion int                 `json:"readerVersion"`
 	Retailer      domain.Retailer     `json:"retailer"`
+	Banner        domain.Banner       `json:"banner"`
 	Channel       domain.Channel      `json:"channel"`
 	Kept          []domain.SourceKind `json:"kept"`
 }
@@ -68,13 +69,21 @@ func toLine(l domain.Line) lineJSON {
 		Quantity: l.Quantity, WeightGrams: l.WeightGrams, UnitPriceCents: l.UnitPriceCents()}
 }
 
+func toLines(all []domain.Line) []lineJSON {
+	out := make([]lineJSON, 0, len(all))
+	for _, l := range all {
+		out = append(out, toLine(l))
+	}
+	return out
+}
+
 func toMail(t domain.MailImport) mailJSON {
 	sent := ""
 	if !t.SentAt.IsZero() {
 		sent = t.SentAt.Format(time.RFC3339)
 	}
 	return mailJSON{ID: t.ID, MessageID: t.MessageID, Subject: t.Subject, SentAt: sent, Error: t.Error, At: t.At.Format(time.RFC3339),
-		ReaderVersion: t.ReaderVersion, Retailer: t.Retailer, Channel: t.Channel, Kept: append([]domain.SourceKind{}, t.Kept...)}
+		ReaderVersion: t.ReaderVersion, Retailer: t.Retailer, Banner: t.Banner, Channel: t.Channel, Kept: append([]domain.SourceKind{}, t.Kept...)}
 }
 
 func (a API) receipts(e *core.RequestEvent) error {
@@ -90,10 +99,6 @@ func (a API) receipt(e *core.RequestEvent) error {
 	file, err := a.Archive.Get(e.Request.Context(), e.Request.PathValue("number"))
 	if err != nil {
 		return answer(e, nil, err)
-	}
-	lines := make([]lineJSON, 0, len(file.Lines))
-	for _, l := range file.Lines {
-		lines = append(lines, toLine(l))
 	}
 	mails := make([]mailJSON, 0, len(file.Mails))
 	for _, t := range file.Mails {
@@ -111,7 +116,7 @@ func (a API) receipt(e *core.RequestEvent) error {
 		ReaderVersion int        `json:"readerVersion"`
 		ReadAt        string     `json:"readAt"`
 		Mails         []mailJSON `json:"mails"`
-	}{toReceipt(file.ArchivedReceipt), lines, file.Text, file.HasPDF, file.ReaderVersion, readAt, mails})
+	}{toReceipt(file.ArchivedReceipt), toLines(file.Lines), file.Text, file.HasPDF, file.ReaderVersion, readAt, mails})
 }
 
 func (a API) invalidateReceipt(e *core.RequestEvent) error {

@@ -3,21 +3,22 @@
 ## Import
 - Source: mails found by a collection from the mailbox, or given as `.eml` files
   (`placard import mail.eml...`). Two kinds:
-  - those of Magasins U, from `ticket-caisse@eticket.cooperative-u.fr`;
+  - those of Super U, from `ticket-caisse@eticket.cooperative-u.fr`;
   - those the household forwards: from an address of `ALLOWED_EMAILS` to `<user>+tickets@<domain>`,
     the address of `IMAP_USER` with a tag. One receipt per mail, whatever the subject. No other mail
     of the household is opened.
+- Files given in the app are another source (Upload).
 - `SCAN_MAX_DAYS` limits the collection to the mails received in the last N days. Older mails are
   neither read nor recorded: they are collected once the limit is raised or removed.
 - The mailbox is `IMAP_MAILBOX`, else the folder the server marks as "all mail", else INBOX.
   It is opened read-only.
 - A mail is refused when its sender is not authenticated by Gmail (ADR 0004). With `ACCEPT_WITHOUT_DMARC=1`, a
-  mail of Magasins U that Gmail gave no DMARC verdict is accepted when it holds a valid DKIM signature of the
+  mail of Super U that Gmail gave no DMARC verdict is accepted when it holds a valid DKIM signature of the
   very domain of the shop (ADR 0025). So
   it is for one collection started with `withoutDmarc`. A DMARC verdict other than `pass` always refuses it. A mail found in the folder
   the server marks as `\Sent` needs no verdict: the owner of the mailbox sent it (ADR 0017). Nor does a
   file given to `placard import` that has none, when its sender is in `ALLOWED_EMAILS`.
-- In a mail of Magasins U, the receipt is the attachment named `Ticket de caisse*`, and must be one of
+- In a mail of Super U, the receipt is the attachment named `Ticket de caisse*`, and must be one of
   this shop. Others are ignored.
 - In a forwarded mail, it is the PDF, attached or inline, whose text is that of a known shop. PDFs of
   an unknown format are left out when another is recognised. Two receipts, no PDF or no known format:
@@ -29,6 +30,23 @@
   `withoutDmarc` now accepts it.
 - A refused sender is told with the verdicts of Gmail: `dmarc`, `dkim` (of the domain of the sender only) and `spf`,
   `none` when one is missing.
+
+## Upload
+- `POST /uploads/analyse`, then `POST /uploads`, both with the files themselves (`files`, 20 at most, 5 MB each), for someone
+  signed in. The answer has one result per file, in their order (ADR 0027).
+- The format is recognised by the text of the PDF, by one shop only: receipt of Super U, receipt of Carrefour, invoice of
+  Le Fourgon. The name of the file is neither used nor stored.
+- State of a file: `ready`; `known`, when its number is already there, whatever its channel, or twice in the same
+  upload; `refused`, recognised but not read safely, or too big, with the reason; `unknown`, no known format. A bad file does
+  not stop the others. The number of an invalidated receipt is ready: loading replaces the receipt.
+- A file ready comes with what would be written: its receipt, its lines, whether it replaces one, and the labels
+  that are neither sorted nor ignored.
+- The analysis writes nothing, not even in the history.
+- The loading reads the files again, and writes those that are ready (`loaded`), each one whole or not at all. It keeps the
+  PDF and its text, as for a mail, and there is no mail. What changed since the analysis is told by the new states.
+- It is a collection of origin `upload`, without mailbox: it is in the history with the shops it met, updates the list, and is
+  refused (409) while a collection runs. A closed browser does not stop it.
+- A receipt loaded is like any other: it can be invalidated, and is read again from its PDF.
 
 ## Sources
 - Each mail read, successfully or not, keeps in `mail_import` its PDF, the text the parser
@@ -42,13 +60,13 @@
 - The files are given by our routes only, to the household, always as attachments.
 
 ## Origin
-- A receipt has a retailer (`u`, `carrefour`), given by its text, and a channel: `shop_mail` when the
-  shop sent it, `forwarded` when the household did. The screens call both its source.
+- A receipt has a retailer (`u`, `carrefour`, `fourgon`), given by its text, and a channel: `shop_mail` when the
+  shop sent it, `forwarded` when the household did, `upload` when it was given as a file. The screens call both its source.
 - A receipt of Carrefour has a banner (`contact`, `market`, `express`), given by its first line. Those of
-  Magasins U have none. Labels and products are grouped by retailer, whatever the banner.
+  Super U and Le Fourgon have none. Labels and products are grouped by retailer, whatever the banner.
 - Read again, it takes the retailer of the new reading and keeps its first channel. So does a receipt
   that came both ways.
-- Each mail keeps its own channel and retailer, failures included. Without retailer, the format was not
+- Each mail keeps its own channel, retailer and banner, failures included. Without retailer, the format was not
   recognised, or the mail was refused before its PDF was read.
 - Origins and banners are information: stock, rhythms, prices and list do not use them.
 
@@ -102,16 +120,16 @@
   imported or read again.
 - A stop of the server fails the collection. What it imported is kept, and the next one goes on
   from there.
-- The last 100 collections are kept in `scan_run`. `GET /scans` gives the last 20, newest first,
+- The last 100 collections and uploads are kept in `scan_run`. `GET /scans` gives the last 20, newest first,
   `GET /scans/{id}` one of them.
 
 ## Reading
 - Number: `<store>-<date>-<till>-<ticket>`. Date: local time of the shop (Europe/Paris).
 - Each line: department, label as printed, amount, quantity (1 by default), weight.
 - The shop is recognised by the text of the PDF, by one shop only:
-  - Magasins U: `*** VENTE ***` and `Nombre de lignes d'article`;
+  - Super U: `*** VENTE ***` and `Nombre de lignes d'article`;
   - Carrefour: a line `CONTACT <town>`, `MARKET <town>` or `EXPRESS <town>`, then `TVA Produit QTE x P.U. Montant €`.
-- Refused, Magasins U: an unknown line, a sum different from the total, a wrong number of lines or
+- Refused, Super U: an unknown line, a sum different from the total, a wrong number of lines or
   pieces, a receipt that is not a sale.
 - Carrefour: the number starts with `carrefour-`, and there is no department. The total is the one before
   loyalty money is taken off. A line `0.435kg x 6.40€/kg` gives its weight to the article above.
@@ -119,6 +137,16 @@
   amount, lines or payments that do not add up to the total, two different dates, a weight
   without article, of zero, of several pieces, given twice, or whose price is more than one cent away from the
   amount. Discounts and returns are not known.
+- Le Fourgon, given as a file only: a line `LE FOURGON | SAS`, then `Produits Qté Prix u. HT TVA (%) Total HT`. The number is the
+  one printed after `lefourgon-`. The day is "Date d'émission"; there is no time, and no screen shows one. No
+  store and no department.
+- Its prices are printed without VAT, and what was paid counts: the amount of a line is its total plus its VAT, rounded
+  to the cent line by line.
+- Its labels are kept as printed, `Penne [350g] [Le Fourgon]`, on one or two lines. The line under one (`EAN : <code>` or `-`)
+  is only kept in the text.
+- Refused, Le Fourgon: an unknown line among the products, no product, quantity × price different from the total of the line,
+  a line of zero or less, no number or no date, lines that do not give the printed total without VAT, VAT of each rate, total
+  VAT and total with VAT. So is an invoice that shows a deposit: their layout is not known.
 
 ## Labels
 - A label is linked to one product, or ignored (a carrier bag). Several labels may share a product.
@@ -141,7 +169,7 @@
 ## Names read in labels
 - The name of a product is made of the words of its label, in printed order, then its quantity in one
   form: `x12`, `250g`, `1,5l`, `2x25cl`, `x6 300g`. The label itself never changes.
-- Brands and rates (`30%`) are kept. The final `(T)`, packaging and technical words are left out, and so is
+- Brands and rates (`30%`) are kept, but the brand that ends a label sold by Le Fourgon only, between brackets, is left out. The final `(T)`, packaging and technical words are left out, and so is
   `KG` without a number.
 - A vocabulary in the code spells out abbreviations and gives accents back. Some abbreviations
   depend on the department.

@@ -12,7 +12,8 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - Habitudes: the months beside "Où part l'argent", then the families;
   - Famille: the family, its actions, settings and products on the left; its purchases and price on the right;
   - Ranger: the batch in two columns;
-  - Administration: the button and the outcome on the left, the last collections on the right;
+  - Administration: the two ways in side by side, then the shops, then the history;
+  - Files uploaded: a file per row; then the receipts on the left, the one chosen on the right;
   - Tickets: the title beside the search, the rail over the whole width, then the list or the results;
   - Ticket: the receipt as printed on the left; its text, PDF, source and mails on the right;
   - Guide: the contents stay in view on the left; most drawings stand beside their text;
@@ -40,9 +41,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
   button of the theme, then the initial, the name and the email of the person signed in, or the email
   alone without a name, cut when too long (the initial only from 1024 to 1280 px wide), and "Se déconnecter", which leads to the sign-in screen, even
   without the server.
-  - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Chercher les tickets"
+  - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Sources de données"
     (the screen Administration) and "Tous les tickets" (Tickets), and Guide. The entry of the current screen is marked,
-    also from Famille, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
+    also from Famille, Collecte, the files uploaded and Ticket. Choosing, a click elsewhere or Escape folds it.
   - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
     "Se déconnecter". It closes the same way.
   - The version, small and muted, is the one of the web app this browser runs: "v1.0.3", "v1.0.3-dev" when built with
@@ -104,7 +105,8 @@ Only Plan du magasin needs a wider screen, to rearrange.
     theirs are under them, and a dashed line around each family. A jar is a whole family, so there is none here: the map does not tell the stock. Families that left the habits
     are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
   - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
-    "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
+    "Sans rayon" last, in as many columns as it takes to show everything as large as the window allows. When the window changes shape, the crates and the view
+    follow. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
   - The name of an aisle and the one of a family follow their icon. A product has none: its box is enough.
   - From afar, only aisles and crates have their name, in full and never over a product; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
@@ -123,22 +125,46 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - The panel does every move without dragging, with the keyboard. It also adds an aisle, deletes an empty one, and renames
     an aisle, a family or a product. A name already used is refused under its field, with where what has it is. Under the name of
     a product, a sentence says that its quantity counts in the stock.
+  - "Mettre en rayon", with the number of families that have a proposal (pantry.md), shows the shop as it would be. Without any, the
+    button is disabled and a sentence tells why. Meanwhile nothing can be dragged or selected.
+    - On the map, new aisles and the families that come in are dashed in cobalt, "nouveau" is beside the name of the aisle, and what does not change is faded.
+    - The panel gives the families to check, with the aisle the receipt tells, then every aisle that would receive something, folded, with
+      its number of families and "nouveau", then those to place by hand. A box leaves out a family or a whole aisle, a list
+      gives another aisle to a family. Everything is ticked at first. The map and the count of the button follow.
+    - One button places it all. When it is refused, nothing is written, the family or aisle is named, and the choices stay.
+      "Quitter" writes nothing. Choices are forgotten when the proposal is closed.
+    - "Annuler" sends the families back to the reserve and deletes the aisles created, but those where someone placed something else.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
-- **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
-  last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
-  collections.
-  The button waits while a collection runs. Above it, a box, "Forcer l'acceptation sans DMARC", is for the next collection only. It is ticked and locked when
-  `ACCEPT_WITHOUT_DMARC=1`.
-  It tells the age limit when there is one, and the variables to set when there is no mailbox.
+- **Administration** (`/administration`), "Sources de données" in the menu, where the purchases come from:
+  - "Alimenter", two cards. "Par mail": the address to forward receipts to, the age limit when there is one, the button that collects, which
+    waits while a collection runs, the outcome of the last collection or that one is running, the number of unreadable mails; the
+    variables to set when there is no mailbox. "Par fichier": the button that chooses files, a zone to drop
+    them on from 1024 px wide, and the formats known. Choosing files opens the upload;
+  - "Enseignes", a card per shop: Super U, the three of Carrefour apart, Le Fourgon. Each has the ways in of its receipts, the usual one when it has
+    none ("Mail automatique", "Mail transféré", "Fichier déposé"), their number, the date of the last one and
+    its unreadable mails. It opens Tickets on this shop;
+  - "Dernières alimentations": the last 20 collections and uploads together, each with the icon of its way in;
+  - a link to all the receipts;
+  - with a mailbox, a box, "Forcer l'acceptation sans DMARC", for the next collection only: once ticked, the card of the mails says so.
+    It is ticked and locked when `ACCEPT_WITHOUT_DMARC=1`.
+
   "Réinitialiser", under "Repartir de zéro", forgets all that was sorted and arranged (receipts.md). It asks first, with the
   number of families, products and aisles, what goes and what stays; the keyboard starts on "Annuler". It then leads to
   Ranger. It cannot be undone.
+- **Files uploaded** (`/administration/fichiers`), two steps (receipts.md). Without file, it asks for some.
+  - "Analyse": each file with its name, its size, its state ("Prêt", "Déjà chargé", "À écarter", "Format inconnu"), and what was read or why it
+    was not. Files can be added. Nothing is loaded yet, and leaving forgets everything.
+  - "Validation": the files that are ready, all ticked. The one chosen shows its number, date, lines, quantities, prices, total,
+    whether it replaces an invalidated receipt, and how many labels are new. Nothing can be corrected. "Charger" loads those ticked. A running
+    collection is told, and nothing is loaded.
+  - At the end: what was loaded, a link to each receipt, what was not and why, and a button to Ranger for the new labels.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
-  on a line, with their state, counts and duration. The reason of a failure is shown as received.
+  on a line, with their state, counts and duration. An upload has neither the opening of the mailbox nor the search. The reason of a failure is shown as received.
 - **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of
-  the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
+  the first. Opened from a shop in Administration (`?enseigne=`), it only has this shop, its unreadable mails, and a link to
+  every shop instead of the search and of "Relire tous les tickets". "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
   characters. The results take the place of what follows, and stay when coming back from one of them
   with the browser: number of purchases and total, then a block per jar, a link to Famille; one for the labels
   to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, with
@@ -155,13 +181,13 @@ Only Plan du magasin needs a wider screen, to rearrange.
     Each group unfolds its mails, newest first: subject, date, what is at fault (the line, the two sums or counts that differ, the
     verdicts of Gmail), source, reason as received, identifier, files kept.
 - **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
-  its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
+  its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it or that it was uploaded), its readings and its mails with their files. A
   button invalidates it, after confirmation. What is missing is told, and so is the reason when the last
   reading failed.
 - **Guide** (`/guide`), "Comment ça marche": a drawing of the hierarchy, from an aisle to a line of a receipt, then how to
   sort the labels, how the app knows what to buy again, the list, Habitudes, the map and Administration, each with a link to its screen. Three
   parts are drawn too, with invented data. Habitudes: the months, the aisles, the rhythm, the page of a family. The map: its
-  parts, what shows at each distance, each move with what receives it. Administration: the steps of a collection, the
+  parts, what shows at each distance, each move with what receives it. Administration: the ways in, the steps of a collection, the two steps of an upload, the
   strips of the receipts, one invalidated then read again. The page asks nothing to the server. A rule that changes there changes here too.
 - While a collection runs, Administration and Collecte refresh every second. When it
   ends, every screen is refreshed.

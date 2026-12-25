@@ -1,7 +1,8 @@
 # Placard
 
 Ce qu'il reste à la maison, et ce qu'il faut racheter, d'après les tickets de caisse que
-Magasins U envoie par mail, et ceux de Carrefour que le foyer transfère.
+Super U envoie par mail, ceux de Carrefour que le foyer transfère, et les fichiers déposés dans l'appli
+(factures Le Fourgon, tickets Super U et Carrefour).
 
 Un seul binaire Go : PocketBase comme base de données, les règles métier, le scan des mails et
 la PWA React.
@@ -54,10 +55,13 @@ configuration de l'issuer à chaque démarrage.
 Créer un [mot de passe d'application](https://myaccount.google.com/apppasswords) (la validation
 en deux étapes doit être active), puis remplir `IMAP_USER` et `IMAP_PASSWORD`.
 
-Les tickets de Magasins U arrivent seuls. Carrefour n'en envoie pas : télécharger le PDF, puis l'envoyer
+Les tickets de Super U arrivent seuls. Carrefour n'en envoie pas : télécharger le PDF, puis l'envoyer
 depuis une adresse de `ALLOWED_EMAILS` à la boîte mail suivie de `+tickets`, par exemple
 `vous+tickets@gmail.com`. Un ticket par mail, l'objet est inutile. Un mail refusé apparaît avec sa raison
 dans Administration, « Tous les tickets ».
+
+Sans passer par la boîte mail : Administration, « Sources de données », puis « Choisir des fichiers ». C'est la seule voie
+pour les factures Le Fourgon. L'appli analyse les PDF, et ne charge rien avant validation.
 
 ### 4. Démarrer
 ```sh
@@ -74,8 +78,8 @@ L'admin est sur `/_/`. Si l'appli est publique, réserver ce chemin au réseau i
 reverse proxy.
 
 ### 5. Premier import
-Administration, « Chercher les tickets », puis le bouton du même nom importe tout l'historique ; la collecte se
-suit étape par étape. Les anciens mails de Magasins U n'ont pas de verdict DMARC et sont refusés : `ACCEPT_WITHOUT_DMARC=1`
+Administration, « Sources de données », puis le bouton « Chercher les tickets » importe tout l'historique ; la collecte se
+suit étape par étape. Les anciens mails de Super U n'ont pas de verdict DMARC et sont refusés : `ACCEPT_WITHOUT_DMARC=1`
 dans `.env` accepte ceux que l'enseigne a signés ; une case d'Administration fait de même pour une seule collecte ([ADR 0025](docs/decisions/0025-mails-without-dmarc.md)). Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 

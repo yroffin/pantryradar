@@ -55,13 +55,13 @@ export interface ListEntry {
 }
 
 /** The shop of a receipt. Empty when it is not known. */
-export type Retailer = '' | 'u' | 'carrefour'
+export type Retailer = '' | 'u' | 'carrefour' | 'fourgon'
 
 /** The kind of shop of a retailer. Empty when there is none. */
 export type Banner = '' | 'contact' | 'market' | 'express'
 
-/** How a receipt came: sent by the shop, or by the household. */
-export type Channel = '' | 'shop_mail' | 'forwarded'
+/** How a receipt came: a mail of the shop, a mail of the household, or a file given in the app. */
+export type Channel = '' | 'shop_mail' | 'forwarded' | 'upload'
 
 export interface LabelUse {
   label: string
@@ -101,6 +101,30 @@ export function takenName(error: unknown): string | null {
   if (!(error instanceof ClientResponseError)) return null
   return (error.response as { taken?: string }).taken ?? null
 }
+
+/** The family that left the reserve since it was proposed, when it is why the server refused. */
+export function movedName(error: unknown): string | null {
+  if (!(error instanceof ClientResponseError)) return null
+  return (error.response as { moved?: string }).moved ?? null
+}
+
+/** A family of the reserve. */
+export interface WaitingFamily {
+  itemId: string
+  name: string
+  /** The aisle that the receipts tell, when it is not the one proposed. */
+  otherAisle: string
+}
+
+/** Where the families of the reserve could stand. An aisle without ID would be created. */
+export interface StockProposal {
+  aisles: (Aisle & { families: WaitingFamily[] })[]
+  /** Those that nothing places. */
+  unknown: WaitingFamily[]
+}
+
+/** An aisle, created when it has no ID, with the families to place in it. */
+export type ChosenAisle = Aisle & { itemIds: string[] }
 
 /** A product already followed, with the name of its family. */
 export interface Followed {
@@ -171,6 +195,8 @@ export interface Me {
   scanMaxDays: number
   /** The server accepts them at each collection: nothing to choose. */
   acceptWithoutDmarc: boolean
+  /** Where to send the receipts of the shops that send no mail. Empty without mailbox. */
+  forwardTo: string
 }
 
 export interface ScanStep {
@@ -181,7 +207,8 @@ export interface ScanStep {
 
 export interface Scan {
   id: string
-  origin: 'app' | 'schedule'
+  /** An upload is not a collection of mails: files were loaded. */
+  origin: 'app' | 'schedule' | 'upload'
   status: 'running' | 'done' | 'incomplete' | 'failed'
   startedAt: string
   ms: number
@@ -196,6 +223,8 @@ export interface Scan {
   removed: number
   reread: number
   stillInvalid: number
+  /** Those of what was imported, or could not be read. */
+  shops: { retailer: Retailer; banner: Banner }[]
 }
 
 export type SourceKind = 'pdf' | 'text' | 'mail'
@@ -210,6 +239,7 @@ export interface MailTrace {
   at: string
   readerVersion: number
   retailer: Retailer
+  banner: Banner
   channel: Channel
   kept: SourceKind[]
 }
@@ -248,6 +278,17 @@ export interface ReceiptDetail extends Receipt {
   readerVersion: number
   readAt: string
   mails: MailTrace[]
+}
+
+/** What was read in a file. The receipt of a refused file only tells its shop. */
+export interface Uploaded {
+  state: 'ready' | 'loaded' | 'known' | 'refused' | 'unknown'
+  reason: string
+  receipt: Receipt
+  lines: ReceiptLine[]
+  /** It takes the place of an invalidated receipt. */
+  replaces: boolean
+  newLabels: string[]
 }
 
 /** A line of a receipt found by a search. */
@@ -290,6 +331,32 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   }
 }
 
+/** In order, without their names: the server has no use for them. */
+function sendFiles(path: string, files: File[]): Promise<Uploaded[]> {
+  const body = new FormData()
+  files.forEach((content, i) => body.append('files', content, `${i + 1}.pdf`))
+  return send<Uploaded[]>('POST', path, body)
+}
+
+const tooBig = (): Uploaded => ({
+  state: 'refused', reason: 'the file is too big', lines: [], replaces: false, newLabels: [],
+  receipt: {
+    number: '', purchasedAt: '', store: '', retailer: '', banner: '', channel: '', totalCents: 0, lineCount: 0, pieces: 0,
+    invalidated: false, problem: '', departments: [],
+  },
+})
+
+/** The limits of the server, told before sending. */
+export const maxFiles = 20
+const maxSize = 5 * 1024 * 1024
+
+/** What is too big for the server is refused here, without being sent. */
+async function analyse(files: File[]): Promise<Uploaded[]> {
+  const small = files.filter((f) => f.size <= maxSize)
+  const read = small.length > 0 ? await sendFiles('uploads/analyse', small) : []
+  return files.map((f) => read[small.indexOf(f)] ?? tooBig())
+}
+
 /** The routes want the session in a header, which a plain link cannot send. */
 async function file(path: string): Promise<Blob> {
   const answer = await fetch(`/api/placard/${path}`, { headers: { Authorization: pb.authStore.token } })
@@ -311,6 +378,9 @@ export const api = {
   deleteAisle: (aisleId: string) => send<void>('DELETE', `aisles/${id(aisleId)}`),
   /** In an aisle, in a new one, or in the reserve with an empty ID. */
   place: (itemIds: string[], to: { aisleId: string } | { aisle: Omit<Aisle, 'id'> }) => send<{ aisleId: string }>('POST', 'items/place', { itemIds, ...to }),
+  stockProposal: () => send<StockProposal>('GET', 'aisles/proposal'),
+  /** All or nothing. It gives the IDs of the aisles created. */
+  stock: (aisles: ChosenAisle[]) => send<{ created: string[] }>('POST', 'aisles/stock', { aisles }),
   /** Forgets all that was sorted and arranged. The receipts stay. */
   reset: () => send<void>('POST', 'reset'),
   renameProduct: (productId: string, name: string) => send<void>('PATCH', `products/${id(productId)}`, { name }),
@@ -338,6 +408,8 @@ export const api = {
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
   rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
+  analyse,
+  load: (files: File[]) => sendFiles('uploads', files),
   scan: (withoutDmarc: boolean) => send<{ id: string }>('POST', 'scan', { withoutDmarc }),
   scans: () => send<Scan[]>('GET', 'scans'),
   scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),

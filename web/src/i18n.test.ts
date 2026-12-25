@@ -39,11 +39,20 @@ describe('texts', () => {
   })
   it('tells the source of a receipt', () => {
     expect(t.receipts.store({ retailer: 'carrefour', banner: 'market', store: '0001' })).toBe('Carrefour Market, magasin 0001')
-    expect(t.receipts.store({ retailer: 'u', banner: '', store: '0001' })).toBe('Magasins U, magasin 0001')
+    expect(t.receipts.store({ retailer: 'u', banner: '', store: '0001' })).toBe('Super U, magasin 0001')
     expect(t.receipts.source({ retailer: 'carrefour', banner: 'express', channel: 'forwarded' })).toBe('Carrefour Express. Transféré par le foyer.')
-    expect(t.receipts.source({ retailer: 'u', channel: 'shop_mail' })).toBe('Magasins U. Envoyé par l’enseigne.')
+    expect(t.receipts.source({ retailer: 'u', channel: 'shop_mail' })).toBe('Super U. Envoyé par l’enseigne.')
     expect(t.receipts.source({ retailer: '', channel: 'forwarded' })).toBe('Enseigne inconnue. Transféré par le foyer.')
-    expect(t.sort.seenAt(['carrefour', 'u'])).toBe('Carrefour et Magasins U')
+    expect(t.sort.seenAt(['carrefour', 'u'])).toBe('Carrefour et Super U')
+  })
+  it('shows the date of an invoice, never an hour it does not have', () => {
+    const at = { purchasedAt: '2026-10-12T10:00:00Z', banner: '' } as const
+    expect(t.receipts.at({ ...at, retailer: 'fourgon' })).toBe('12 octobre')
+    expect(t.receipts.at({ ...at, retailer: 'u' })).toBe('12 octobre à 12:00')
+    expect(t.receipts.one({ ...at, retailer: 'fourgon' })).toBe('Facture du 12 octobre 2026')
+    expect(t.receipts.one({ ...at, retailer: 'u' })).toBe('Ticket du 12 octobre 2026')
+    expect(t.receipts.store({ ...at, retailer: 'fourgon', store: '' })).toBe('Le Fourgon')
+    expect(t.receipts.source({ retailer: 'fourgon', channel: 'upload' })).toBe('Le Fourgon. Déposé dans l’application.')
   })
   it('does not name the identity provider on the sign-in button', () => {
     expect(t.login.signIn).not.toMatch(/google/i)
@@ -65,12 +74,15 @@ describe('texts', () => {
     const scan: Scan = {
       id: 'x', origin: 'app', status: 'done', startedAt: '2026-12-23T22:15:00Z', ms: 900, error: '',
       steps: [{ name: 'read', state: 'running', ms: 0 }],
-      found: 41, new: 40, read: 11, unreadable: 1, imported: 0, known: 0, removed: 0, reread: 0, stillInvalid: 0,
+      found: 41, new: 40, read: 11, unreadable: 1, imported: 0, known: 0, removed: 0, reread: 0, stillInvalid: 0, shops: [],
     }
     expect(t.scans.date(scan.startedAt)).toBe('23 décembre à 23:15')
     expect(t.scans.outcome({ ...scan, status: 'incomplete' })).toBe(', aucun nouveau ticket, 1 illisible')
     expect(t.scans.outcome({ ...scan, status: 'failed', unreadable: 0 })).toBe('')
     expect(t.scans.outcome({ ...scan, reread: 2, stillInvalid: 1 })).toBe(', aucun nouveau ticket, 2 relus, 1 illisible, 1 à revoir')
+    const upload: Scan = { ...scan, origin: 'upload', unreadable: 0, shops: [{ retailer: 'fourgon', banner: '' }] }
+    expect(t.scans.outcome({ ...upload, imported: 2 })).toBe(', 2 achats chargés (Le Fourgon)')
+    expect(t.scans.outcome({ ...upload, shops: [] })).toBe(', aucun nouvel achat')
     expect(t.scans.detail('read', scan)).toBe('12 sur 40')
     expect(t.scans.detail('read', { ...scan, reread: 2, stillInvalid: 1 })).toBe('12 sur 40, 2 tickets relus, 1 ticket n’a pas pu être relu')
     expect(t.scans.detail('search', scan)).toBe('41 tickets trouvés, 40 nouveaux')

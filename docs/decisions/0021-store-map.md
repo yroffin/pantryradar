@@ -1,6 +1,7 @@
 # ADR 0021: A map of the shop, with aisles of the household
 
-Status: accepted (2026-12-25). Amends ADR 0006, ADR 0014 and ADR 0015. Amended by ADR 0023 (spending).
+Status: accepted (2026-12-25). Amends ADR 0006, ADR 0014 and ADR 0015. Amended by ADR 0023 (spending)
+and ADR 0028 (reference layout).
 
 ## Context
 ADR 0014 announced a visual screen to move products between jars. The departments of the receipts do

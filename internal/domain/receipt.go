@@ -3,6 +3,9 @@
 package domain
 
 import (
+	"regexp"
+	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -14,6 +17,7 @@ type Retailer string
 const (
 	RetailerU         Retailer = "u"
 	RetailerCarrefour Retailer = "carrefour"
+	RetailerFourgon   Retailer = "fourgon"
 )
 
 // Banner is the kind of shop of a retailer, "" when there is none. It is shown, no rule uses it.
@@ -36,6 +40,22 @@ func (r Retailer) MayCut(label string) bool {
 	return width > 0 && utf8.RuneCountInString(label) >= width
 }
 
+// lastBrackets is what ends a label of Le Fourgon: "Penne [350g] [Le Fourgon]".
+var lastBrackets = regexp.MustCompile(`^(.*\S)\s*\[([^\[\]]*)\]$`)
+
+// WithoutBrand gives a label without the brand that Le Fourgon prints last. The labels of the other shops
+// do not change, nor does a label that ends with its size.
+func WithoutBrand(label string, retailers []Retailer) string {
+	if !slices.Contains(retailers, RetailerFourgon) {
+		return label
+	}
+	m := lastBrackets.FindStringSubmatch(strings.TrimSpace(label))
+	if m == nil || ContentOf(m[2]) != (Content{}) {
+		return label
+	}
+	return m[1]
+}
+
 // Channel is the way a receipt came, "" when it is not known.
 type Channel string
 
@@ -45,6 +65,8 @@ const (
 	ChannelShopMail Channel = "shop_mail"
 	// ChannelForwarded is a mail of the household.
 	ChannelForwarded Channel = "forwarded"
+	// ChannelUpload is a file given in the app.
+	ChannelUpload Channel = "upload"
 )
 
 // Receipt is one till receipt: what was really paid for.
@@ -179,7 +201,9 @@ type MailImport struct {
 	Error         string
 	ReceiptNumber string
 	// Retailer is "" when the format of the receipt was not recognised.
-	Retailer      Retailer
+	Retailer Retailer
+	// Banner is "" when there is none, or when the reading failed before it.
+	Banner        Banner
 	Channel       Channel
 	ReaderVersion int
 	At            time.Time

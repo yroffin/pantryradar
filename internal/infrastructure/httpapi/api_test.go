@@ -19,6 +19,7 @@ import (
 	"github.com/yroffin/placard/internal/application"
 	"github.com/yroffin/placard/internal/domain"
 	"github.com/yroffin/placard/internal/infrastructure/clock"
+	"github.com/yroffin/placard/internal/infrastructure/needs"
 	store "github.com/yroffin/placard/internal/infrastructure/pocketbase"
 	"github.com/yroffin/placard/internal/infrastructure/receiptmail"
 	"github.com/yroffin/placard/internal/infrastructure/settings"
@@ -118,14 +119,22 @@ func build(app core.App, box domain.Mailbox) API {
 	aisles := store.Aisles{App: app}
 	sorting := application.NewSorting(purchases, items, signals, list, settle, domain.Needs{})
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
+	collect := application.NewCollect(box, importer, store.Scans{App: app}, now)
+	layout, err := needs.Layout()
+	if err != nil {
+		panic(err)
+	}
+	pantry := application.NewPantry(purchases, items, aisles, signals, list, now)
 	return API{
-		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
+		Pantry:    pantry,
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
 		Sorting:   sorting,
 		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
+		Stocking:  application.NewStocking(pantry, sorting, aisles, layout),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
-		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
+		Collect:   collect,
+		Upload:    application.NewUpload(collect, labels),
 		Archive:   application.NewArchive(receipts, imports),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items, Products: products, Imports: imports, Users: store.UsersCollection,
@@ -140,8 +149,8 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
-		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"PATCH", "products/x"}, {"POST", "reset"}, {"POST", "products/x/move"},
-		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
+		{"GET", "aisles"}, {"POST", "aisles"}, {"GET", "aisles/proposal"}, {"POST", "aisles/stock"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"PATCH", "products/x"}, {"POST", "reset"}, {"POST", "products/x/move"},
+		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"}, {"POST", "uploads"}, {"POST", "uploads/analyse"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
@@ -163,7 +172,7 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
-	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`)
+	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`, `"forwardTo":""`)
 }
 
 func TestThePantryNamesTheProducts(t *testing.T) {
@@ -375,6 +384,22 @@ func TestTheMapOverHTTP(t *testing.T) {
 			tb.Fatal(err)
 		}
 	}
+	withBread := func(tb testing.TB, app core.App) {
+		prepare(tb, app)
+		bread := core.NewRecord(mustCollection(tb, app, "item"))
+		bread.Id = "bread0000000001"
+		bread.Set("name", "pain")
+		bread.Set("kind", "cyclic")
+		aisles, err := (store.Aisles{App: app}).List(tb.Context())
+		if err != nil {
+			tb.Fatal(err)
+		}
+		bread.Set("aisle", aisles[0].ID)
+		if err := app.Save(bread); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	runPrepared(t, withBread, nil, `{"aisles":[{"name":"four","itemIds":["bread0000000001"]}]}`, ann, "POST", "/api/placard/aisles/stock", 409, `"moved":"pain"`)
 	play := func(method, url, body string, status int, content ...string) {
 		t.Helper()
 		runPrepared(t, prepare, nil, body, ann, method, "/api/placard/"+url, status, content...)
@@ -385,6 +410,10 @@ func TestTheMapOverHTTP(t *testing.T) {
 	play("POST", "aisles", `{"name":"CREMERIE"}`, 409, `"taken":"crémerie"`)
 	play("PATCH", "aisles/x", `{"name":"eaux"}`, 404, `"status":404`)
 	play("DELETE", "aisles/x", "", 404, `"status":404`)
+	play("GET", "aisles/proposal", "", 200, `"aisles":[]`, `"unknown":[{"itemId":"honey0000000001","name":"miel"`)
+	play("POST", "aisles/stock", `{"aisles":[{"name":"Épicerie","column":2,"itemIds":["honey0000000001"]}]}`, 200, `"created":["`)
+	play("POST", "aisles/stock", `{"aisles":[{"name":"CREMERIE","itemIds":["honey0000000001"]}]}`, 409, `"taken":"crémerie"`)
+	play("POST", "aisles/stock", `{"aisles":[]}`, 400, `"status":400`)
 	play("POST", "items/place", `{"itemIds":[]}`, 400, `"status":400`)
 	play("POST", "items/place", `{"itemIds":["x"],"aisle":{"name":"eaux"}}`, 404, `"status":404`)
 	play("PATCH", "products/butter000000001", `{"name":"Beurre doux 250g"}`, 204)

@@ -3,19 +3,24 @@ import '@xyflow/react/dist/base.css'
 import { memo, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { department, t } from '../i18n'
 import { dropAt, familyRow, familySize, farDrop, freeColumn, inner, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Bay, type Block, type Piece, type Plan, type Rect, type Target } from '../screens/plan'
+import type { Coming } from '../screens/stocking'
 import { colourOf } from './Jar'
 import { Levelled } from './Level'
 import { Pack } from './Pack'
 
 // The only module that knows React Flow (ADR 0021). What a drop means is decided in plan.ts.
 
-type BlockNode = Node<{ block: Block }, 'block'>
-type BayNode = Node<{ bay: Bay }, 'bay'>
+/** In a proposal: what comes in, and what does not change. */
+type Mark = 'new' | 'same' | undefined
+type BlockNode = Node<{ block: Block; mark: Mark }, 'block'>
+type BayNode = Node<{ bay: Bay; mark: Mark }, 'bay'>
 type LidNode = Node<{ name: string; colour: string; faded: boolean }, 'lid'>
 type MapNode = BlockNode | BayNode | LidNode
 
 export interface StoreMapProps {
   plan: Plan
+  /** A proposal is shown: what comes in stands out. */
+  coming?: Coming | undefined
   /** A new value puts every piece back at its place. */
   version: number
   movable: boolean
@@ -33,20 +38,22 @@ const pieceOf = (id: string): Piece => {
   return { kind: id.slice(0, at) as Piece['kind'], id: id.slice(at + 1) }
 }
 
-function nodesOf(plan: Plan): MapNode[] {
+function nodesOf(plan: Plan, coming?: Coming): MapNode[] {
   return plan.blocks.flatMap((block): MapNode[] => {
     const id = nodeId({ kind: block.kind, id: block.id })
     const { x, y, width, height } = block
+    const mark: Mark = !coming ? undefined : coming.created.has(block.id) ? 'new' : coming.receiving.has(block.id) ? undefined : 'same'
     return [
-      { id, type: 'block', position: { x, y }, width, height, data: { block } },
+      { id, type: 'block', position: { x, y }, width, height, data: { block, mark } },
       ...block.bays.flatMap((bay): MapNode[] => {
         const bayId = nodeId({ kind: 'family', id: bay.shelf.item.id })
         const { name } = bay.shelf.item
+        const same = coming !== undefined && !coming.families.has(bay.shelf.item.id)
         return [
-          { id: bayId, type: 'bay', parentId: id, position: { x: bay.x, y: bay.y }, width: bay.width, height: bay.height, data: { bay } },
+          { id: bayId, type: 'bay', parentId: id, position: { x: bay.x, y: bay.y }, width: bay.width, height: bay.height, data: { bay, mark: !coming ? undefined : same ? 'same' : 'new' } },
           ...bay.lids.map((lid): LidNode => ({
             id: nodeId({ kind: 'product', id: lid.product.id }), type: 'lid', parentId: bayId, position: { x: lid.x, y: lid.y }, ...tile, style: { pointerEvents: 'none' },
-            data: { name: lid.product.name, colour: colourOf(name) ?? '', faded: bay.shelf.status === 'forgotten' },
+            data: { name: lid.product.name, colour: colourOf(name) ?? '', faded: same || bay.shelf.status === 'forgotten' },
           })),
         ]
       }),
@@ -60,7 +67,7 @@ const levelOf = (zoom: number) => (zoom < 0.5 ? 'far' : zoom < 0.85 ? 'middle' :
 /** The size of all that is under the names of the aisles: families, products, counts. Larger when less close, to be read. */
 const small = { far: 15, middle: 15, near: 12 }
 
-const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNode>) {
+const BlockView = memo(function BlockView({ data: { block, mark } }: NodeProps<BlockNode>) {
   const aisle = block.kind === 'aisle'
   const name = department(aisle ? block.aisle.name : block.department)
   const width = block.width - 2 * inner
@@ -73,13 +80,13 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
     height: title,
   } as CSSProperties
   return (
-    <div title={name} className={`relative size-full rounded-2xl bg-surface ring-2 ring-border group-data-[level=far]/map:ring-5 ${aisle ? 'shadow-card' : ''}`}>
+    <div title={name} className={`relative size-full rounded-2xl bg-surface ${mark === 'new' ? 'outline-3 outline-dashed outline-primary group-data-[level=far]/map:outline-8' : 'ring-2 ring-border group-data-[level=far]/map:ring-5'} ${mark === 'same' ? 'opacity-50' : ''} ${aisle ? 'shadow-card' : ''}`}>
       {aisle && <span className="absolute top-4 left-0 h-7 w-1.5 rounded-r-full bg-primary group-data-[level=far]/map:hidden" />}
       <div style={sizes} className="flex items-center gap-3 px-3.5 group-data-[level=far]/map:h-(--title)! group-data-[level=far]/map:justify-center group-data-[level=far]/map:text-center">
         <span className={`min-w-0 text-[length:var(--near)] leading-[1.1] font-bold group-data-[level=far]/map:text-[length:min(var(--far),var(--wide))] ${aisle ? '' : 'text-text-muted'}`}>
           {aisle ? <Levelled level="aisle" size="1em" unsaid className="text-left">{name}</Levelled> : name}
         </span>
-        {aisle && <span className="ml-auto shrink-0 text-(length:--small) text-text-muted group-data-[level=far]/map:hidden">{t.plan.count(block.bays.length)}</span>}
+        {aisle && <span className="ml-auto shrink-0 text-(length:--small) text-text-muted group-data-[level=far]/map:hidden">{mark === 'new' && `${t.stock.fresh}, `}{t.plan.count(block.bays.length)}</span>}
       </div>
       {block.boards.map((y) => (
         <span key={y} style={{ top: y, left: inner, right: inner }} className={`absolute h-1 translate-y-(--drop) rounded-full ${aisle ? 'bg-primary/50' : 'bg-border'}`} />
@@ -88,15 +95,15 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
   )
 })
 
-const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
+const BayView = memo(function BayView({ data: { bay, mark } }: NodeProps<BayNode>) {
   const { name } = bay.shelf.item
   const sizes = { '--fit': `${familySize(name, bay.width - 8, small.middle)}px` } as CSSProperties
   // On each of its shelves, when it has several.
   const rows = [...new Set([0, ...bay.lids.map((lid) => lid.y)])]
   return (
-    <div title={name} style={sizes} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
+    <div title={name} style={sizes} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${mark === 'same' || bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
       {/* From afar, it goes down with the products, clear of the name of the aisle. */}
-      <span className="absolute inset-x-0 top-(--drop) bottom-0 rounded-xl border-2 border-dashed border-text-muted/50 group-data-[level=far]/map:border-4" />
+      <span className={`absolute inset-x-0 top-(--drop) bottom-0 rounded-xl border-2 border-dashed ${mark === 'new' ? 'border-primary' : 'border-text-muted/50'} group-data-[level=far]/map:border-4`} />
       {rows.map((y) => (
         <span key={y} style={{ top: y + packRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center text-[length:min(var(--small),var(--fit))] leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:leading-none">
           <Levelled level="family" size="1em" unsaid textClass="line-clamp-2">{name}</Levelled>
@@ -123,12 +130,12 @@ const nodeTypes = { block: BlockView, bay: BayView, lid: LidView }
 const placed = ({ x, y, width, height }: Rect) => ({ transform: `translate(${x}px, ${y}px)`, width, height })
 const around = ({ x, y, width, height }: Rect, by: number): Rect => ({ x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by })
 
-function Drawing({ plan, version, movable, selected, look, onSelect, onDrop }: StoreMapProps) {
+function Drawing({ plan, coming, version, movable, selected, look, onSelect, onDrop }: StoreMapProps) {
   const flow = useReactFlow<MapNode>()
   const level = useViewportStore((s) => levelOf(s.transform[2]))
   // Names seen from afar keep their size on screen, by steps: not a drawing per turn of the wheel.
   const farSize = useViewportStore((s) => Math.min(Math.round(14 / Math.max(s.transform[2], 0.05) / 4) * 4, 96))
-  const drawn = useMemo(() => nodesOf(plan), [plan])
+  const drawn = useMemo(() => nodesOf(plan, coming), [plan, coming])
   const [nodes, setNodes, onNodesChange] = useNodesState(drawn)
   const [aim, setAim] = useState<{ piece: Piece; target: Target | undefined } | null>(null)
 

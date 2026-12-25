@@ -1,13 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
 import { useScans } from '../api/scans'
 import { dayWithYear, department, money, t } from '../i18n'
 import { Levelled } from '../ui/Level'
 import { BackLink, Button, ButtonLink, Column, Columns, columnsClass, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
+import { shopKey, shops } from '../ui/Shop'
 import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
 import { byReason, detailsOf } from './unread'
 
@@ -25,11 +26,16 @@ export function Receipts() {
   const imports = useQuery({ queryKey: ['imports'], queryFn: api.imports })
   const [chosen, setChosen] = useState('')
   const [words, setWords] = useSearchWords()
+  const [params] = useSearchParams()
   if (receipts.isPending || imports.isPending) return <Loading />
   if (receipts.isError || imports.isError) {
     return <Screen wide><BackLink to="/administration" /><Failure retry={() => { void receipts.refetch(); void imports.refetch() }} /></Screen>
   }
-  const all = receipts.data
+  // Only one shop, when Administration leads here for it.
+  const shop = shops.find((s) => shopKey(s) === params.get('enseigne'))
+  const ofShop = (from: { retailer: Receipt['retailer']; banner: Receipt['banner'] }) => !shop || shopKey(from) === shopKey(shop)
+  const all = receipts.data.filter(ofShop)
+  const failed = imports.data.failed.filter(ofShop)
   const oldest = all.at(-1)
   const counting = all.filter((r) => !r.invalidated)
   const departments = spending(all)
@@ -41,12 +47,13 @@ export function Receipts() {
         <>
           <div className="contents lg:flex lg:items-end lg:justify-between lg:gap-12">
             <div className="flex flex-col gap-3">
+              {shop && <p className="font-semibold">{t.receipts.shop(shop)}</p>}
               <h1>{t.receipts.title(all.length, counting.reduce((sum, r) => sum + r.totalCents, 0))}</h1>
               <p className="text-text-muted">
                 {t.receipts.since(oldest.purchasedAt)} {t.receipts.setAside(all.length - counting.length)}
               </p>
             </div>
-            <SearchField words={words} onChange={setWords} />
+            {shop ? <ButtonLink tone="plain" to="/administration/tickets" className="self-start">{t.receipts.everyShop}</ButtonLink> : <SearchField words={words} onChange={setWords} />}
           </div>
           {searchable(words) ? <FoundPurchases words={words} /> : (
             <>
@@ -89,18 +96,19 @@ export function Receipts() {
                   ))}
                 </ul>
               </section>
-              <RereadAll />
+              {!shop && <RereadAll />}
             </>
           )}
         </>
       ) : (
         <div className="flex flex-col items-start gap-4">
+          {shop && <p className="font-semibold">{t.receipts.shop(shop)}</p>}
           <h1>{t.receipts.empty}</h1>
-          <p>{t.receipts.emptyText}</p>
+          {!shop && <p>{t.receipts.emptyText}</p>}
           <ButtonLink to="/administration">{t.receipts.collect}</ButtonLink>
         </div>
       )}
-      {imports.data.failed.length > 0 && !searchable(words) && <Unreadable mails={imports.data.failed} />}
+      {failed.length > 0 && !searchable(words) && <Unreadable mails={failed} />}
     </Screen>
   )
 }
@@ -224,7 +232,7 @@ export function ReceiptPage() {
       <BackLink to="/administration/tickets" />
       <Columns>
         <Column>
-          <h1>{t.receipts.one(r.purchasedAt)}</h1>
+          <h1>{t.receipts.one(r)}</h1>
           {r.invalidated && (
             <div className="flex flex-col gap-1">
               <p className="font-semibold text-alert">{t.receipts.waiting}</p>
@@ -259,8 +267,9 @@ export function ReceiptPage() {
             <p>{t.receipts.number} <span className="font-mono text-sm break-all">{r.number}</span></p>
             <p>{t.receipts.source(r)}</p>
             {r.readAt && <p>{t.receipts.readOn(r.readAt, r.readerVersion)}</p>}
-            <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>
-            {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : <p>{t.receipts.noMail}</p>}
+            {/* A file given in the app has no mail. */}
+            {(r.channel !== 'upload' || r.mails.length > 0) && <h3 className="mt-2 font-semibold">{t.receipts.mails}</h3>}
+            {r.mails.length > 0 ? r.mails.map((m) => <Mail key={m.id} mail={m} />) : r.channel !== 'upload' && <p>{t.receipts.noMail}</p>}
           </section>
           <Invalidate key={String(r.invalidated && !r.problem)} receipt={r} />
         </Column>
@@ -286,7 +295,7 @@ function Paper({ receipt: r }: { receipt: ReceiptDetail }) {
       <div className="flex flex-col gap-4 bg-surface px-5 pt-6 pb-9 paper">
         <header className="text-center">
           <p className="font-semibold">{t.receipts.store(r)}</p>
-          <p className="text-text-muted">{t.scans.date(r.purchasedAt)}</p>
+          <p className="text-text-muted">{t.receipts.at(r)}</p>
         </header>
         {sections(r.lines).map((s, i) => (
           <section key={i} className="border-t-2 border-dashed border-border pt-3">

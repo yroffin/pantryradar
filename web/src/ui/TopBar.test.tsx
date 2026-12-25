@@ -14,7 +14,7 @@ function render(screen: ReactNode, path: string, data: Record<string, unknown>) 
   return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{screen}</MemoryRouter></QueryClientProvider>)
 }
 const signedIn = (path = '/', me?: Pick<Me, 'name' | 'email'>) =>
-  render(<SignedInBar />, path, me ? { me: { ...me, canScan: false, scanMaxDays: 0, acceptWithoutDmarc: false } } : {})
+  render(<SignedInBar />, path, me ? { me: { ...me, canScan: false, forwardTo: '', scanMaxDays: 0, acceptWithoutDmarc: false } } : {})
 /** The menu is there twice, one hidden by the width of the window: in the bar, then in the panel. */
 const menus = (html: string) => html.match(/<nav.*?<\/nav>/g) ?? []
 const links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
@@ -29,7 +29,7 @@ describe('the menu', () => {
     expect(menus(html).map(links)).toEqual([all, all])
   })
   it('names the two entries of Administration', () => {
-    for (const menu of menus(signedIn())) expect(menu).toMatch(/Administration.*>Chercher les tickets<.*>Tous les tickets</)
+    for (const menu of menus(signedIn())) expect(menu).toMatch(/Administration.*>Sources de données<.*>Tous les tickets</)
   })
   it('folds Administration in the bar, and the whole menu on a phone', () => {
     const html = signedIn()
@@ -47,6 +47,7 @@ describe('the menu', () => {
     ['/guide', '/guide'],
     ['/administration', '/administration'],
     ['/administration/collectes/s1', '/administration'],
+    ['/administration/fichiers', '/administration'],
     ['/administration/tickets', '/administration/tickets'],
     ['/administration/tickets/r-1', '/administration/tickets'],
   ])('on %s, marks %s only', (path, entry) => {

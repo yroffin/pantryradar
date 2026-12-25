@@ -42,6 +42,34 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	if err != nil {
 		return nil, err
 	}
+	uses := labelUses(h)
+	catalog := u.catalog(h, items, uses)
+	out := []Unsorted{}
+	for _, use := range uses {
+		if _, done := h.labels[use.Label]; !done {
+			slices.Sort(use.Retailers)
+			mayBeCut := slices.ContainsFunc(use.Retailers, func(r domain.Retailer) bool { return r.MayCut(use.Label) })
+			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(domain.WithoutBrand(use.Label, use.Retailers), use.Department, mayBeCut)})
+		}
+	}
+	slices.SortFunc(out, func(a, b Unsorted) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
+	})
+	// The department may give two needs to one new product, sold by two shops: a batch gives it one family.
+	families := map[string]domain.Suggestion{}
+	for i, l := range out {
+		product := domain.Fold(l.Product)
+		if first, twin := families[product]; twin {
+			out[i].Family, out[i].FamilyToCheck = first.Family, first.FamilyToCheck
+		} else if l.Product != "" && l.Family != "" {
+			families[product] = l.Suggestion
+		}
+	}
+	return out, nil
+}
+
+// labelUses gathers the lines of the receipts by label.
+func labelUses(h *history) map[string]*domain.LabelUse {
 	uses := map[string]*domain.LabelUse{}
 	for _, r := range h.receipts {
 		for _, l := range r.Lines {
@@ -57,37 +85,37 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 			}
 		}
 	}
+	return uses
+}
+
+// catalog is what the household has named so far.
+func (u *Sorting) catalog(h *history, items []domain.Item, uses map[string]*domain.LabelUse) domain.Catalog {
 	var sorted []domain.SortedLabel
 	for _, label := range slices.Sorted(maps.Keys(h.labels)) {
 		if id := h.labels[label]; id != "" {
-			department := ""
+			department, text := "", label
 			if use, ok := uses[label]; ok {
-				department = use.Department
+				department, text = use.Department, domain.WithoutBrand(label, use.Retailers)
 			}
-			sorted = append(sorted, domain.SortedLabel{Label: label, Department: department, ProductID: id})
+			sorted = append(sorted, domain.SortedLabel{Label: text, Department: department, ProductID: id})
 		}
 	}
-	catalog := domain.NewCatalog(h.products, items, sorted, u.needs)
-	out := []Unsorted{}
-	for _, use := range uses {
-		if _, done := h.labels[use.Label]; !done {
-			slices.Sort(use.Retailers)
-			mayBeCut := slices.ContainsFunc(use.Retailers, func(r domain.Retailer) bool { return r.MayCut(use.Label) })
-			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(use.Label, use.Department, mayBeCut)})
-		}
+	return domain.NewCatalog(h.products, items, sorted, u.needs)
+}
+
+// familyNeeds gives the need of each family, by its ID, "" when it is not known.
+func (u *Sorting) familyNeeds(ctx context.Context) (map[string]string, error) {
+	h, err := u.purchases.load(ctx)
+	if err != nil {
+		return nil, err
 	}
-	slices.SortFunc(out, func(a, b Unsorted) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
-	})
-	// The department may give two needs to one new product, sold by two shops: a batch gives it one family.
-	families := map[string]domain.Suggestion{}
-	for i, l := range out {
-		product := domain.Fold(l.Product)
-		if first, twin := families[product]; twin {
-			out[i].Family, out[i].FamilyToCheck = first.Family, first.FamilyToCheck
-		} else if l.Product != "" && l.Family != "" {
-			families[product] = l.Suggestion
-		}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catalog, out := u.catalog(h, items, labelUses(h)), map[string]string{}
+	for _, i := range items {
+		out[i.ID] = catalog.NeedOf(i)
 	}
 	return out, nil
 }

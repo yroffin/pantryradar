@@ -51,9 +51,24 @@ describe('the guide', () => {
   })
   it('draws Administration: every step of a collection, the strips and a receipt read again', () => {
     const part = html.slice(html.indexOf('<section id="administration"'))
+    for (const text of [...Object.values(t.guide.admin.ways), ...Object.values(t.uploads.ways)]) expect(part).toContain(text)
     for (const text of [...Object.values(t.scans.steps), ...Object.values(t.guide.admin.steps), ...Object.values(t.guide.admin.invalidate)]) expect(part).toContain(text)
     expect(part).toContain('hatched')
     expect(part).toContain(t.guide.admin.resetText)
+  })
+  it('tells the upload in two steps, between the collection and the strips', () => {
+    const { uploadTitle, uploadTexts, upload, collectTitle, railTitle } = t.guide.admin
+    const at = [collectTitle, uploadTitle, ...uploadTexts, railTitle].map((text) => html.lastIndexOf(text))
+    expect(at).not.toContain(-1)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    for (const { name, state } of upload.files) expect(html).toMatch(new RegExp(`>${name}<.*>${t.uploads.states[state]}<`))
+    expect(uploadTexts.join(' ')).toMatch(/Rien n’est chargé avant.*aucune trace.*On ne corrige rien.*TTC/)
+  })
+  it('names the ways in that are true: receipts and invoices, by mail or by file', () => {
+    expect(t.guide.intro).toContain('factures')
+    expect(t.guide.sort.steps[0]).toMatch(/mail.*fichiers/)
+    expect(t.guide.admin.ways.upload).toMatch(/Le Fourgon.*Super U.*Carrefour/)
+    expect(t.uploads.formats).toMatch(/Le Fourgon.*Super U.*Carrefour/)
   })
   it('leads to a part, then to its screen', () => {
     const links = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1])

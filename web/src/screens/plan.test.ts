@@ -60,6 +60,22 @@ describe('the map', () => {
     expect(crates(1).height).toBeLessThan(crates(4).height)
     expect(crates(0).width).toBe(0)
   })
+  it('gives the reserve the shape of the screen, to show everything as large as possible', () => {
+    const many = Array.from({ length: 120 }, (_, i) => family(`f${i}`, 1 + (i % 4), { department: i % 3 ? `D${i % 40}` : '' }))
+    const on = (ratio: number) => {
+      const whole = wholeOf(drawPlan([], many, false, ratio))
+      return { shape: whole.width / whole.height, scale: Math.min(ratio / whole.width, 1 / whole.height) }
+    }
+    expect(on(2.5).shape).toBeGreaterThan(on(1).shape)
+    // Most of the width of a computer is used.
+    for (const ratio of [1.5, 2, 2.5]) expect(on(ratio).shape / ratio).toBeGreaterThan(0.8)
+    // What needs little room does not spread.
+    const few = [family('eau', 1), family('sel', 1, { department: 'SEL' })]
+    expect(drawPlan([], few, false, 3).reserve).toEqual(drawPlan([], few).reserve)
+    // The aisles stay where the household put them.
+    const shop = (ratio: number) => drawPlan([aisle('a'), aisle('b', 1)], many, false, ratio).blocks.filter((b) => b.kind === 'aisle')
+    expect(shop(2.5)).toEqual(shop(1))
+  })
   it('writes a name in full, smaller when it is long', () => {
     expect(nameSize('Frais', 500, 100, 96)).toBeGreaterThan(nameSize('Produits laitiers et dérivés', 500, 100, 96))
     // The longest word is never cut.

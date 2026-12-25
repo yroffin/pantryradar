@@ -15,16 +15,17 @@ import (
 
 	"github.com/yroffin/placard/internal/domain"
 	"github.com/yroffin/placard/internal/infrastructure/carrefour"
+	"github.com/yroffin/placard/internal/infrastructure/fourgon"
 	"github.com/yroffin/placard/internal/infrastructure/uticket"
 )
 
 const (
-	// ShopSender is the address of the receipts of Magasins U.
+	// ShopSender is the address of the receipts of Super U.
 	ShopSender = "ticket-caisse@eticket.cooperative-u.fr"
-	// version 5 tells the verdicts of Gmail, and the subject and date of a mail.
-	version = 5
+	// version 6 reads the invoices of Le Fourgon, and tells the banner of a receipt it cannot read.
+	version = 6
 	maxPDF  = 5 << 20
-	// shopFile begins the name of the receipt in the mails of Magasins U. The card slip
+	// shopFile begins the name of the receipt in the mails of Super U. The card slip
 	// ("Ticket de CB_*.pdf") is left aside on purpose: it holds payment data.
 	shopFile = "Ticket de caisse"
 )
@@ -36,16 +37,19 @@ var (
 	errStranger = errors.New("the sender is neither a known shop nor someone of the household")
 )
 
-// shop knows the receipts of a retailer.
+// shop knows the receipts of a retailer: it is a format of the files given in the app.
 type shop struct {
 	retailer   domain.Retailer
 	recognises func(text string) bool
 	parse      func(text string, loc *time.Location) (domain.Receipt, error)
+	// byMail tells that its receipts are also taken from mails.
+	byMail bool
 }
 
 var shops = []shop{
-	{domain.RetailerU, uticket.Recognises, uticket.Parse},
-	{domain.RetailerCarrefour, carrefour.Recognises, carrefour.Parse},
+	{domain.RetailerU, uticket.Recognises, uticket.Parse, true},
+	{domain.RetailerCarrefour, carrefour.Recognises, carrefour.Parse, true},
+	{domain.RetailerFourgon, fourgon.Recognises, fourgon.Parse, false},
 }
 
 // shopOf returns the only shop that recognises a text.
@@ -62,10 +66,19 @@ func shopOf(text string) (shop, bool) {
 	return found[0], true
 }
 
+// mailShopOf leaves out the shops whose receipts do not come by mail.
+func mailShopOf(text string) (shop, bool) {
+	s, known := shopOf(text)
+	if !known || !s.byMail {
+		return shop{}, false
+	}
+	return s, true
+}
+
 func (s shop) read(text string, loc *time.Location) (domain.Receipt, error) {
 	receipt, err := s.parse(text, loc)
 	if err != nil {
-		receipt = domain.Receipt{}
+		receipt = domain.Receipt{Banner: receipt.Banner}
 	}
 	receipt.Retailer = s.retailer
 	return receipt, err
@@ -135,7 +148,7 @@ func sentAt(h mail.Header) time.Time {
 	return date
 }
 
-// readShopMail reads a mail of Magasins U, which holds a receipt of this shop only.
+// readShopMail reads a mail of Super U, which holds a receipt of this shop only.
 func (r Reader) readShopMail(ctx context.Context, m domain.Mail, msg *mail.Message) (domain.Receipt, domain.Sources, error) {
 	named := func(name string, _ []byte) bool { return strings.HasPrefix(name, shopFile) }
 	sources := domain.Sources{Mail: stored(m.Raw, named)}
@@ -156,9 +169,9 @@ func (r Reader) readShopMail(ctx context.Context, m domain.Mail, msg *mail.Messa
 		if sources.Text, err = pdfText(ctx, sources.PDF); err != nil {
 			return domain.Receipt{}, sources, err
 		}
-		s, known := shopOf(sources.Text)
+		s, known := mailShopOf(sources.Text)
 		if known && s.retailer != domain.RetailerU {
-			return domain.Receipt{Retailer: s.retailer}, sources, errors.New("this mail of Magasins U holds the receipt of another shop")
+			return domain.Receipt{Retailer: s.retailer}, sources, errors.New("this mail of Super U holds the receipt of another shop")
 		}
 		if !known { // the parser tells why
 			if _, err := uticket.Parse(sources.Text, r.Location); err != nil {
@@ -198,7 +211,7 @@ func (r Reader) readForwarded(ctx context.Context, m domain.Mail, msg *mail.Mess
 		return domain.Receipt{}, sources, errNoPDF
 	}
 	if len(pdfs) == 1 {
-		receipt, read, err := r.ReadPDF(ctx, pdfs[0])
+		receipt, read, err := r.readPDF(ctx, pdfs[0], mailShopOf)
 		read.Mail = stored(m.Raw, only(pdfs[0]))
 		return receipt, read, err
 	}
@@ -212,7 +225,7 @@ func (r Reader) readForwarded(ctx context.Context, m domain.Mail, msg *mail.Mess
 		if err != nil {
 			continue
 		}
-		if _, known := shopOf(text); known {
+		if _, known := mailShopOf(text); known {
 			receipts = append(receipts, domain.Sources{PDF: pdf, Text: text})
 		}
 	}
@@ -231,13 +244,17 @@ func (r Reader) readForwarded(ctx context.Context, m domain.Mail, msg *mail.Mess
 
 // ReadPDF reads the receipt itself, whatever its shop.
 func (r Reader) ReadPDF(ctx context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {
+	return r.readPDF(ctx, pdf, shopOf)
+}
+
+func (r Reader) readPDF(ctx context.Context, pdf []byte, find func(string) (shop, bool)) (domain.Receipt, domain.Sources, error) {
 	sources := domain.Sources{PDF: pdf}
 	text, err := pdfText(ctx, pdf)
 	if err != nil {
 		return domain.Receipt{}, sources, err
 	}
 	sources.Text = text
-	s, known := shopOf(text)
+	s, known := find(text)
 	if !known {
 		return domain.Receipt{}, sources, errUnknown
 	}
