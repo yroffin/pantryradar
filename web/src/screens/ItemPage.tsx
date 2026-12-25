@@ -6,13 +6,14 @@ import { t } from '../i18n'
 import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
 import { HistoryChart } from '../ui/HistoryChart'
 import { Jar } from '../ui/Jar'
-import { BackLink, Button, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, Column, Columns, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { chip, ProductChoice } from '../ui/ProductChoice'
 import { priceText, productShown, productToOrder } from './products'
 
 export function ItemPage() {
   const { id = '' } = useParams()
   const insight = useQuery({ queryKey: ['insight', id], queryFn: () => api.insight(id) })
+  const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
   const [chosen, setChosen] = useState('')
   const signal = useMutation({
     mutationFn: async ({ kind, product }: { kind: Signal; product?: string | undefined }) => {
@@ -21,34 +22,40 @@ export function ItemPage() {
     },
   })
   if (insight.isPending) return <Loading />
-  if (insight.isError) return <Screen><BackLink to="/habitudes" /><Failure retry={() => void insight.refetch()} /></Screen>
+  if (insight.isError) return <Screen wide><BackLink to="/habitudes" previous /><Failure retry={() => void insight.refetch()} /></Screen>
   const { shelf, trend, products, listed } = insight.data
+  const jar = pantry.data?.find((s) => s.item.id === id)
   const toOrder = productToOrder(products, listed, chosen)
   return (
-    <Screen>
-      <BackLink to="/" />
-      <div className="flex items-end gap-5">
-        <Jar shelf={shelf} size={92} />
-        <div className="flex flex-col gap-2 pb-1">
-          <h1>{shelf.item.name}</h1>
-          <p className="text-slate">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
-        </div>
-      </div>
-      {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
-      {toOrder && (
-        <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
-          <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
-        </ProductChoice>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
-        <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
-      </div>
-      <p role="status" className="-mt-3 text-slate empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
-      <Problem show={signal.isError} />
-      <History products={products} />
-      <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
-      {products.length > 0 && <Products products={products} />}
+    <Screen wide>
+      <BackLink to="/habitudes" previous />
+      <Columns>
+        <Column>
+          <div className="flex items-end gap-5">
+            <Jar shelf={shelf} size={92} />
+            <div className="flex flex-col gap-2 pb-1">
+              <p className="text-sm font-semibold text-text-muted">{t.item.level(jar && (jar.aisle || jar.department))}</p>
+              <h1>{shelf.item.name}</h1>
+              <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
+            </div>
+          </div>
+          {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
+          {toOrder && (
+            <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
+              <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
+            </ProductChoice>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Button disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'ran_out', product: toOrder })}>{t.item.ranOut}</Button>
+            <Button tone="plain" disabled={signal.isPending} onClick={() => signal.mutate({ kind: 'bought_elsewhere' })}>{t.item.elsewhere}</Button>
+          </div>
+          <p role="status" className="-mt-3 text-text-muted empty:hidden">{signal.isSuccess ? t.item.saved : ''}</p>
+          <Problem show={signal.isError} />
+          <Edit key={JSON.stringify(shelf.item)} item={shelf.item} />
+          {products.length > 0 && <Products products={products} />}
+        </Column>
+        <Column><History products={products} /></Column>
+      </Columns>
     </Screen>
   )
 }
@@ -65,7 +72,10 @@ function History({ products }: { products: ProductInsight[] }) {
           <legend className="mb-2 text-lg font-semibold">{t.item.productShown}</legend>
         </ProductChoice>
       ) : (
-        <p className="text-slate">{shown.name}</p>
+        <div>
+          <h2>{t.item.productShown}</h2>
+          <p className="text-text-muted">{shown.name}</p>
+        </div>
       )}
       {/* Keyed: the day selected on a chart belongs to one product. */}
       <Purchases key={`purchases ${shown.id}`} product={shown} />
@@ -117,15 +127,16 @@ function Products({ products }: { products: ProductInsight[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2>{t.item.products}</h2>
-      <p className="text-slate">{t.item.redoText}</p>
+      <p className="text-text-muted">{t.item.redoText}</p>
       <ul>
         {products.map((p) => (
-          <li key={p.id} className="border-b border-mist py-2">
+          <li key={p.id} className="border-b border-border py-2">
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 font-semibold break-words">{p.name}</span>
               {button(p.name, p.labels)}
             </div>
-            <ul className="text-slate">
+            <p className="text-sm text-text-muted">{t.item.labels}</p>
+            <ul className="pl-4 text-text-muted">
               {p.labels.map((l) => (
                 <li key={l}>
                   <div className="flex items-center justify-between gap-3">
@@ -133,7 +144,7 @@ function Products({ products }: { products: ProductInsight[] }) {
                     {p.labels.length > 1 && button(l, [l])}
                   </div>
                   {p.sources.filter((s) => s.label === l).map((s) => (
-                    <Link key={s.retailer} to={`/administration/tickets/${encodeURIComponent(s.number)}`} className="flex min-h-11 items-center text-sm underline decoration-mist decoration-2 underline-offset-4">
+                    <Link key={s.retailer} to={`/administration/tickets/${encodeURIComponent(s.number)}`} className="flex min-h-11 items-center text-sm underline decoration-border decoration-2 underline-offset-4">
                       {t.item.source(s)}
                     </Link>
                   ))}

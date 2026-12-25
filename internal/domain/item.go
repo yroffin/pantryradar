@@ -36,6 +36,8 @@ type Item struct {
 	// ManualDays is how long one pack of the usual product lasts, given by a person while there are too
 	// few purchases to compute it. 0 when not given.
 	ManualDays int
+	// AisleID is the aisle where someone placed it, "" when nobody did.
+	AisleID string
 }
 
 // MaxNameLength is the longest name of an item or a product, in characters.

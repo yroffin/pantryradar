@@ -112,17 +112,20 @@ func build(app core.App, box domain.Mailbox) API {
 	products := store.Products{App: app}
 	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
 	settle := application.NewSettleList(list, purchases)
+	aisles := store.Aisles{App: app}
+	sorting := application.NewSorting(purchases, items, signals, list, settle)
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
 	return API{
-		Pantry:   application.NewPantry(purchases, items, signals, list, now),
-		Shopping: application.NewShopping(purchases, items, list, signals, now),
-		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
-		Insights: application.NewInsights(purchases, items, signals, list, now),
-		Import:   importer,
-		Collect:  application.NewCollect(box, importer, store.Scans{App: app}, now),
-		Archive:  application.NewArchive(receipts, imports),
-		Search:   application.NewSearch(receipts, labels, products, items),
-		Items:    items, Products: products, Imports: imports, Users: store.UsersCollection,
+		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
+		Shopping:  application.NewShopping(purchases, items, list, signals, now),
+		Sorting:   sorting,
+		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
+		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
+		Import:    importer,
+		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
+		Archive:   application.NewArchive(receipts, imports),
+		Search:    application.NewSearch(receipts, labels, products, items),
+		Items:     items, Products: products, Imports: imports, Users: store.UsersCollection,
 		Allows: func(email string) bool { return email == "ann@example.com" },
 	}
 }
@@ -134,6 +137,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"GET", "me"}, {"GET", "pantry"}, {"GET", "items"}, {"PATCH", "items/x"}, {"GET", "items/x/insight"},
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
+		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"POST", "products/x/move"},
 		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
@@ -149,7 +153,8 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "GET", "/api/placard/products", http.StatusOK, "[]")
 	run(t, ann, "POST", "/api/placard/labels/forget", http.StatusBadRequest, `"status":400`)
 	run(t, ann, "GET", "/api/placard/pantry", http.StatusOK, "[]")
-	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`)
+	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`,
+		`"spending":{"cents":265,"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
@@ -165,7 +170,7 @@ func TestThePantryNamesTheProducts(t *testing.T) {
 		if _, err := sorting.Assign(tb.Context(), "BEURRE", "beurre doux 250g", "beurre"); err != nil {
 			tb.Fatal(err)
 		}
-	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":[{"id":"`, `","name":"beurre doux 250g"}]`)
+	}, nil, "", ann, "GET", at, http.StatusOK, `"name":"beurre"`, `"products":[{"id":"`, `","name":"beurre doux 250g","family":"beurre"}]`)
 	runPrepared(t, func(tb testing.TB, app core.App) {
 		if err := build(app, nil).Shopping.AddByName(tb.Context(), "miel"); err != nil {
 			tb.Fatal(err)
@@ -284,4 +289,31 @@ func TestStaticFiles(t *testing.T) {
 	run(t, "", "GET", "/", http.StatusOK, "<title>app</title>")
 	run(t, "", "GET", "/habitudes", http.StatusOK, "<title>app</title>")
 	run(t, "", "GET", "/api/nothing", http.StatusNotFound, `"status":404`)
+}
+
+func TestTheMapOverHTTP(t *testing.T) {
+	prepare := func(tb testing.TB, app core.App) {
+		item, err := (store.Items{App: app}).Save(tb.Context(), domain.Item{Name: "beurre", Kind: domain.KindCyclic})
+		if err != nil {
+			tb.Fatal(err)
+		}
+		if err := (store.Aisles{App: app}).Change(tb.Context(), domain.AisleChange{
+			Save: []domain.Aisle{{Name: "crémerie", Column: 1}}, ItemIDs: []string{item.ID}}); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	play := func(method, url, body string, status int, content ...string) {
+		t.Helper()
+		runPrepared(t, prepare, nil, body, ann, method, "/api/placard/"+url, status, content...)
+	}
+	play("GET", "aisles", "", 200, `"name":"crémerie"`, `"column":1`, `"rank":0`)
+	play("GET", "pantry", "", 200, `"aisle":"crémerie"`, `"placed":true`)
+	play("POST", "aisles", `{"name":"Eaux"}`, 200, `"name":"eaux"`)
+	play("POST", "aisles", `{"name":"CREMERIE"}`, 409, `"taken":"crémerie"`)
+	play("PATCH", "aisles/x", `{"name":"eaux"}`, 404, `"status":404`)
+	play("DELETE", "aisles/x", "", 404, `"status":404`)
+	play("POST", "items/place", `{"itemIds":[]}`, 400, `"status":400`)
+	play("POST", "items/place", `{"itemIds":["x"],"aisle":{"name":"eaux"}}`, 404, `"status":404`)
+	play("POST", "products/x/move", `{"family":"BEURRE"}`, 409, `"taken":"beurre"`)
+	play("POST", "products/x/move", `{"family":"miel"}`, 404, `"status":404`)
 }

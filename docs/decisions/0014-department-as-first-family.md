@@ -1,6 +1,6 @@
 # ADR 0014: The department as a provisional family
 
-Status: accepted (2026-12-24). Amends ADR 0013. Amended by ADR 0015.
+Status: accepted (2026-12-24). Amends ADR 0013. Amended by ADR 0015 and ADR 0021.
 
 ## Context
 ADR 0013 suggests the first word of the product name as a new family. It makes many families, each to

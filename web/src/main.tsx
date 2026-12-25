@@ -7,6 +7,7 @@ import { refreshSession } from './api/auth'
 import { pb } from './api/client'
 import { App } from './App'
 import { Splash } from './ui/Splash'
+import { paintBrowserBar } from './ui/theme'
 import './index.css'
 
 const client: QueryClient = new QueryClient({
@@ -19,6 +20,7 @@ pb.authStore.onChange((token) => {
   if (!token) client.clear()
 })
 void refreshSession()
+paintBrowserBar()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root is missing')

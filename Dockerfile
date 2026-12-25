@@ -4,7 +4,9 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN npm run build
+# Shown in the bar (ADR 0024): .git is not sent to the build, so scripts/version.sh runs outside.
+ARG APP_VERSION=dev
+RUN VITE_APP_VERSION="${APP_VERSION}" npm run build
 
 # 2. The binary, with the web app inside
 FROM golang:1.27-alpine AS build

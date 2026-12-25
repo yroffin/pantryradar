@@ -44,7 +44,7 @@ function Deck({ initial }: { initial: PantryShelf[] }) {
         <BackLink to="/" />
         <div role="status" className="flex flex-col gap-3">
           <h1>{t.review.done}</h1>
-          <p className="text-lg text-slate">{cards.length === 0 ? t.review.nothing : t.review.added(taken)}</p>
+          <p className="text-lg text-text-muted">{cards.length === 0 ? t.review.nothing : t.review.added(taken)}</p>
         </div>
         <ButtonLink to="/liste">{t.review.seeList}</ButtonLink>
       </Screen>
@@ -56,7 +56,7 @@ function Deck({ initial }: { initial: PantryShelf[] }) {
       <BackLink to="/" />
       <div className="flex items-baseline justify-between gap-4">
         <h2>{t.review.title}</h2>
-        <span className="text-slate tabular-nums">{t.review.progress(index + 1, cards.length)}</span>
+        <span className="text-text-muted tabular-nums">{t.review.progress(index + 1, cards.length)}</span>
       </div>
       <div className="relative flex flex-1 items-center justify-center py-2">
         <AnimatePresence mode="wait" custom={left} initial={false}>
@@ -72,7 +72,7 @@ function Deck({ initial }: { initial: PantryShelf[] }) {
           <legend className="mb-1 text-lg font-semibold">{t.item.toOrder}</legend>
         </ProductChoice>
       )}
-      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-enamel px-5 py-3">
+      <div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <Problem show={answer.isError} />
         <div className="grid grid-cols-2 gap-3">
           <Button tone="plain" onClick={() => reply('keep')}>{t.review.keep}</Button>
@@ -106,12 +106,12 @@ function Card({ card, compact, reply }: { card: Shelf; compact: boolean; reply: 
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1, transition: { duration: 0.16 } }}
       exit="exit"
-      className={`flex w-full cursor-grab touch-pan-y items-center gap-5 rounded-[2rem] bg-porcelain px-6 ring-3 ring-cobalt select-none ring-inset active:cursor-grabbing ${compact ? 'py-5' : 'flex-col py-9 text-center'}`}
+      className={`flex w-full cursor-grab touch-pan-y items-center gap-5 rounded-card bg-surface px-6 ring-1 ring-border select-none ring-inset shadow-card active:cursor-grabbing ${compact ? 'py-5' : 'flex-col py-9 text-center'}`}
     >
       <Jar shelf={card} size={compact ? 64 : 124} />
       <div className={`flex min-w-0 flex-col ${compact ? 'flex-1 gap-1' : 'gap-5'}`}>
         <h1 className={`break-words ${compact ? '' : 'text-4xl'}`}>{card.item.name}</h1>
-        <p className={`text-slate ${compact ? '' : 'text-lg'}`}>{reason(card)}</p>
+        <p className={`text-text-muted ${compact ? '' : 'text-lg'}`}>{reason(card)}</p>
       </div>
     </motion.article>
   )

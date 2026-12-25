@@ -4,7 +4,7 @@ import { dayText, extremes, priceScale, quantityScale, timeTicks, type PricePoin
 
 // The only module that imports Recharts: it is loaded apart, by HistoryChart (ADR 0016).
 
-const color = { data: 'var(--color-cobalt)', active: 'var(--color-butter)', grid: 'var(--color-mist)', text: 'var(--color-slate)', ink: 'var(--color-ink)', ground: 'var(--color-enamel)' }
+const color = { data: 'var(--color-primary)', active: 'var(--color-highlight)', grid: 'var(--color-border)', text: 'var(--color-text-muted)', ink: 'var(--color-text)', ground: 'var(--color-background)' }
 const margin = { top: 8, right: 4, bottom: 0, left: 0 }
 
 export type HistoryChartProps =
@@ -45,7 +45,7 @@ function DayTip({ day }: { day: ReturnType<typeof dayText> }) {
   if (!day) return null
   return (
     // Above the plot: it must not hide the curve.
-    <div className="w-max max-w-60 -translate-y-full rounded-xl bg-ink px-3 py-2 text-sm text-white">
+    <div className="w-max max-w-60 -translate-y-full rounded-xl bg-text px-3 py-2 text-sm text-background">
       <p className="font-semibold">{day.date}</p>
       {day.lines.map((line, i) => <p key={i} className="break-words">{line}</p>)}
     </div>

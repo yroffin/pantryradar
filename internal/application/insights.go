@@ -14,18 +14,11 @@ import (
 const (
 	overviewDays   = 90
 	overviewMonths = 6
-	maxDepartments = 5
 )
 
 // MonthSpend is what was spent in a month (YYYY-MM).
 type MonthSpend struct {
 	Month       string
-	AmountCents int
-}
-
-// DepartmentSpend is what was spent in a department of the shop.
-type DepartmentSpend struct {
-	Department  string
 	AmountCents int
 }
 
@@ -36,7 +29,8 @@ type Overview struct {
 	AverageBasketCents int
 	TripsPerMonth      float64
 	Months             []MonthSpend
-	Departments        []DepartmentSpend
+	// Spending covers the period of the averages.
+	Spending Spending
 }
 
 // PricePoint is the price of one unit, or of one kilogram, on a day.
@@ -82,26 +76,36 @@ type LabelSource struct {
 type Insights struct {
 	purchases Purchases
 	items     domain.Items
+	aisles    domain.Aisles
 	signals   domain.Signals
 	list      domain.ShoppingList
 	clock     domain.Clock
 }
 
 // NewInsights builds the use case.
-func NewInsights(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
-	clock domain.Clock) *Insights {
-	return &Insights{purchases: purchases, items: items, signals: signals, list: list, clock: clock}
+func NewInsights(purchases Purchases, items domain.Items, aisles domain.Aisles, signals domain.Signals,
+	list domain.ShoppingList, clock domain.Clock) *Insights {
+	return &Insights{purchases: purchases, items: items, aisles: aisles, signals: signals, list: list, clock: clock}
 }
 
 // Overview sums up the receipts: averages over 90 days, spending over 6 months.
 func (u *Insights) Overview(ctx context.Context) (Overview, error) {
-	receipts, err := u.purchases.Receipts.List(ctx)
+	h, err := u.purchases.load(ctx)
 	if err != nil {
 		return Overview{}, err
 	}
+	items, err := u.items.List(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	aisles, err := u.aisles.List(ctx)
+	if err != nil {
+		return Overview{}, err
+	}
+	receipts := h.receipts
 	loc, now := u.clock.Location(), u.clock.Now()
 	today := domain.DayOf(now, loc)
-	o := Overview{Receipts: len(receipts), Months: []MonthSpend{}, Departments: []DepartmentSpend{}}
+	o := Overview{Receipts: len(receipts), Months: []MonthSpend{}, Spending: Spending{Places: []PlaceSpend{}}}
 	if len(receipts) == 0 {
 		return o, nil
 	}
@@ -116,21 +120,18 @@ func (u *Insights) Overview(ctx context.Context) (Overview, error) {
 		o.Months = append(o.Months, MonthSpend{Month: month})
 	}
 	total, count, trips := 0, 0, map[domain.Day]bool{}
-	departments := map[string]int{}
+	recent := func(day domain.Day) bool { return today-day < overviewDays }
 	for _, r := range receipts {
 		if i, ok := index[r.PurchasedAt.In(loc).Format("2006-01")]; ok {
 			o.Months[i].AmountCents += r.TotalCents
 		}
 		day := domain.DayOf(r.PurchasedAt, loc)
-		if today-day >= overviewDays {
+		if !recent(day) {
 			continue
 		}
 		total += r.TotalCents
 		count++
 		trips[day] = true
-		for _, l := range r.Lines {
-			departments[l.Department] += l.AmountCents
-		}
 	}
 	if count > 0 {
 		o.AverageBasketCents = (total + count/2) / count
@@ -138,13 +139,7 @@ func (u *Insights) Overview(ctx context.Context) (Overview, error) {
 		days := min(overviewDays, max(30, int(today-first)+1))
 		o.TripsPerMonth = math.Round(float64(len(trips))*300/float64(days)) / 10
 	}
-	for name, amount := range departments {
-		o.Departments = append(o.Departments, DepartmentSpend{Department: name, AmountCents: amount})
-	}
-	slices.SortFunc(o.Departments, func(a, b DepartmentSpend) int {
-		return cmp.Or(cmp.Compare(b.AmountCents, a.AmountCents), cmp.Compare(a.Department, b.Department))
-	})
-	o.Departments = o.Departments[:min(len(o.Departments), maxDepartments)]
+	o.Spending = h.spending(items, aisles, loc, recent)
 	return o, nil
 }
 
@@ -181,7 +176,9 @@ func (u *Insights) Item(ctx context.Context, itemID string) (ItemInsight, error)
 		insight.Products = append(insight.Products, product)
 	}
 	if i := slices.IndexFunc(entries, func(e domain.ListEntry) bool { return e.ItemID == itemID }); i >= 0 {
-		insight.Listed = entries[i].ProductID
+		if h.productOf(itemID, entries[i].ProductID) != "" {
+			insight.Listed = entries[i].ProductID
+		}
 	}
 	return insight, nil
 }

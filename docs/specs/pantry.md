@@ -11,11 +11,31 @@ with each family (`products`, empty when there is none).
 
 The department of a family is the one printed on the receipts for most of its purchases, the latest
 when equal, then the first by name. Every purchase that counts is used, however old. It is computed,
-never stored, and only places the jar on screen. `GET /pantry` gives it as printed (`department`, empty
+never stored, and only places the jar on screen, and its spending, where nobody gave it an aisle. `GET /pantry` gives it as printed (`department`, empty
 when never bought or bought without department).
 
 Names of families and products are in lower case, wherever they are typed. Each is unique among its
 kind, whatever the case and accents. A family and a product may share a name.
+
+## Aisles
+An aisle is a part of the shop, as the household draws it on the map (ui.md): a name, a column and a rank
+in it, from 0 without gap. It only places things, and the spending of Habitudes
+(insights.md): stock, rhythm, review and list ignore it.
+
+- A family stands in the aisle where someone placed it, else in the aisle named like its department,
+  whatever the case and accents, else in the reserve. A product stands where its family stands.
+  `GET /pantry` gives the aisle (`aisleId`, `aisle`) and whether someone placed it there (`placed`).
+- `GET /aisles`, `POST /aisles`, `PATCH /aisles/{id}` (name and place), `DELETE /aisles/{id}`. The aisles of
+  a column make room for one that comes. One where someone placed a family is not deleted (400). The
+  families there by their department only go back to the reserve.
+- `POST /items/place` puts families in an aisle, in a new one, or back in the reserve, all or nothing.
+- `POST /products/{id}/move` puts a product in a family, or in a new one, all or nothing. Its labels,
+  purchases and prices follow. Signals and the place on the list stay with the former family; the entry
+  then asks for its usual product, and for the one moved again if it comes back.
+- The former family is deleted when it has no other product, unless a person put something in it, as when
+  labels are sorted again (receipts.md). Its aisle does not count.
+- A family on the list that receives a product bought since leaves the list, as after a sorting.
+- A name already given to another aisle, or family, is refused (409), with that name (`taken`).
 
 ## Units
 - The content of a product is read in its name: `x12` is 12 pieces, `2x25cl` 500 millilitres. A

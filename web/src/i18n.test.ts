@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Scan } from './api/client'
-import { department, duration, plural, t } from './i18n'
+import { department, duration, every, plural, t } from './i18n'
 
 describe('texts', () => {
   it('uses the French plural', () => {
@@ -11,9 +11,17 @@ describe('texts', () => {
   it('gives durations in a natural unit', () => {
     expect([1, 13, 14, 25, 62].map(duration)).toEqual(['1 jour', '13 jours', '2 semaines', '4 semaines', '2 mois'])
   })
+  it('tells how often', () => {
+    expect([1, 5, 21, 62].map(every)).toEqual(['tous les jours', 'tous les 5 jours', 'toutes les 3 semaines', 'tous les 2 mois'])
+    expect(t.item.rhythm(21)).toBe('Il en faut toutes les 3 semaines environ')
+  })
+  it('counts families where a family is meant', () => {
+    expect(t.pantry.review(4)).toBe('Vérifier 4 familles')
+    expect([0, 1, 2].map(t.review.added)).toEqual(['Aucune famille ajoutée à la liste.', '1 famille ajoutée à la liste.', '2 familles ajoutées à la liste.'])
+  })
   it('names what runs out', () => {
-    expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('Bientôt fini : beurre et café')
-    expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('Bientôt fini : beurre, café, lait et 2 autres')
+    expect(t.pantry.missing(['beurre', 'café'], 0)).toBe('beurre et café')
+    expect(t.pantry.missing(['beurre', 'café', 'lait'], 2)).toBe('beurre, café, lait et 2 autres')
   })
   it('counts the products of a jar', () => {
     expect(t.pantry.followed(1)).toBe('1 produit suivi')
@@ -24,6 +32,7 @@ describe('texts', () => {
     expect(department('LAITS ET DERIVES')).toBe('Laits et derives')
   })
   it('never shows an empty department', () => {
+    expect(department('épicerie')).toBe('Épicerie')
     expect(department('')).toBe('Sans rayon')
     expect(t.sort.seen(2, '')).toBe('Acheté 2 fois, sans rayon')
     expect(t.sort.seen(2, 'OEUFS')).toBe('Acheté 2 fois, rayon Oeufs')

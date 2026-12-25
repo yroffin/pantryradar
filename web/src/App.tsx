@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { pb } from './api/client'
 import { useRefreshAfterScans } from './api/scans'
-import { t } from './i18n'
 import { Administration, ScanPage } from './screens/Administration'
+import { Guide } from './screens/Guide'
 import { Habits } from './screens/Habits'
 import { ItemPage } from './screens/ItemPage'
 import { List } from './screens/List'
@@ -11,9 +11,10 @@ import { Pantry } from './screens/Pantry'
 import { ReceiptPage, Receipts } from './screens/Receipts'
 import { Review } from './screens/Review'
 import { Callback, SignIn } from './screens/SignIn'
+import { StorePlan } from './screens/StorePlan'
 import { SortLabels } from './screens/SortLabels'
-import { AccountHeader } from './ui/Account'
-import { Icon } from './ui/kit'
+import { Page } from './ui/kit'
+import { SignedInBar } from './ui/TopBar'
 
 const useSignedIn = () => useSyncExternalStore((changed) => pb.authStore.onChange(changed), () => pb.authStore.isValid)
 
@@ -23,13 +24,15 @@ export function App() {
     <Routes>
       <Route path="/auth/callback" element={<Callback />} />
       {signedIn ? (
-        <Route element={<Tabs />}>
+        <Route element={<Frame />}>
           <Route index element={<Pantry />} />
           <Route path="revue" element={<Review />} />
           <Route path="ranger" element={<SortLabels />} />
           <Route path="liste" element={<List />} />
           <Route path="habitudes" element={<Habits />} />
           <Route path="habitudes/:id" element={<ItemPage />} />
+          <Route path="plan" element={<StorePlan />} />
+          <Route path="guide" element={<Guide />} />
           <Route path="administration" element={<Administration />} />
           <Route path="administration/collectes/:id" element={<ScanPage />} />
           <Route path="administration/tickets" element={<Receipts />} />
@@ -43,33 +46,13 @@ export function App() {
   )
 }
 
-const tabs = [
-  { to: '/', icon: 'pantry', label: t.tabs.pantry },
-  { to: '/liste', icon: 'list', label: t.tabs.list },
-  { to: '/habitudes', icon: 'habits', label: t.tabs.habits },
-  { to: '/administration', icon: 'admin', label: t.tabs.admin },
-] as const
-
 /** What surrounds every screen of someone signed in. */
-export function Tabs() {
+export function Frame() {
   useRefreshAfterScans()
   return (
-    // Clipped: a card being swiped must not widen the page.
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
-      <AccountHeader />
+    <Page>
+      <SignedInBar />
       <Outlet />
-      <nav className="fixed inset-x-0 bottom-0 border-t-3 border-cobalt bg-porcelain pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
-          {tabs.map((tab) => (
-            <li key={tab.to}>
-              <NavLink to={tab.to} end={tab.to === '/'} className={({ isActive }) => `flex min-h-16 flex-col items-center justify-center text-xs font-semibold ${isActive ? 'bg-mist text-cobalt' : 'text-slate'}`}>
-                <Icon name={tab.icon} />
-                {tab.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
+    </Page>
   )
 }

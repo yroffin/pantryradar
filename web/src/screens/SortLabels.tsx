@@ -3,7 +3,7 @@ import { useId, useRef, useState, type SyntheticEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type LabelUse, refusalOf } from '../api/client'
 import { t } from '../i18n'
-import { BackLink, Button, ButtonLink, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
+import { BackLink, Button, ButtonLink, columnsClass, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { currentLabel, type Draft, fold, type Names, namesOf, nextBatch, stillWaiting } from './names'
 
 const shownSimilar = 6
@@ -113,15 +113,15 @@ export function SortLabels() {
   }
 
   return (
-    <Screen>
+    <Screen wide={inBatch}>
       <BackLink to="/" />
       <div>
         <h1 ref={title} tabIndex={-1} className="outline-none">{inBatch || current ? t.sort.title : t.sort.done}</h1>
-        {(inBatch || current) && <p className="mt-2 text-slate">{inBatch ? t.sort.batchText : t.sort.text}</p>}
+        {(inBatch || current) && <p className="mt-2 text-text-muted">{inBatch ? t.sort.batchText : t.sort.text}</p>}
       </div>
       <datalist id="families">{items.data?.map((i) => <option key={i.id} value={i.name} />)}</datalist>
       {inBatch && (
-        <ul className="border-t-3 border-cobalt">
+        <ul className="border-t border-border lg:grid lg:grid-cols-2 lg:gap-x-12">
           {rows.map((r) => (
             <Row
               key={r.label}
@@ -140,22 +140,22 @@ export function SortLabels() {
       )}
       {current && names && (
         <form id="sort" onSubmit={submit} className="flex flex-col gap-4">
-          <div role="status" className="rounded-3xl bg-porcelain p-5 ring-3 ring-cobalt ring-inset">
+          <div role="status" className="rounded-card bg-surface p-5 ring-1 ring-border ring-inset shadow-card">
             <p className="text-xl font-bold break-words">{current.label}</p>
-            <p className="mt-1 text-slate">{t.sort.seen(current.count, current.department)}</p>
-            <p className="text-slate">{t.sort.seenAt(current.retailers)}</p>
+            <p className="mt-1 text-text-muted">{t.sort.seen(current.count, current.department)}</p>
+            <p className="text-text-muted">{t.sort.seenAt(current.retailers)}</p>
           </div>
           <Fields names={names} onChange={changeOf(current.label)} />
         </form>
       )}
-      <div key="bar" className="sticky top-(--header) bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-enamel px-5 py-3">
-        <div className="flex items-center justify-between gap-3 empty:hidden">
+      <div key="bar" className="sticky top-(--header) bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-3 empty:hidden lg:justify-start">
           <p role="status" className="font-semibold empty:hidden">{done && (done.ignored ? t.sort.setAside : t.sort.sorted(done.labels.length))}</p>
           {done && <Button tone="quiet" disabled={busy} onClick={() => { forgetErrors(); undo.mutate(done) }}>{t.sort.undo}</Button>}
         </div>
         <Problem show={sort.isError || undo.isError || (sortAll.isError && !refused)} />
-        <p role="alert" className="font-semibold break-words text-tomato empty:hidden">{refused && t.sort.refused(refused.label, refused.reason)}</p>
-        {inBatch && <Button disabled={busy || ticked.length === 0 || !ticked.every((r) => complete(r.names))} onClick={submitBatch}>{t.sort.batch(ticked.length)}</Button>}
+        <p role="alert" className="font-semibold break-words text-alert empty:hidden">{refused && t.sort.refused(refused.label, refused.reason)}</p>
+        {inBatch && <Button className="lg:min-w-80 lg:self-start" disabled={busy || ticked.length === 0 || !ticked.every((r) => complete(r.names))} onClick={submitBatch}>{t.sort.batch(ticked.length)}</Button>}
         {current && names && (
           <div className="grid grid-cols-2 gap-3">
             <Button tone="plain" disabled={busy} onClick={() => ignore(current.label, 'single')}>{t.sort.ignore}</Button>
@@ -164,14 +164,14 @@ export function SortLabels() {
         )}
       </div>
       {(inBatch || current) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-slate">{t.sort.left(labels.data.length)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-start">
+          <p className="text-text-muted">{t.sort.left(labels.data.length)}</p>
           {inBatch && <Button tone="quiet" onClick={() => setOneByOne(true)}>{t.sort.oneByOne}</Button>}
           {current && waiting.length > 0 && <Button tone="quiet" onClick={() => { setOneByOne(false); ask(null) }}>{t.sort.byBatch}</Button>}
         </div>
       )}
-      {!inBatch && !current && <ButtonLink to="/" className="self-start">{t.tabs.pantry}</ButtonLink>}
-      <Ignored onRedo={(label) => { setDone(null); ask(label) }} />
+      {!inBatch && !current && <ButtonLink to="/" className="self-start">{t.menu.pantry}</ButtonLink>}
+      <Ignored inColumns={inBatch} onRedo={(label) => { setDone(null); ask(label) }} />
     </Screen>
   )
 }
@@ -189,14 +189,14 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <li className={`border-b border-mist py-2 ${refused ? 'border-l-6 border-l-tomato pl-2' : ''}`}>
+    <li className={`border-b border-border py-2 ${refused ? 'border-l-6 border-l-alert pl-2' : ''}`}>
       <div className="flex items-center gap-2">
         <label className="grid size-12 shrink-0 cursor-pointer place-items-center">
-          <input type="checkbox" className="size-6 accent-cobalt" checked={ticked} onChange={onTick} aria-label={t.sort.tick(names.product)} />
+          <input type="checkbox" className="size-6 accent-primary" checked={ticked} onChange={onTick} aria-label={t.sort.tick(names.product)} />
         </label>
         <button type="button" aria-expanded={open} title={t.sort.edit(use.label)} onClick={() => setOpen(!open)} className="min-h-12 min-w-0 flex-1 text-left">
-          <span className="block text-sm break-words text-slate">{use.label}</span>
-          <span className="block text-sm text-slate">{t.sort.seenAt(use.retailers)}</span>
+          <span className="block text-sm break-words text-text-muted">{use.label}</span>
+          <span className="block text-sm text-text-muted">{t.sort.seenAt(use.retailers)}</span>
           <Proposal title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
           <Proposal title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
         </button>
@@ -215,9 +215,9 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
 function Proposal({ title, value, fresh, dim }: { title: string; value: string; fresh: string; dim: boolean }) {
   return (
     <span className="mt-1 flex items-baseline gap-2">
-      <span className="w-16 shrink-0 text-sm text-slate">{title} </span>
-      <span className={`min-w-0 font-semibold break-words ${dim ? 'text-slate' : ''}`}>{value} </span>
-      {fresh && <span className="shrink-0 rounded-full bg-butter px-2 text-sm">{fresh}</span>}
+      <span className="w-16 shrink-0 text-sm text-text-muted">{title} </span>
+      <span className={`min-w-0 font-semibold break-words ${dim ? 'text-text-muted' : ''}`}>{value} </span>
+      {fresh && <span className="shrink-0 rounded-full bg-highlight text-on-highlight px-2 text-sm">{fresh}</span>}
     </span>
   )
 }
@@ -232,29 +232,29 @@ function Fields({ names, onChange }: { names: Names; onChange: Change }) {
         <input className={fieldClass} value={names.product} maxLength={60} onChange={(e) => onChange({ product: e.target.value })} placeholder={t.sort.productPlaceholder} aria-describedby={hint} enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
       </label>
       <div id={hint} className="-mt-2 flex flex-col gap-1 empty:hidden">
-        {names.toCheck.length > 0 && <p className="font-semibold text-tomato">{t.sort.toCheck(names.toCheck)}</p>}
-        {names.product.trim() !== '' && <p className="text-slate">{names.known ? t.sort.joins : t.sort.creates}</p>}
+        {names.toCheck.length > 0 && <p className="font-semibold text-alert">{t.sort.toCheck(names.toCheck)}</p>}
+        {names.product.trim() !== '' && <p className="text-text-muted">{names.known ? t.sort.joins : t.sort.creates}</p>}
       </div>
       <label className="flex flex-col gap-1">
         {t.sort.family}
-        <input className={`${fieldClass} read-only:bg-mist`} value={names.family} readOnly={names.known} maxLength={60} onChange={(e) => onChange({ family: e.target.value })} placeholder={t.sort.familyPlaceholder} list="families" enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
+        <input className={`${fieldClass} read-only:bg-muted`} value={names.family} readOnly={names.known} maxLength={60} onChange={(e) => onChange({ family: e.target.value })} placeholder={t.sort.familyPlaceholder} list="families" enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
       </label>
       {names.similar.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg">{t.sort.similar}</h2>
           <div className="flex flex-wrap gap-2">
             {names.similar.slice(0, shownSimilar).map((p) => (
-              <button key={p.product} type="button" className="min-h-11 rounded-full bg-butter px-4 text-left font-semibold break-words" onClick={() => onChange({ product: p.product, family: p.family })}>{p.product}</button>
+              <button key={p.product} type="button" className="min-h-11 rounded-full bg-highlight text-on-highlight px-4 text-left font-semibold break-words" onClick={() => onChange({ product: p.product, family: p.family })}>{p.product}</button>
             ))}
           </div>
-          {names.similar.length > shownSimilar && <p className="text-slate">{t.sort.more(names.similar.length - shownSimilar)}</p>}
+          {names.similar.length > shownSimilar && <p className="text-text-muted">{t.sort.more(names.similar.length - shownSimilar)}</p>}
         </section>
       )}
     </>
   )
 }
 
-function Ignored({ onRedo }: { onRedo: (label: string) => void }) {
+function Ignored({ inColumns, onRedo }: { inColumns: boolean; onRedo: (label: string) => void }) {
   const ignored = useQuery({ queryKey: ['ignored'], queryFn: api.ignoredLabels })
   const redo = useMutation({
     mutationFn: async (label: string) => {
@@ -266,10 +266,10 @@ function Ignored({ onRedo }: { onRedo: (label: string) => void }) {
   return (
     <section>
       <h2>{t.sort.ignored}</h2>
-      <ul className="mt-1">
+      <ul className={`mt-1 ${inColumns ? columnsClass : ''}`}>
         {ignored.data.map((label) => (
-          <li key={label} className="flex items-center justify-between gap-3 border-b border-mist">
-            <span className="min-w-0 break-words text-slate">{label}</span>
+          <li key={label} className="flex items-center justify-between gap-3 border-b border-border">
+            <span className="min-w-0 break-words text-text-muted">{label}</span>
             <Button tone="quiet" className="shrink-0" disabled={redo.isPending} aria-label={t.sort.redoLabel(label)} onClick={() => redo.mutate(label)}>{t.sort.redo}</Button>
           </li>
         ))}

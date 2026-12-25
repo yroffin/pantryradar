@@ -1,13 +1,13 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { Link } from 'react-router'
+import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { t } from '../i18n'
 
 type Tone = 'primary' | 'plain' | 'quiet'
 
 const tones: Record<Tone, string> = {
-  primary: 'px-4 bg-cobalt text-white active:bg-ink',
-  plain: 'px-4 bg-porcelain text-cobalt ring-2 ring-inset ring-cobalt active:bg-mist',
-  quiet: 'text-cobalt underline decoration-mist decoration-2 underline-offset-4 active:text-ink',
+  primary: 'px-4 bg-primary text-on-primary active:brightness-90',
+  plain: 'px-4 bg-surface text-primary ring-1 ring-inset ring-primary active:bg-muted',
+  quiet: 'text-primary underline decoration-border decoration-2 underline-offset-4 active:text-text',
 }
 
 const shape = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-center font-semibold transition-colors'
@@ -20,13 +20,40 @@ export function ButtonLink({ tone = 'primary', className = '', ...rest }: Compon
   return <Link className={`${shape} ${tones[tone]} ${className}`} {...rest} />
 }
 
-export function Screen({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 [header~&]:pt-7">{children}</main>
+/** The whole window: the bar, then a screen. Clipped: a card being swiped must not widen the page. */
+export function Page({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-dvh flex-col overflow-x-clip">{children}</div>
 }
 
-export function BackLink({ to }: { to: string }) {
+/** One column, as on a phone. `wide`: from 1024 px, the whole window, that the screen shares out itself. */
+export function Screen({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return <main className={`${wide ? 'lg:max-w-480' : ''} dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-7 pb-[calc(3rem+env(safe-area-inset-bottom))]`}>{children}</main>
+}
+
+/** From 1024 px, what one does on the left, what one looks at on the right. Under it, as if it was not there. */
+export function Columns({ children }: { children: ReactNode }) {
+  return <div className="contents lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-x-12">{children}</div>
+}
+
+export function Column({ children }: { children: ReactNode }) {
+  return <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">{children}</div>
+}
+
+/** For a list: from 1024 px, as many columns as fit, read row by row. */
+export const columnsClass = 'lg:grid lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] lg:gap-x-8'
+
+/** With `previous`, it goes to the screen one comes from, and to `to` when there is none in the app. */
+export function BackLink({ to, previous = false }: { to: string; previous?: boolean }) {
+  const navigate = useNavigate()
+  const { key } = useLocation()
+  const goBack = (event: MouseEvent) => {
+    // The first address opened has this key. A new tab must still get a link.
+    if (!previous || key === 'default' || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    void navigate(-1)
+  }
   return (
-    <Link to={to} className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start font-semibold text-cobalt">
+    <Link to={to} onClick={goBack} className="-ml-1 inline-flex min-h-11 items-center gap-1 self-start font-semibold text-primary">
       <Icon name="back" /> {t.back}
     </Link>
   )
@@ -34,7 +61,7 @@ export function BackLink({ to }: { to: string }) {
 
 export function Loading() {
   return (
-    <p role="status" className="py-16 text-center text-slate">
+    <p role="status" className="py-16 text-center text-text-muted">
       {t.loading}
     </p>
   )
@@ -51,29 +78,31 @@ export function Failure({ retry }: { retry: () => void }) {
 
 export function Problem({ show }: { show: boolean }) {
   return (
-    <p role="alert" className="font-semibold text-tomato empty:hidden">
+    <p role="alert" className="font-semibold text-alert empty:hidden">
       {show ? t.actionFailed : ''}
     </p>
   )
 }
 
+export const cardClass = 'rounded-card bg-surface ring-1 ring-border ring-inset shadow-card'
+
 export const fieldClass =
-  'min-h-12 w-full rounded-2xl bg-porcelain px-4 text-base ring-2 ring-inset ring-mist placeholder:text-slate focus:ring-cobalt focus:outline-none'
+  'min-h-12 w-full rounded-card bg-surface px-4 text-base ring-1 ring-inset ring-border placeholder:text-text-muted focus:ring-2 focus:ring-primary focus:outline-none'
 
 const paths = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   check: 'M5 13l4.5 4.5L19 7',
   close: 'M6 6l12 12M18 6L6 18',
-  pantry: 'M4 4h16v16H4zM4 12h16M8 8h2M8 16h2',
-  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
-  admin: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
-  habits: 'M4 19V11M10 19V5M16 19v-6M21 19H3',
+  down: 'M6 9l6 6 6-6',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
+  moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
 }
 
 export function Icon({ name, size = 24 }: { name: keyof typeof paths; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={paths[name]} />
     </svg>
   )

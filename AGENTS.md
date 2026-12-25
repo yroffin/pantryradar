@@ -17,6 +17,14 @@ Copilot...). CLAUDE.md only imports it.
   land in the same commit.
 - Specs describe what the system does, not its history.
 - New technical decision -> new ADR in docs/decisions/.
+- Version (ADR 0024): `VERSION` holds MAJOR.MINOR, the patch counts the commits by itself. Judge
+  the impact of the change, edit `VERSION` in the same commit if needed, and tell me the choice
+  and why. The highest that applies:
+  - major (`2.0`): deploying needs an action (a new required setting), the previous image can no
+    longer run on the data, or a feature is removed;
+  - minor (`1.1`): the household can do something new (a screen, a shop, an action), or the
+    schema grows and the previous image still runs;
+  - otherwise leave `VERSION` alone, even for a `feat` that improves what exists.
 - Run `make check`. Do not hand work back until it passes.
 
 ## Git
@@ -61,13 +69,14 @@ Copilot...). CLAUDE.md only imports it.
   - `main.go`: composition root, the only place that builds adapters.
 - A route reads the request, calls one use case and shapes the answer.
 - Amounts are integer cents, weights integer grams, rhythms calendar days in Europe/Paris.
-- Collections: receipt, receipt_line, mail_import, item (a family), product, label, stock_signal,
+- Collections: receipt, receipt_line, mail_import, item (a family), product, aisle, label, stock_signal,
   list_entry, scan_run.
   Their API rules stay nil: the web app only talks to /api/placard.
 - A released migration is never edited: a schema change is a new file in migrations/.
-- web/: React, TypeScript strict, Tailwind (tokens in src/index.css), react-query for every
+- web/: React, TypeScript strict, Tailwind (font and colours in src/theme.css, ADR 0022), react-query for every
   request, Motion only to answer a gesture (the opening screen is the exception,
-  ADR 0019). No text outside i18n.ts, no colour outside the tokens except the contents of the jars.
+  ADR 0019). No text outside i18n.ts, no colour outside theme.css, and
+  each one in both themes.
 
 ### Secrets (ADR 0003)
 - Never write a password, key, token or connection string with credentials in a

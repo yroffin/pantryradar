@@ -1,3 +1,4 @@
+import { familiesOf, find, type Piece, type Plan, type Target } from './screens/plan'
 import type { Banner, Channel, LabelSource, ReceiptLine, Refusal, Retailer, Scan, ScanStep, SourceKind } from './api/client'
 
 // Every text on screen lives here, in French. Code stays in English (ADR 0006).
@@ -37,8 +38,8 @@ export const shortDate = (iso: string) => axisDay.format(new Date(`${iso.slice(0
 export const monthLabel = (iso: string) => monthName(iso.slice(0, 7))
 export const monthName = (yearMonth: string) => month.format(new Date(`${yearMonth}-01T00:00:00Z`))
 
-/** Shops print departments in capitals. Some print none. */
-export const department = (name: string): string => name === '' ? t.pantry.noDepartment : name.charAt(0) + name.slice(1).toLocaleLowerCase('fr')
+/** Shops print departments in capitals, and some print none. The household types its aisles in lower case. */
+export const department = (name: string): string => name === '' ? t.pantry.noDepartment : name.charAt(0).toLocaleUpperCase('fr') + name.slice(1).toLocaleLowerCase('fr')
 
 /** A duration in the unit people would use. */
 export function duration(days: number): string {
@@ -48,12 +49,23 @@ export function duration(days: number): string {
   return `${Math.round(n / 30)} mois`
 }
 
+/** How often: tous les 5 jours, toutes les 3 semaines. */
+export function every(days: number): string {
+  const time = duration(days)
+  if (time === '1 jour') return 'tous les jours'
+  return `${time.endsWith('semaines') ? 'toutes' : 'tous'} les ${time}`
+}
+
 /** Names listed as in speech: a, b et c. */
 export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)
 
 export const t = {
-  appName: 'Placard',
-  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', admin: 'Administration' },
+  appName: 'Pantry Radar',
+  version: (version: string) => (version === 'dev' ? version : `v${version}`),
+  menu: {
+    title: 'Menu', pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan',
+    admin: 'Administration', collect: 'Chercher les tickets', receipts: 'Tous les tickets', guide: 'Guide',
+  },
   loading: 'Chargement',
   splash: { skip: 'Passer l’écran d’ouverture' },
   retry: 'Réessayer',
@@ -70,14 +82,15 @@ export const t = {
     refused: 'Ce compte n’est pas autorisé. Ajoutez son adresse à ALLOWED_EMAILS, puis redémarrez le serveur.',
     pending: 'Connexion en cours',
   },
-  account: { signOut: 'Se déconnecter' },
+  account: { signOut: 'Se déconnecter', toLight: 'Passer au thème clair', toDark: 'Passer au thème sombre' },
   pantry: {
     allGood: 'Rien ne manque pour l’instant',
+    missingLead: 'Bientôt fini :',
     missing: (names: string[], more: number) =>
       more > 0
-        ? `Bientôt fini : ${names.join(', ')} et ${plural(more, 'autre', 'autres')}`
-        : `Bientôt fini : ${enumerate(names)}`,
-    review: (n: number) => `Vérifier ${plural(n, 'produit', 'produits')}`,
+        ? `${names.join(', ')} et ${plural(more, 'autre', 'autres')}`
+        : enumerate(names),
+    review: (n: number) => `Vérifier ${plural(n, 'famille', 'familles')}`,
     sort: (n: number) => `Ranger ${plural(n, 'libellé', 'libellés')} de ticket`,
     noDepartment: 'Sans rayon',
     noRhythm: 'rythme inconnu',
@@ -234,17 +247,91 @@ export const t = {
     rereadAllText: 'Chaque ticket sera relu depuis son PDF, puis les nouveaux mails seront collectés. Un ticket qui ne peut pas être relu reste tel quel. Vos rangements et votre liste ne changent pas.',
     rereadAllConfirm: 'Tout relire',
   },
+  plan: {
+    title: 'Plan du magasin',
+    shop: 'Le magasin',
+    reserve: 'La réserve',
+    free: 'Place libre',
+    count: (families: number) => plural(families, 'famille', 'familles'),
+    toPlace: (families: number) => `${families} à placer`,
+    seeAll: 'Tout voir',
+    addAisle: 'Ajouter un rayon',
+    find: 'Chercher sur le plan',
+    nothing: 'Rien de sélectionné',
+    aisles: 'Rayons',
+    crates: 'Réserve',
+    families: 'Familles',
+    products: 'Produits',
+    pick: 'Touchez un produit, une famille ou un rayon pour savoir ce que c’est.',
+    start: 'Le magasin est vide : tout attend dans la réserve. Glissez une caisse dans le magasin pour créer un premier rayon.',
+    readOnly: 'Pour déplacer les produits, ouvrez ce plan sur un écran plus large.',
+    family: 'Famille :',
+    aisle: 'Rayon :',
+    inReserve: 'aucun, dans la réserve',
+    holds: (families: number, products: number) => `${plural(families, 'famille', 'familles')}, ${plural(products, 'produit', 'produits')}`,
+    open: 'Voir les achats et le prix',
+    choose: 'Choisir',
+    move: 'Déplacer',
+    toFamily: 'Déplacer vers la famille',
+    toNewFamily: 'En faire une famille du rayon',
+    createFamily: 'Créer la famille',
+    toAisle: 'Déplacer vers le rayon',
+    toNewAisle: 'Mettre dans un nouveau rayon',
+    aisleName: 'Nom du rayon',
+    rename: 'Renommer',
+    renamed: 'Rayon renommé',
+    moveAisle: 'Déplacer le rayon',
+    left: 'À gauche',
+    right: 'À droite',
+    up: 'Plus haut',
+    down: 'Plus bas',
+    deleteAisle: 'Supprimer ce rayon vide',
+    nameFamily: 'Nom de la nouvelle famille',
+    nameAisle: 'Nom du nouveau rayon',
+    create: 'Créer',
+    cancel: 'Annuler',
+    undo: 'Annuler',
+    undone: 'Déplacement annulé',
+    moved: (product: string, family: string) => `« ${product} » est dans la famille « ${family} »`,
+    placed: (families: string[], aisle: string) => `${families.length === 1 ? `« ${families[0]} » est` : `${families.length} familles sont`} dans le rayon « ${aisle} »`,
+    aisleCreated: (name: string) => `Rayon « ${name} » créé`,
+    aisleMoved: (name: string) => `Rayon « ${name} » déplacé`,
+    aisleDeleted: (name: string) => `Rayon « ${name} » supprimé`,
+    familyTaken: (name: string, aisle: string) => `La famille « ${name} » existe déjà, ${aisle ? `dans le rayon « ${aisle} »` : 'dans la réserve'}.`,
+    aisleTaken: (name: string) => `Le rayon « ${name} » existe déjà.`,
+    failed: 'Rien n’a été déplacé : l’action a échoué. Réessayez.',
+    mapFailed: 'Le plan n’a pas pu être chargé. Rechargez la page pour réessayer.',
+    /** What letting go here would do. */
+    would: (plan: Plan, piece: Piece, target: Target): string => {
+      const { bay, lid, block } = find(plan, piece) ?? {}
+      const families = familiesOf(plan, piece)
+      const what = lid ? `« ${lid.product.name} »` : bay ? `« ${bay.shelf.item.name} »` : plural(families.length, 'famille', 'familles')
+      switch (target.kind) {
+        case 'family':
+          return `Mettre ${what} dans la famille « ${find(plan, { kind: 'family', id: target.itemId })?.bay?.shelf.item.name ?? ''} »`
+        case 'newFamily':
+        case 'aisle': {
+          const to = find(plan, { kind: 'aisle', id: target.aisleId })?.block
+          const name = to?.kind === 'aisle' ? to.aisle.name : ''
+          return target.kind === 'aisle' ? `Mettre ${what} dans le rayon « ${name} »` : `Faire de ${what} une nouvelle famille du rayon « ${name} »`
+        }
+        case 'place':
+          return piece.kind === 'aisle' && block?.kind === 'aisle' ? `Déplacer le rayon « ${block.aisle.name} » ici` : `Créer un rayon ici avec ${what}`
+      }
+    },
+    wouldNothing: 'Lâcher ici ne change rien',
+  },
   review: {
     title: 'Avant de commander',
     progress: (n: number, total: number) => `${n} sur ${total}`,
-    rhythm: (days: number) => `Il en faut tous les ${duration(days)} environ.`,
+    rhythm: (days: number) => `Il en faut ${every(days)} environ.`,
     last: (iso: string) => `Dernier achat le ${day(iso)}.`,
     always: 'Vous en prenez à chaque fois.',
     ranOut: 'Vous avez signalé qu’il n’y en a plus.',
     take: 'J’en prends',
     keep: 'J’en ai encore',
     done: 'C’est vérifié',
-    added: (n: number) => (n === 0 ? 'Aucun produit ajouté à la liste.' : `${plural(n, 'produit ajouté', 'produits ajoutés')} à la liste.`),
+    added: (n: number) => (n === 0 ? 'Aucune famille ajoutée à la liste.' : `${plural(n, 'famille ajoutée', 'familles ajoutées')} à la liste.`),
     seeList: 'Voir la liste',
     nothing: 'Rien à vérifier aujourd’hui.',
   },
@@ -264,13 +351,18 @@ export const t = {
     summary: (trips: number, cents: number) => `Vous faites les courses ${decimal.format(trips)} fois par mois, pour ${about(cents)} en moyenne.`,
     since: (iso: string, n: number) => `D’après ${plural(n, 'ticket', 'tickets')} depuis le ${dayWithYear(iso)}.`,
     months: 'Dépenses par mois',
-    departments: 'Où part l’argent, sur 90 jours',
-    products: 'Vos produits',
+    spending: 'Où part l’argent, sur 90 jours',
+    total: (cents: number) => `${about(cents)} au total, par rayon puis par famille`,
+    otherPlaces: (n: number) => (n < 2 ? 'Autre rayon' : `Autres rayons (${n})`),
+    unsorted: 'Libellés à ranger',
+    ignored: 'Libellés ignorés',
+    families: 'Vos familles de produits',
     empty: 'Les habitudes apparaîtront avec les premiers tickets.',
-    logout: 'Se déconnecter',
   },
   item: {
-    rhythm: (days: number) => `Il en faut tous les ${duration(days)} environ`,
+    /** Above the name of the family. The place is not known at first. */
+    level: (place: string | undefined) => place === undefined ? 'Famille' : place === '' ? 'Famille sans rayon' : `Famille du rayon ${department(place)}`,
+    rhythm: (days: number) => `Il en faut ${every(days)} environ`,
     unknown: 'Pas encore assez d’achats pour connaître le rythme',
     faster: 'Le rythme s’accélère depuis quelques achats.',
     slower: 'Le rythme ralentit depuis quelques achats.',
@@ -298,16 +390,155 @@ export const t = {
     toOrder: 'Produit à recommander',
     ranOut: 'Il n’y en a plus',
     elsewhere: 'Acheté ailleurs',
-    kind: 'Quand le proposer',
+    kind: 'Quand proposer cette famille',
     kinds: { cyclic: 'Quand il en manque', always: 'À chaque fois', occasional: 'Jamais' },
-    name: 'Nom',
+    name: 'Nom de la famille',
     manualDays: 'Durée du produit habituel, en jours',
     save: 'Enregistrer',
     saved: 'Enregistré',
-    products: 'Produits suivis',
-    productShown: 'Produit affiché',
+    products: 'Produits de cette famille',
+    labels: 'Libellés sur vos tickets :',
+    productShown: 'Achats et prix du produit',
     source: (s: LabelSource) => `${t.receipts.retailers[s.retailer]}, ${plural(s.count, 'achat', 'achats')}, dernier ticket le ${dayWithYear(s.at)}`,
     redoText: '« Refaire » renvoie les libellés au rangement. Vos tickets ne changent pas.',
+  },
+  guide: {
+    title: 'Comment ça marche',
+    intro: 'Vos tickets de caisse disent ce que vous achetez. L’application en déduit ce qu’il reste chez vous et ce qu’il faut racheter.',
+    levels: { aisle: 'Rayon', family: 'Famille', product: 'Produit', label: 'Libellé', receipt: 'Ticket' },
+    example: {
+      aisle: 'Crémerie',
+      family: 'beurre',
+      products: [{ name: 'beurre doux 250g', label: 'BEURRE DX PLAQ.250G' }, { name: 'beurre doux 500g', label: 'BEURRE DX PLAQ.500G' }],
+      shop: 'Votre magasin',
+      lines: [
+        { label: 'BEURRE DX PLAQ.250G', price: '2,80' },
+        { label: 'CAFE MOULU ARABICA', price: '3,95' },
+        { label: 'BEURRE DX PLAQ.500G', price: '5,20' },
+      ],
+    },
+    caption: 'Le libellé fait le lien : c’est le texte imprimé sur le ticket.',
+    data: {
+      id: 'donnees', short: 'Les données', title: 'Du rayon au ticket',
+      text: 'Tout est rangé en quatre niveaux, du plus large au plus précis. Le dernier vient de vos tickets.',
+      terms: [
+        { name: 'Rayon', text: 'Une partie du magasin, comme vous la dessinez sur le plan. Il range les familles.' },
+        { name: 'Famille', text: 'Ce qui s’épuise, quelle que soit la marque. C’est un bocal du placard : il a un niveau et un rythme.' },
+        { name: 'Produit', text: 'Ce que vous achetez, avec sa marque et sa taille. Il a un prix, que l’on suit dans le temps.' },
+        { name: 'Libellé', text: 'Le nom imprimé sur le ticket. Un produit peut en avoir plusieurs, par exemple un par enseigne.' },
+      ],
+    },
+    sort: {
+      id: 'ranger', short: 'Ranger', title: 'Ranger les libellés', open: 'Ouvrir Ranger',
+      text: 'Un ticket abrège les noms. Ranger, c’est dire une fois à quel produit et à quelle famille correspond un libellé.',
+      steps: [
+        'Les tickets arrivent de votre boîte mail.',
+        'Chaque nouveau libellé attend dans Ranger, avec un produit et une famille proposés.',
+        'Vous validez ou corrigez. Un sac de caisse, par exemple, peut être ignoré.',
+      ],
+      after: 'Ensuite, ce libellé est reconnu sur tous les tickets, anciens et nouveaux. En cas d’erreur, « Refaire », sur la page de la famille, le renvoie dans Ranger.',
+    },
+    need: {
+      id: 'racheter', short: 'Racheter', title: 'Savoir quand racheter', open: 'Vérifier avant de commander',
+      text: 'L’application compare la date de vos achats à votre rythme habituel, et en déduit ce qu’il reste dans chaque bocal.',
+      jars: { ok: 'Il en reste pour 7 jours ou plus', low: 'Moins de 7 jours : à racheter', unknown: 'Rythme encore inconnu' },
+      rhythm: 'Le rythme est connu après trois jours d’achat différents. Avant cela, vous pouvez donner vous-même une durée, sur la page de la famille.',
+      correct: 'C’est une estimation, vous pouvez la corriger',
+      answers: [
+        { name: 'J’en ai encore', text: 'La famille n’est plus proposée pendant quelque temps.' },
+        { name: 'Il n’y en a plus', text: 'Le bocal est vide tout de suite, et la famille va sur la liste.' },
+        { name: 'Acheté ailleurs', text: 'Compte comme un achat, même sans ticket.' },
+      ],
+    },
+    list: {
+      id: 'liste', short: 'La liste', title: 'La liste de courses', open: 'Ouvrir la liste',
+      text: 'La liste contient ce que vous avez décidé d’acheter. L’application propose, elle n’ajoute rien toute seule.',
+      steps: [
+        'Ajoutez avec « J’en prends » dans Avant de commander, avec « Il n’y en a plus », ou en tapant un nom.',
+        'Chaque ligne montre le produit à prendre : celui que vous avez choisi, sinon l’habituel.',
+        'Cochez pendant la commande, ou copiez la liste.',
+      ],
+      after: 'Quand le ticket arrive, ce qui a été acheté quitte la liste. N’importe quel produit de la famille convient.',
+    },
+    habits: {
+      id: 'habitudes', short: 'Les habitudes', title: 'Comprendre vos habitudes', open: 'Ouvrir Habitudes',
+      text: 'Habitudes raconte vos courses passées : ce que vous dépensez, où, et à quel rythme. Tout est calculé à partir de vos tickets.',
+      example: {
+        months: [['2026-07', 21000], ['2026-08', 14500], ['2026-09', 24000], ['2026-10', 26500], ['2026-11', 22000], ['2026-12', 17500]].map(([name, cents]) => ({ name: String(name), cents: Number(cents) })),
+        places: [
+          { name: 'Crémerie', cents: 14200, families: [{ name: 'fromage', cents: 7900 }, { name: 'beurre', cents: 6300 }] },
+          { name: 'Épicerie', cents: 9800, families: [] },
+          { name: 'Entretien', cents: 5100, families: [] },
+        ],
+        rhythm: { family: 'beurre', bought: 'acheté', next: 'à racheter', gap: '3 semaines' },
+        family: { aisle: 'Crémerie', name: 'beurre', product: 'beurre doux 250g', label: 'BEURRE DX PLAQ.250G', price: '2,80 €' },
+      },
+      tripsTitle: 'Vos courses',
+      tripsText: 'En haut, le nombre de courses par mois et le panier moyen, sur 90 jours. Dessous, une barre par mois donne les dépenses des six derniers mois.',
+      spendingTitle: 'Où part l’argent',
+      spendingText: 'Les dépenses de 90 jours, une barre par rayon, le plus cher d’abord. Touchez un rayon pour voir ses familles, puis une famille pour ouvrir sa page.',
+      rhythmTitle: 'Le rythme d’une famille',
+      rhythmText: 'L’application mesure le temps entre vos achats, en tenant compte des quantités. Elle en déduit la date du prochain.',
+      pageTitle: 'La page d’une famille',
+      pageText: 'Elle s’ouvre depuis « Vos familles de produits », ou en touchant un bocal dans Placard.',
+      parts: [
+        { name: 'La famille', text: 'avec son rayon et son rythme.' },
+        { name: 'Vos réponses', text: 'quand l’estimation se trompe.' },
+        { name: 'Ses réglages', text: ': quand la proposer, son nom, sa durée.' },
+        { name: 'Ses produits', text: 'et leurs libellés. « Refaire » les renvoie dans Ranger.' },
+        { name: 'Les achats et le prix', text: 'd’un produit à la fois. Touchez un graphique pour lire un jour précis.' },
+      ],
+    },
+    plan: {
+      id: 'plan', short: 'Le plan', title: 'Le plan du magasin', open: 'Ouvrir le plan',
+      text: 'Le plan sert à ranger vos familles comme dans votre magasin. Placard et les dépenses d’Habitudes suivent aussitôt vos rayons.',
+      example: { crate: 'Surgelés', waiting: 'frites', aisle: 'Crémerie', family: 'beurre', product: 'beurre doux 250g', other: 'lait' },
+      parts: [
+        { name: 'La réserve', text: 'garde les familles que personne n’a placées, dans une caisse par rayon du ticket.' },
+        { name: 'Un rayon', text: 'est à vous : vous choisissez son nom et sa place.' },
+        { name: 'Une famille', text: 'est entourée de pointillés. Chaque bocal est un de ses produits.' },
+        { name: 'Une place libre', text: 'attend un nouveau rayon.' },
+      ],
+      zoomTitle: 'Se rapprocher',
+      zoomText: 'La molette ou deux doigts changent la distance. Glissez le fond pour vous déplacer, et « Tout voir » pour revenir à l’ensemble.',
+      zoom: ['De loin : les rayons', 'Plus près : les familles', 'De près : les produits'],
+      movesTitle: 'Déplacer',
+      movesText: 'Glissez, puis lâchez. Ce qui va recevoir s’éclaire, et une phrase dit ce qui va se passer.',
+      moves: {
+        family: { name: 'Une famille vers un rayon', text: 'Elle s’y range, avec tous ses produits. Prenez-la par son nom, sous les bocaux.' },
+        product: { name: 'Un produit vers une famille', text: 'Il change de famille, avec ses achats et ses prix. Prenez-le par son bocal.' },
+        crate: { name: 'Une famille vers une place libre', text: 'Un nouveau rayon est créé, et vous choisissez son nom. Une caisse entière de la réserve se glisse de la même façon.' },
+        aisle: { name: 'Un rayon vers une autre place', text: 'Il se déplace avec ses familles. Prenez-le par son nom.' },
+      },
+      moreTitle: 'Bon à savoir',
+      more: [
+        { name: 'Annuler', text: 'Revient sur le dernier déplacement.' },
+        { name: 'Sans glisser', text: 'Touchez un élément : le panneau propose les mêmes déplacements. Pour un rayon, il permet aussi de le renommer, et de le supprimer s’il est vide.' },
+        { name: 'Chercher sur le plan', text: 'Choisissez un rayon, une famille ou un produit dans la liste, et le plan s’en approche.' },
+        { name: 'Rangement automatique', text: 'Une famille que vous n’avez pas placée va d’elle-même dans le rayon qui porte le nom imprimé sur vos tickets, s’il existe.' },
+        { name: 'Sur un téléphone', text: 'Le plan se consulte seulement. Pour déplacer, il faut un écran plus large.' },
+      ],
+    },
+    admin: {
+      id: 'administration', short: 'Administration', title: 'Suivre les tickets', open: 'Ouvrir Administration',
+      text: 'Tout part des tickets reçus par mail. Administration montre comment ils arrivent, et permet de les contrôler.',
+      collectTitle: 'Chercher les tickets',
+      collectText: 'Ce bouton lance une collecte, qui peut aussi démarrer toute seule à heures régulières. Vous la suivez étape par étape :',
+      steps: {
+        open: 'Vos mails ne sont jamais modifiés.',
+        search: 'Seuls les mails de vos enseignes comptent.',
+        read: 'Chaque ligne du PDF est relevée et le total vérifié.',
+        save: 'Un ticket déjà connu n’est pas compté deux fois.',
+        settle: 'Ce que vous venez d’acheter quitte la liste.',
+      },
+      railTitle: 'Tous les tickets',
+      railText: 'Chaque bande est un ticket, du plus ancien au plus récent. Sa longueur est son total, ses tranches sont ses rayons. « Repérer un rayon » en colore un, comme ici en jaune. Touchez une bande pour ouvrir le ticket.',
+      searchText: '« Chercher un achat » retrouve tous vos achats d’un mot, par exemple « beurre », avec leur nombre et leur total.',
+      invalidateTitle: 'Un ticket mal lu',
+      invalidateText: 'Ouvrez-le et comparez-le à son PDF. S’il y a une erreur, invalidez-le : il ne compte plus nulle part, et la prochaine collecte le relit.',
+      invalidate: { wrong: 'Une erreur', aside: 'Invalidé, mis de côté', again: 'Relu, il compte' },
+      after: 'Un ticket illisible n’est jamais deviné ni ignoré en silence : il est signalé ici et dans Placard.',
+    },
   },
   sort: {
     title: 'Ranger les libellés',

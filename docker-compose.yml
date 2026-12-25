@@ -1,6 +1,9 @@
 services:
   placard:
-    build: .
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev} # shown in the bar (ADR 0024)
     ports:
       - "127.0.0.1:8090:8090" # localhost only: the reverse proxy adds HTTPS
     env_file: .env

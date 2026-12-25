@@ -29,9 +29,22 @@ export interface Shelf {
 
 /** A shelf of the pantry, with the products bought, the usual one first. */
 export interface PantryShelf extends Shelf {
-  products: { id: string; name: string }[]
+  products: { id: string; name: string; /** The name suggested for a family of its own. */ family: string }[]
   /** Where it is usually bought, as printed. Empty when not known. */
   department: string
+  /** Where it stands on the map, empty in the reserve. */
+  aisleId: string
+  aisle: string
+  /** Someone put it there. Otherwise, its department has the name of the aisle. */
+  placed: boolean
+}
+
+/** An aisle of the map. The ranks of a column go 0, 1, 2... */
+export interface Aisle {
+  id: string
+  name: string
+  column: number
+  rank: number
 }
 
 export interface ListEntry {
@@ -79,6 +92,12 @@ export function refusalOf(error: unknown): { label: string; reason: Refusal } | 
   if (!(error instanceof ClientResponseError)) return null
   const { label, reason } = error.response as { label?: string; reason?: Refusal }
   return label && reason ? { label, reason } : null
+}
+
+/** The name already given to another aisle or family, when it is why the server refused. */
+export function takenName(error: unknown): string | null {
+  if (!(error instanceof ClientResponseError)) return null
+  return (error.response as { taken?: string }).taken ?? null
 }
 
 /** A product already followed, with the name of its family. */
@@ -129,7 +148,17 @@ export interface Overview {
   averageBasketCents: number
   tripsPerMonth: number
   months: Amount[]
-  departments: Amount[]
+  /** Over 90 days, the largest place first. */
+  spending: { cents: number; places: PlaceSpend[] }
+}
+
+/** What was spent in an aisle of the map, else in a department; without either, its name is empty. */
+export interface PlaceSpend {
+  name: string
+  cents: number
+  families: { itemId: string; name: string; cents: number }[]
+  unsortedCents: number
+  ignoredCents: number
 }
 
 export interface Me {
@@ -269,6 +298,14 @@ export const api = {
   pantry: () => send<PantryShelf[]>('GET', 'pantry'),
   items: () => send<Item[]>('GET', 'items'),
   updateItem: (item: Item) => send<Item>('PATCH', `items/${id(item.id)}`, item),
+  aisles: () => send<Aisle[]>('GET', 'aisles'),
+  createAisle: (aisle: Omit<Aisle, 'id'>) => send<Aisle>('POST', 'aisles', aisle),
+  updateAisle: ({ id: aisleId, ...aisle }: Aisle) => send<void>('PATCH', `aisles/${id(aisleId)}`, aisle),
+  deleteAisle: (aisleId: string) => send<void>('DELETE', `aisles/${id(aisleId)}`),
+  /** In an aisle, in a new one, or in the reserve with an empty ID. */
+  place: (itemIds: string[], to: { aisleId: string } | { aisle: Omit<Aisle, 'id'> }) => send<{ aisleId: string }>('POST', 'items/place', { itemIds, ...to }),
+  /** To a family, or to a new one in an aisle, or in the reserve with an empty ID. */
+  moveProduct: (productId: string, to: { itemId: string } | { family: string; aisleId: string }) => send<{ itemId: string }>('POST', `products/${id(productId)}/move`, to),
   insight: (itemId: string) => send<Insight>('GET', `items/${id(itemId)}/insight`),
   signal: (itemId: string, kind: Signal) => send<void>('POST', `items/${id(itemId)}/signals`, { kind }),
   list: () => send<ListEntry[]>('GET', 'list'),

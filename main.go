@@ -128,20 +128,23 @@ func buildAPI(app core.App, mailbox domain.Mailbox, allows func(email string) bo
 	products := store.Products{App: app}
 	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
 	settle := application.NewSettleList(list, purchases)
+	aisles := store.Aisles{App: app}
+	sorting := application.NewSorting(purchases, items, signals, list, settle)
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: allows}, receipts, receipts, imports, settle, now)
 	return httpapi.API{
-		Pantry:   application.NewPantry(purchases, items, signals, list, now),
-		Shopping: application.NewShopping(purchases, items, list, signals, now),
-		Sorting:  application.NewSorting(purchases, items, signals, list, settle),
-		Insights: application.NewInsights(purchases, items, signals, list, now),
-		Import:   importer,
-		Collect:  application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
-		Archive:  application.NewArchive(receipts, imports),
-		Search:   application.NewSearch(receipts, labels, products, items),
-		Items:    items,
-		Products: products,
-		Imports:  imports,
-		Users:    store.UsersCollection,
+		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
+		Shopping:  application.NewShopping(purchases, items, list, signals, now),
+		Sorting:   sorting,
+		Arranging: application.NewArranging(aisles, items, products, sorting, settle),
+		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
+		Import:    importer,
+		Collect:   application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
+		Archive:   application.NewArchive(receipts, imports),
+		Search:    application.NewSearch(receipts, labels, products, items),
+		Items:     items,
+		Products:  products,
+		Imports:   imports,
+		Users:     store.UsersCollection,
 	}
 }
 

@@ -2,8 +2,13 @@
 
 ## Overview
 - Over the last 90 days: average basket, shopping days per month (a history shorter than 90
-  days is brought to its own length, 30 days at least), the 5 departments with the most
-  spending. Purchases without department count together, as "Sans rayon".
+  days is brought to its own length, 30 days at least), and the spending, by place.
+- A place is where the jar of a family stands (pantry.md): its aisle, else its usual department, else "Sans
+  rayon". All the purchases of the family count there, whatever the department printed. A label to sort, or
+  ignored, has no family: it counts in the aisle named like the department printed, else in this department,
+  and is told apart. Names that differ by case or accents only are one place.
+- Every line of the receipts of the period counts once: the places add up to the total, and what is in a
+  place adds up to its amount. `GET /overview` gives them all (`spending`), the largest first.
 - Spending of the last 6 calendar months, the current one included.
 
 ## Item

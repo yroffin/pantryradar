@@ -251,13 +251,20 @@ func (u *Sorting) unused(ctx context.Context, links map[string]string, labels []
 			removal.ProductIDs = append(removal.ProductIDs, id)
 		}
 	}
+	var err error
+	removal.ItemIDs, err = u.emptied(ctx, removal.ProductIDs)
+	return removal, err
+}
+
+// emptied finds the items that only have these products and in which nobody put anything.
+func (u *Sorting) emptied(ctx context.Context, productIDs []string) ([]string, error) {
 	products, err := u.purchases.Products.List(ctx)
 	if err != nil {
-		return removal, err
+		return nil, err
 	}
 	used, left := map[string]bool{}, map[string]bool{}
 	for _, p := range products {
-		if slices.Contains(removal.ProductIDs, p.ID) {
+		if slices.Contains(productIDs, p.ID) {
 			left[p.ItemID] = true
 		} else {
 			used[p.ItemID] = true
@@ -265,28 +272,29 @@ func (u *Sorting) unused(ctx context.Context, links map[string]string, labels []
 	}
 	entries, err := u.list.List(ctx)
 	if err != nil {
-		return removal, err
+		return nil, err
 	}
 	for _, e := range entries {
 		used[e.ItemID] = true
 	}
 	signals, err := u.signals.List(ctx)
 	if err != nil {
-		return removal, err
+		return nil, err
 	}
 	for _, s := range signals {
 		used[s.ItemID] = true
 	}
+	var out []string
 	items, err := u.items.List(ctx)
 	if err != nil {
-		return removal, err
+		return nil, err
 	}
 	for _, i := range items {
 		if left[i.ID] && !used[i.ID] && i.Untouched() {
-			removal.ItemIDs = append(removal.ItemIDs, i.ID)
+			out = append(out, i.ID)
 		}
 	}
-	return removal, nil
+	return out, nil
 }
 
 func (u *Sorting) productNamed(ctx context.Context, name, itemName string) (domain.Product, error) {
@@ -321,9 +329,11 @@ func (u *Sorting) Update(ctx context.Context, item domain.Item) (domain.Item, er
 	if item.ManualDays < 0 || item.ManualDays > 730 {
 		return domain.Item{}, domain.Invalid("manual days must be between 0 and 730")
 	}
-	if _, err := findItem(ctx, u.items, item.ID); err != nil {
+	before, err := findItem(ctx, u.items, item.ID)
+	if err != nil {
 		return domain.Item{}, err
 	}
+	item.AisleID = before.AisleID // moved on the map only
 	return u.items.Save(ctx, item)
 }
 

@@ -53,8 +53,8 @@ export function Rail({ receipts, department }: { receipts: Receipt[]; department
         <ol className="flex w-max min-w-full">
           {byMonth(receipts).map((group) => (
             <li key={group.month}>
-              <h3 className="pr-4 text-sm whitespace-nowrap text-slate">{group.month}</h3>
-              <ol className="mt-1 flex items-start gap-1 border-t-6 border-cobalt pr-4" style={{ minHeight: longest + 16 }}>
+              <h3 className="pr-4 text-sm whitespace-nowrap text-text-muted">{group.month}</h3>
+              <ol className="mt-1 flex items-start gap-1 border-t-6 border-primary pr-4" style={{ minHeight: longest + 16 }}>
                 {group.receipts.map((r) => (
                   <li key={r.number}>
                     <Link
@@ -65,7 +65,7 @@ export function Rail({ receipts, department }: { receipts: Receipt[]; department
                       onPointerEnter={() => setCurrent(r.number)}
                       className="group flex w-7 flex-col items-center"
                     >
-                      <span className="h-2 w-1 bg-cobalt" />
+                      <span className="h-2 w-1 bg-primary" />
                       <Strip receipt={r} department={department} height={Math.max(shortest, (r.totalCents / most) * longest)} current={r.number === entry} />
                     </Link>
                   </li>
@@ -82,17 +82,17 @@ export function Rail({ receipts, department }: { receipts: Receipt[]; department
 function Strip({ receipt, department, height, current }: { receipt: Receipt; department: string; height: number; current: boolean }) {
   return (
     <span className={current ? 'drop-shadow-current' : 'drop-shadow-paper'}>
-      <span className="relative flex w-6 flex-col gap-0.5 bg-porcelain p-0.5 pb-2 paper" style={{ height }}>
+      <span className="relative flex w-6 flex-col gap-0.5 bg-surface p-0.5 pb-2 paper" style={{ height }}>
         {receipt.departments.map((d) => (
           <span
             key={d.name}
-            className={`min-h-0 ${receipt.invalidated ? 'hatched' : d.name === department ? 'bg-butter' : department ? 'bg-mist' : 'bg-cobalt/35'}`}
+            className={`min-h-0 ${receipt.invalidated ? 'hatched' : d.name === department ? 'bg-highlight' : department ? 'bg-muted' : 'bg-primary/35'}`}
             style={{ flex: `${Math.max(0, d.cents)} 1 0` }}
           />
         ))}
         {receipt.invalidated && (
           <svg className="absolute inset-0 size-full" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M1 1l8 8M9 1l-8 8" stroke="var(--color-tomato)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            <path d="M1 1l8 8M9 1l-8 8" stroke="var(--color-alert)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
           </svg>
         )}
       </span>

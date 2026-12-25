@@ -1,36 +1,74 @@
 # Spec: Screens
 
-Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 px wide without side scroll.
+One bar at the top leads to every screen. French, phone first, 390 px wide without side scroll.
+Only Plan du magasin needs a wider screen, to rearrange.
 
+- **Width**: under 1024 px, one column. From 1024 px, the content takes the whole window, up to 1920 px, then stays
+  centred. Sentences, buttons and fields do not stretch with it. Lists are in as many columns of 320 px at least as fit, read
+  row by row. The order of reading and of the keyboard is the one of the phone. Each screen shares the width out:
+  - Placard: the sentence and its buttons on one row, then the cards side by side, 256 px wide at least, with smaller jars (56 px
+    wide instead of 80);
+  - Liste: adding and copying on the left, the entries on the right;
+  - Habitudes: the months beside "Où part l'argent", then the families;
+  - Famille: the family, its actions, settings and products on the left; its purchases and price on the right;
+  - Ranger: the batch in two columns;
+  - Administration: the button and the outcome on the left, the last collections on the right;
+  - Tickets: the title beside the search, the rail over the whole width, then the list or the results;
+  - Ticket: the receipt as printed on the left; its text, PDF, source and mails on the right;
+  - Guide: the contents stay in view on the left; most drawings stand beside their text;
+  - Avant de commander, one label at a time in Ranger, Collecte and the sign-in stay in one narrow column. Plan always
+    takes the whole window.
+
+- **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought,
+  with its price), "libellé" (as printed on the receipts).
+- **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
+  whatever the system asks for. A button of the bar switches to light and back; this browser remembers
+  it, also after a sign-out. The bar of the browser follows. The font and every colour of both themes are in
+  `web/src/theme.css`. The installed app takes its colours from the dark theme.
 - **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
   it. It appears from the shop down to the price, under a radar sweep, while a bar fills with time; then
   it fades out, within 3 seconds in all. A tap or any key skips it. It shows when someone enters the
   app: after each sign-in, and once per opening of the tab or of the installed app when already signed in.
   Not on the sign-in screen, on a reload nor after "Se déconnecter". A picture not there after
   1 second is given up. With reduced motion, it is still.
-- **Header**: on every screen but the sign-in, it stays at the top while scrolling. It shows the initial,
-  the name and the email of the person signed in, or the email alone without a name, cut when too long,
-  and "Se déconnecter", which leads to the sign-in screen, even without the server.
-- **Placard** (`/`): a sentence naming what runs out; buttons to the review and to the labels
-  to sort when there are some; the jars by department (pantry.md), in alphabetical order, "Sans
+- **Bar**: on every screen, it stays at the top while scrolling. It shows the icon, "Pantry Radar", the version, the menu, the
+  button of the theme, then the initial, the name and the email of the person signed in, or the email
+  alone without a name, cut when too long (the initial only from 1024 to 1280 px wide), and "Se déconnecter", which leads to the sign-in screen, even
+  without the server.
+  - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Chercher les tickets"
+    (the screen Administration) and "Tous les tickets" (Tickets), and Guide. The entry of the current screen is marked,
+    also from Famille, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
+  - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
+    "Se déconnecter". It closes the same way.
+  - The version, small and muted, is the one of the web app this browser runs: "v1.0.3", "v1.0.3-dev" when built with
+    changes not committed, "dev" when the build did not know it.
+  - Signed out: the icon, the title, the version, the theme and "Se connecter", which does the same as the button of the page.
+    The demo, which asks for a password, does not have it in the bar.
+- **Placard** (`/`): a sentence naming what runs out, in the main colour; buttons to the review and to the labels
+  to sort when there are some; a card of jars per aisle, else per department (pantry.md), in alphabetical order, "Sans
   rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
   a list, whatever their department, those that left the habits; the number of unreadable mails, as a link to
   Administration. A label on each jar gives the number of products followed in the family, if any. A tap
   on it, the mouse over it or the keyboard focus opens a tip with their names, the usual one first. One
   tip is open at a time; a second tap, a tap elsewhere or Escape closes it. The rest of the jar opens
-  Produit.
+  Famille.
 - **Avant de commander** (`/revue`): one card at a time. Right or "J'en prends", left or
   "J'en ai encore". A card leaves once its answer is saved. With two products or more, "Produit à
   recommander", under the card, selects the one to take, the usual one at first; the card is then
   smaller. A long choice scrolls in its own area, and the two answers stay on screen.
 - **Liste** (`/liste`): add by name, check, remove, copy as text. Each entry shows a product.
-- **Habitudes** (`/habitudes`): overview, then every item.
-- **Produit** (`/habitudes/:id`): rhythm, trend, purchases of 12 months and price of
-  one product, signals, kind, name, duration, products with their labels. With two products or more, "Produit à
+- **Habitudes** (`/habitudes`): overview, then every family with its rhythm. "Où part l'argent" (insights.md) gives the total, a bar
+  for each of the five largest places, then the others in one line, "Autres rayons", with their number and sum, which
+  unfolds them. A place unfolds its families, the largest first, each a link to Famille, then "Libellés à ranger", a link to
+  Ranger, and "Libellés ignorés". Several can be open at once.
+- **Famille** (`/habitudes/:id`), from the family down: that it is a family, with its aisle, else its department, as in
+  Placard; its name, rhythm, trend, signals, kind, name to change and duration; its products with their labels; then
+  the purchases of 12 months and the price of one product. "Retour" goes to the screen one comes from, else to Habitudes.
+  With two products or more, "Produit à
   recommander" selects the one the list asks for, else the usual one; "Il n'y en a plus" puts the
   item on the list with the product selected, or changes the one asked for. "Refaire" sends the labels of a
   product, or one of them, back to Ranger, which opens on it. Under each label, a line per shop gives its
-  purchases and opens its last receipt. "Produit affiché", above
+  purchases and opens its last receipt. "Achats et prix du produit", above
   the purchases and the price, selects the product both are about, the usual one at first, whatever the
   list asks for; it changes nothing else. With a single product, its name stands there. Its two charts:
   - purchases: a bar per shopping day, at its date, as high as its quantity, from zero. Without any in 12
@@ -55,16 +93,36 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   The screen tells the words to check and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
-- **Administration** (`/administration`): the button that collects the receipts, the outcome of the
-  last collection or that one is running, the number of unreadable mails, a link to the receipts, the
-  last 20 collections.
+- **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.
+  - The shop: aisles in columns, each with its name and its number of families at its top, then its families, by
+    name. The products stand on shelves as the jars of Placard, in the same colour, the name of the family then
+    theirs under them, and a dashed line around each family. The jars are always full: the map does not tell the stock. Families that left the habits
+    are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
+  - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
+    "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
+  - From afar, only aisles and crates have their name, in full and never over a jar; closer, the families, then
+    the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
+  - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
+    What is selected shows its family and its aisle, with a link to Famille.
+  - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
+    there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
+    to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
+    drop elsewhere changes nothing.
+  - A new family or aisle asks for its name, suggested. One already used is refused, with where the family is.
+  - The panel does every move without dragging, with the keyboard. It also adds and renames an aisle, and deletes an empty one.
+  - "Annuler" undoes the last move. What left the list with it does not come back.
+  - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
+    under the shop, the panel under the map.
+- **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
+  last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
+  collections.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
-- **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of
+- **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of
   the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
   characters. The results take the place of what follows, and stay when coming back from one of them
-  with the browser: number of purchases and total, then a block per jar, a link to Produit; one for the labels
+  with the browser: number of purchases and total, then a block per jar, a link to Famille; one for the labels
   to sort, each a link to Ranger; one for the ignored ones. Each label unfolds its purchases, with
   their shop, which open their receipt. An invalidated one is crossed out. Without search:
   - the rail: a strip of paper per receipt, oldest first, by month, opened on the newest. Its
@@ -80,6 +138,11 @@ Four tabs: Placard, Liste, Habitudes, Administration. French, phone first, 390 p
   its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
   button invalidates it, after confirmation. What is missing is told, and so is the reason when the last
   reading failed.
+- **Guide** (`/guide`), "Comment ça marche": a drawing of the hierarchy, from an aisle to a line of a receipt, then how to
+  sort the labels, how the app knows what to buy again, the list, Habitudes, the map and Administration, each with a link to its screen. Three
+  parts are drawn too, with invented data. Habitudes: the months, the aisles, the rhythm, the page of a family. The map: its
+  parts, what shows at each distance, each move with what receives it. Administration: the steps of a collection, the
+  strips of the receipts, one invalidated then read again. The page asks nothing to the server. A rule that changes there changes here too.
 - While a collection runs, Administration and Collecte refresh every second. When it
   ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.

@@ -17,13 +17,14 @@ const x6: ProductInsight = {
   bought: [{ on: '2025-03-02', quantity: 5 }], prices: [{ on: '2025-03-02', cents: 215 }],
 }
 
-function page(products: ProductInsight[], listed = '') {
+function page(products: ProductInsight[], listed = '', place?: { aisle: string; department: string }) {
   const insight: Insight = {
     shelf: { item: { id: 'eggs', name: 'œufs', kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 12, daysLeft: 9, level: 0.8, lastPurchase: '2026-12-01', purchases: 3, onList: false, review: false },
     trend: '', products, listed,
   }
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(['insight', 'eggs'], insight)
+  if (place) client.setQueryData(['pantry'], [{ ...insight.shelf, ...place }])
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/habitudes/eggs']}>
@@ -52,10 +53,22 @@ describe('Produit', () => {
     expect(html).toContain('stable depuis le 1 novembre 2026')
     expect(html).not.toContain('acheté une seule fois')
   })
+  it('says that it is a family, and where it stands', () => {
+    expect(page([x12], '', { aisle: 'crémerie', department: 'OEUFS' })).toContain('Famille du rayon Crémerie')
+    expect(page([x12], '', { aisle: '', department: 'OEUFS' })).toContain('Famille du rayon Oeufs')
+    expect(page([x12], '', { aisle: '', department: '' })).toContain('Famille sans rayon')
+    expect(page([x12])).toContain('>Famille</p>')
+  })
+  it('goes from the family to its products, their labels, then what was bought of one', () => {
+    const html = page([x12, x6])
+    const at = ['Famille', 'Il en faut tous les 12 jours', 'Quand proposer cette famille', 'Nom de la famille', 'Produits de cette famille', 'Libellés sur vos tickets', 'Achats et prix du produit'].map((words) => html.indexOf(words))
+    expect(at).not.toContain(-1)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  })
   it('puts one choice above both sections', () => {
     const html = page([x12, x6])
-    expect(html.split('Produit affiché')).toHaveLength(2)
-    expect(html.indexOf('Produit affiché')).toBeLessThan(html.indexOf('Achats des douze derniers mois'))
+    expect(html.split('Achats et prix du produit')).toHaveLength(2)
+    expect(html.indexOf('Achats et prix du produit')).toBeLessThan(html.indexOf('Achats des douze derniers mois'))
   })
   it('leads from each label to the last receipt of each shop', () => {
     const html = page([x12])
@@ -66,7 +79,8 @@ describe('Produit', () => {
   })
   it('names the only product, without a choice', () => {
     const html = page([x12])
-    expect(html).not.toContain('Produit affiché')
+    expect(checked(html, 'shown')).toEqual([])
+    expect(html).toContain('Achats et prix du produit')
     expect(html).toContain('>œufs x12</p>')
   })
   it('gives the last purchase and the price of a product not bought for a year', () => {

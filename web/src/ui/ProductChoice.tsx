@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export const chip = 'flex min-h-11 items-center rounded-full px-4 ring-2 ring-mist ring-inset peer-checked:bg-butter peer-checked:font-semibold peer-checked:ring-cobalt peer-focus-visible:outline-3 peer-focus-visible:outline-cobalt'
+export const chip = 'flex min-h-11 items-center rounded-full px-4 ring-1 ring-border ring-inset peer-checked:bg-highlight peer-checked:text-on-highlight peer-checked:font-semibold peer-checked:ring-primary peer-focus-visible:outline-3 peer-focus-visible:outline-primary'
 
 /** One product among those of the family. The legend is given by the caller. */
 export function ProductChoice({ name, products, chosen, choose, disabled = false, listClass = '', children }: {
