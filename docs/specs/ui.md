@@ -129,7 +129,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
 - **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
   collections.
-  Under the button, a box, "Forcer l'acceptation sans DMARC", is for the next collection only. It is ticked and locked when
+  The button waits while a collection runs. Above it, a box, "Forcer l'acceptation sans DMARC", is for the next collection only. It is ticked and locked when
   `ACCEPT_WITHOUT_DMARC=1`.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
   "Réinitialiser", under "Repartir de zéro", forgets all that was sorted and arranged (receipts.md). It asks first, with the

@@ -39,15 +39,17 @@ export function Administration() {
             <p className="text-text-muted">{t.scans.text}</p>
             {me.data.scanMaxDays > 0 && <p className="text-text-muted">{t.scans.limit(me.data.scanMaxDays)}</p>}
           </div>
-          <section className="flex flex-col items-start gap-2">
+          <section className="flex flex-col gap-4">
             {me.data.canScan ? (
               <>
-                <Button tone="quiet" disabled={start.isPending} onClick={() => start.mutate(withoutDmarc)}>{t.scans.start}</Button>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 has-disabled:cursor-default">
-                  <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={withoutDmarc || me.data.acceptWithoutDmarc} disabled={me.data.acceptWithoutDmarc} onChange={(e) => setWithoutDmarc(e.target.checked)} aria-describedby={hint} />
-                  {t.scans.withoutDmarc}
-                </label>
-                <p id={hint} className="text-sm text-text-muted">{me.data.acceptWithoutDmarc ? t.scans.withoutDmarcSet : t.scans.withoutDmarcText}</p>
+                <div>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 has-disabled:cursor-default">
+                    <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={withoutDmarc || me.data.acceptWithoutDmarc} disabled={me.data.acceptWithoutDmarc} onChange={(e) => setWithoutDmarc(e.target.checked)} aria-describedby={hint} />
+                    {t.scans.withoutDmarc}
+                  </label>
+                  <p id={hint} className="pl-9 text-sm text-text-muted">{me.data.acceptWithoutDmarc ? t.scans.withoutDmarcSet : t.scans.withoutDmarcText}</p>
+                </div>
+                <Button className="lg:min-w-80 lg:self-start" disabled={start.isPending || running} onClick={() => start.mutate(withoutDmarc)}>{t.scans.start}</Button>
               </>
             ) : (
               <p>{t.scans.noMailbox}</p>
