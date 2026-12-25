@@ -53,8 +53,11 @@ export function duration(days: number): string {
 export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 'conjunction' }).format(names)
 
 export const t = {
-  appName: 'Placard',
-  tabs: { pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan', admin: 'Administration' },
+  appName: 'Pantry Radar',
+  menu: {
+    title: 'Menu', pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan',
+    admin: 'Administration', collect: 'Chercher les tickets', receipts: 'Tous les tickets',
+  },
   loading: 'Chargement',
   splash: { skip: 'Passer l’écran d’ouverture' },
   retry: 'Réessayer',

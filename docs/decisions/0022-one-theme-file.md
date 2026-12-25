@@ -14,7 +14,7 @@ the styles, the jars, the page and the manifest, under names of materials (cobal
   `:root[data-theme='light']`. The choice is kept in localStorage, and applied by a script in the page before
   the first paint.
 - The cobalt stays the main colour, lighter in dark: it could not be read on black.
-- Roboto comes from an npm package, not from Google: it works offline and tells nobody about the visit.
+- The font, Geist, comes from an npm package, not from Google: it works offline and tells nobody about the visit.
 - A test refuses a colour written elsewhere, or missing from one theme.
 
 ## Consequences

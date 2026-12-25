@@ -20,8 +20,13 @@ export function ButtonLink({ tone = 'primary', className = '', ...rest }: Compon
   return <Link className={`${shape} ${tones[tone]} ${className}`} {...rest} />
 }
 
+/** The whole window: the bar, then a screen. Clipped: a card being swiped must not widen the page. */
+export function Page({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-dvh flex-col overflow-x-clip">{children}</div>
+}
+
 export function Screen({ children }: { children: ReactNode }) {
-  return <main className="dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 [header~&]:pt-7">{children}</main>
+  return <main className="dots mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-5 pt-7 pb-[calc(3rem+env(safe-area-inset-bottom))]">{children}</main>
 }
 
 export function BackLink({ to }: { to: string }) {
@@ -67,13 +72,10 @@ const paths = {
   next: 'M9 5l7 7-7 7',
   check: 'M5 13l4.5 4.5L19 7',
   close: 'M6 6l12 12M18 6L6 18',
-  pantry: 'M4 4h16v16H4zM4 12h16M8 8h2M8 16h2',
-  list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
-  plan: 'M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20',
-  admin: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4',
+  down: 'M6 9l6 6 6-6',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
   moon: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z',
-  habits: 'M4 19V11M10 19V5M16 19v-6M21 19H3',
 }
 
 export function Icon({ name, size = 24 }: { name: keyof typeof paths; size?: number }) {

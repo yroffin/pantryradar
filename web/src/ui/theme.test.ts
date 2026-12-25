@@ -42,9 +42,9 @@ describe('theme', () => {
     const shared = names(dark).filter((n) => n !== '--color-night' && n !== '--color-radar')
     expect(names(light).sort()).toEqual(shared.sort())
   })
-  it('uses Roboto, served by the app', () => {
-    expect(theme).toContain("@import '@fontsource-variable/roboto'")
-    expect(theme).toMatch(/--font-sans: 'Roboto Variable'/)
+  it('uses Geist, served by the app', () => {
+    expect(theme).toContain("@import '@fontsource-variable/geist'")
+    expect(theme).toMatch(/--font-sans: 'Geist Variable'/)
   })
   it('keeps every colour in theme.css', () => {
     for (const [file, source] of Object.entries(sources)) {

@@ -148,7 +148,7 @@ export function SortLabels() {
           <Fields names={names} onChange={changeOf(current.label)} />
         </form>
       )}
-      <div key="bar" className="sticky top-(--header) bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-background px-5 py-3">
+      <div key="bar" className="sticky top-(--header) bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3 empty:hidden">
           <p role="status" className="font-semibold empty:hidden">{done && (done.ignored ? t.sort.setAside : t.sort.sorted(done.labels.length))}</p>
           {done && <Button tone="quiet" disabled={busy} onClick={() => { forgetErrors(); undo.mutate(done) }}>{t.sort.undo}</Button>}
@@ -170,7 +170,7 @@ export function SortLabels() {
           {current && waiting.length > 0 && <Button tone="quiet" onClick={() => { setOneByOne(false); ask(null) }}>{t.sort.byBatch}</Button>}
         </div>
       )}
-      {!inBatch && !current && <ButtonLink to="/" className="self-start">{t.tabs.pantry}</ButtonLink>}
+      {!inBatch && !current && <ButtonLink to="/" className="self-start">{t.menu.pantry}</ButtonLink>}
       <Ignored onRedo={(label) => { setDone(null); ask(label) }} />
     </Screen>
   )

@@ -74,7 +74,7 @@ L'admin est sur `/_/`. Si l'appli est publique, réserver ce chemin au réseau i
 reverse proxy.
 
 ### 5. Premier import
-« Chercher les tickets » dans l'onglet Administration importe tout l'historique ; la collecte se
+Administration, « Chercher les tickets », puis le bouton du même nom importe tout l'historique ; la collecte se
 suit étape par étape. Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 

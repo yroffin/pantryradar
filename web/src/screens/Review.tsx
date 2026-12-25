@@ -72,7 +72,7 @@ function Deck({ initial }: { initial: PantryShelf[] }) {
           <legend className="mb-1 text-lg font-semibold">{t.item.toOrder}</legend>
         </ProductChoice>
       )}
-      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-5 flex flex-col gap-2 bg-background px-5 py-3">
+      <div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <Problem show={answer.isError} />
         <div className="grid grid-cols-2 gap-3">
           <Button tone="plain" onClick={() => reply('keep')}>{t.review.keep}</Button>

@@ -1,10 +1,10 @@
 # Spec: Screens
 
-Five tabs: Placard, Liste, Habitudes, Plan, Administration. French, phone first, 390 px wide without side scroll.
+One bar at the top leads to every screen. French, phone first, 390 px wide without side scroll.
 Only Plan du magasin needs a wider screen, to rearrange.
 
-- **Look**: Roboto, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
-  whatever the system asks for. A button of the header switches to light and back; this browser remembers
+- **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
+  whatever the system asks for. A button of the bar switches to light and back; this browser remembers
   it, also after a sign-out. The bar of the browser follows. The font and every colour of both themes are in
   `web/src/theme.css`. The installed app takes its colours from the dark theme.
 - **Opening screen**: a full-screen picture, "Pantry Radar", above the app, which loads its data behind
@@ -13,9 +13,17 @@ Only Plan du magasin needs a wider screen, to rearrange.
   app: after each sign-in, and once per opening of the tab or of the installed app when already signed in.
   Not on the sign-in screen, on a reload nor after "Se déconnecter". A picture not there after
   1 second is given up. With reduced motion, it is still.
-- **Header**: on every screen but the sign-in, it stays at the top while scrolling. It shows the initial,
-  the name and the email of the person signed in, or the email alone without a name, cut when too long,
-  the button of the theme, and "Se déconnecter", which leads to the sign-in screen, even without the server.
+- **Bar**: on every screen, it stays at the top while scrolling. It shows the icon, "Pantry Radar", the menu, the
+  button of the theme, then the initial, the name and the email of the person signed in, or the email
+  alone without a name, cut when too long, and "Se déconnecter", which leads to the sign-in screen, even
+  without the server.
+  - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Chercher les tickets"
+    (the screen Administration) and "Tous les tickets" (Tickets). The entry of the current screen is marked,
+    also from Produit, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
+  - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
+    "Se déconnecter". It closes the same way.
+  - Signed out: the icon, the title, the theme and "Se connecter", which does the same as the button of the page.
+    The demo, which asks for a password, does not have it in the bar.
 - **Placard** (`/`): a sentence naming what runs out, in the main colour; buttons to the review and to the labels
   to sort when there are some; a card of jars per aisle, else per department (pantry.md), in alphabetical order, "Sans
   rayon" last, three to a shelf, what runs out first, then those without rhythm, which say so; in
@@ -60,7 +68,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
   The screen tells the words to check and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
-- **Plan du magasin** (`/plan`), the tab "Plan": the shop seen from above.
+- **Plan du magasin** (`/plan`), "Plan" in the menu: the shop seen from above.
   - The shop: aisles in columns, each with its families, by name, and their products, drawn as lids of jars
     in the colour of the family in Placard. Families that left the habits are faded. An aisle keeps its place:
     at most, it slides down its column.
@@ -79,13 +87,13 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
-- **Administration** (`/administration`): the button that collects the receipts, the outcome of the
+- **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
   collections.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
 - **Collecte** (`/administration/collectes/:id`): date, result, origin, duration, and the five steps
   on a line, with their state, counts and duration. The reason of a failure is shown as received.
-- **Tickets** (`/administration/tickets`): number of receipts, total of those that count, date of
+- **Tickets** (`/administration/tickets`), "Tous les tickets" in the menu: number of receipts, total of those that count, date of
   the first. "Chercher un achat" finds purchases by their words (receipts.md) while typing, from two
   characters. The results take the place of what follows, and stay when coming back from one of them
   with the browser: number of purchases and total, then a block per jar, a link to Produit; one for the labels

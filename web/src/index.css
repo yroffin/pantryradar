@@ -48,7 +48,7 @@
 
 @layer base {
   html {
-    /* The account header, that nothing must slip under. */
+    /* The bar at the top, that nothing must slip under. */
     --header: calc(3.75rem + env(safe-area-inset-top));
     scroll-padding-top: var(--header);
     color-scheme: dark;

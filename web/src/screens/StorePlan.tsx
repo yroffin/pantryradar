@@ -131,7 +131,7 @@ export function StorePlan() {
   const failed = write.isError && !naming
 
   return (
-    <main className="flex h-[calc(100dvh-var(--header)-4.25rem-env(safe-area-inset-bottom))] flex-col">
+    <main className="flex h-[calc(100dvh-var(--header))] flex-col pb-[env(safe-area-inset-bottom)]">
       <div className="flex flex-wrap items-center gap-x-5 px-5 py-1">
         <h1 className="text-xl">{t.plan.title}</h1>
         <div className="ml-auto flex gap-5">

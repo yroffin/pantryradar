@@ -1,32 +1,30 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { Tabs } from './App'
+import { Frame } from './App'
 import app from './App.tsx?raw'
-import { t } from './i18n'
-import { Administration } from './screens/Administration'
 
-function shown(path: string, screen: ReactNode) {
-  const client = new QueryClient()
-  client.setQueryData(['me'], { name: '', email: 'ann@example.com', canScan: true, scanMaxDays: 0 })
-  client.setQueryData(['scans'], [])
-  return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}>{screen}</MemoryRouter></QueryClientProvider>)
-}
+const sources = import.meta.glob('./**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
-describe('the tab of the map', () => {
-  it('stands just before Administration', () => {
-    const links = [...shown('/', <Tabs />).matchAll(/href="([^"]*)"/g)].map((m) => m[1])
-    expect(links).toEqual(['/', '/liste', '/habitudes', '/plan', '/administration'])
+describe('the frame of the screens', () => {
+  it('has one bar, at the top, and nothing at the bottom', () => {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter><Frame /></MemoryRouter></QueryClientProvider>,
+    )
+    // React asks for the icon first.
+    expect(html.replace(/^<link[^>]*>/, '')).toMatch(/^<div[^>]*><header class="sticky top-0.*<\/header><\/div>$/)
   })
-  it('opens the map, and is the only one selected there', () => {
-    expect(app).toContain('<Route path="plan" element={<StorePlan />} />')
-    expect(shown('/plan', <Tabs />).match(/<a[^>]*aria-current="page"[^>]*>/g)).toEqual([expect.stringContaining('href="/plan"')])
+  it('gives back the room of the old bar', () => {
+    for (const [file, source] of Object.entries(sources)) {
+      if (!file.includes('.test.')) expect(source, file).not.toContain('4.25rem')
+    }
   })
-  it('replaces the link of Administration', () => {
-    const html = shown('/administration', <Administration />)
-    expect(html).toContain('href="/administration/tickets"')
-    expect(html).not.toContain(t.plan.title)
+  it('keeps every address', () => {
+    const paths = [...app.matchAll(/<Route path="([^"]*)"/g)].map((m) => m[1])
+    expect(paths).toEqual([
+      '/auth/callback', 'revue', 'ranger', 'liste', 'habitudes', 'habitudes/:id', 'plan', 'administration',
+      'administration/collectes/:id', 'administration/tickets', 'administration/tickets/:number', '*', '*',
+    ])
   })
 })
