@@ -6,14 +6,14 @@ export interface Point { x: number; y: number }
 export interface Rect extends Point { width: number; height: number }
 
 type Product = PantryShelf['products'][number]
-/** A product: its jar and its name. Its place is in its bay. */
+/** A product: its pack and its name. Its place is in its bay. */
 export interface Lid extends Point { product: Product }
 /** A family. Its place is in its block. */
 export interface Bay extends Rect { shelf: PantryShelf; lids: Lid[] }
 interface Holder extends Rect {
   id: string
   bays: Bay[]
-  /** How far down each shelf is, under the jars. */
+  /** How far down each shelf is, under the products. */
   boards: number[]
 }
 export interface AisleBlock extends Holder { kind: 'aisle'; aisle: Aisle }
@@ -38,13 +38,13 @@ export type Target =
   | { kind: 'newFamily'; aisleId: string }
   | { kind: 'place'; column: number; rank: number }
 
-/** From top to bottom: the jar, its shelf, the name of the family, the one of the product. */
-export const jarRow = 80
+/** From top to bottom: the pack, its shelf, the name of the family, the one of the product. */
+export const packRow = 80
 export const familyRow = 30
-export const tile = { width: 84, height: jarRow + familyRow + 38 }
+export const tile = { width: 84, height: packRow + familyRow + 38 }
 /** The name of an aisle or crate, above its families. */
 export const title = 60
-/** From afar, the names under the jars are hidden: the jars take their place, and leave more to the title. */
+/** From afar, the names under the products are hidden: the packs take their place, and leave more to the title. */
 export const farDrop = 48
 export const inner = 14
 const bayPad = 10
@@ -64,7 +64,7 @@ function pack(shelves: PantryShelf[], left: number, top: number, width: number):
   const boards: number[] = []
   let [x, y, row] = [left, top, 0]
   const close = () => {
-    for (let at = y; at < y + row; at += tile.height) boards.push(at + jarRow)
+    for (let at = y; at < y + row; at += tile.height) boards.push(at + packRow)
   }
   for (const shelf of [...shelves].sort((a, b) => byName(a.item, b.item))) {
     const perRow = Math.min(Math.max(shelf.products.length, 1), most)
@@ -127,10 +127,11 @@ export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder =
   return { blocks, floor, columns, reserve }
 }
 
-/** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high. */
-export function nameSize(name: string, width: number, height: number, most: number): number {
+/** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high.
+ *  `before`: what the icon in front of it takes, in letters. */
+export function nameSize(name: string, width: number, height: number, most: number, before = 0): number {
   for (let size = most; size > 10; size -= 2) {
-    const perLine = Math.floor(width / (size * 0.6))
+    const perLine = Math.floor(width / (size * 0.6) - before)
     let [lines, used, whole] = [1, 0, true]
     for (const { length } of name.split(' ')) {
       if (length > perLine) whole = false
@@ -140,6 +141,12 @@ export function nameSize(name: string, width: number, height: number, most: numb
     if (whole && lines * size * 1.1 <= height) return size
   }
   return 10
+}
+
+/** The size of the name of a family, so that its longest word stays whole beside the icon. */
+export function familySize(name: string, width: number, most: number): number {
+  const longest = Math.max(...name.split(' ').map((word) => word.length))
+  return Math.max(10, Math.min(most, Math.floor(width / (longest * 0.55 + 1.4))))
 }
 
 /** Everything there is to see, with the titles above. */

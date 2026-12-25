@@ -3,6 +3,7 @@ import { useId, useRef, useState, type SyntheticEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, type LabelUse, refusalOf } from '../api/client'
 import { t } from '../i18n'
+import { Levelled, type Level } from '../ui/Level'
 import { BackLink, Button, ButtonLink, columnsClass, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { currentLabel, type Draft, fold, type Names, namesOf, nextBatch, stillWaiting } from './names'
 
@@ -141,7 +142,7 @@ export function SortLabels() {
       {current && names && (
         <form id="sort" onSubmit={submit} className="flex flex-col gap-4">
           <div role="status" className="rounded-card bg-surface p-5 ring-1 ring-border ring-inset shadow-card">
-            <p className="text-xl font-bold break-words">{current.label}</p>
+            <p className="text-xl font-bold break-words"><Levelled level="label" size={20} unsaid>{current.label}</Levelled></p>
             <p className="mt-1 text-text-muted">{t.sort.seen(current.count, current.department)}</p>
             <p className="text-text-muted">{t.sort.seenAt(current.retailers)}</p>
           </div>
@@ -195,10 +196,10 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
           <input type="checkbox" className="size-6 accent-primary" checked={ticked} onChange={onTick} aria-label={t.sort.tick(names.product)} />
         </label>
         <button type="button" aria-expanded={open} title={t.sort.edit(use.label)} onClick={() => setOpen(!open)} className="min-h-12 min-w-0 flex-1 text-left">
-          <span className="block text-sm break-words text-text-muted">{use.label}</span>
+          <span className="block text-sm break-words text-text-muted"><Levelled level="label" size={14} unsaid>{use.label}</Levelled></span>
           <span className="block text-sm text-text-muted">{t.sort.seenAt(use.retailers)}</span>
-          <Proposal title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
-          <Proposal title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
+          <Proposal level="product" title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
+          <Proposal level="family" title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
         </button>
       </div>
       {open && (
@@ -212,10 +213,10 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
 }
 
 /** A name suggested, next to what it is, and whether it would be created. */
-function Proposal({ title, value, fresh, dim }: { title: string; value: string; fresh: string; dim: boolean }) {
+function Proposal({ level, title, value, fresh, dim }: { level: Level; title: string; value: string; fresh: string; dim: boolean }) {
   return (
     <span className="mt-1 flex items-baseline gap-2">
-      <span className="w-16 shrink-0 text-sm text-text-muted">{title} </span>
+      <span className="w-20 shrink-0 text-sm text-text-muted"><Levelled level={level} size={14}>{title} </Levelled></span>
       <span className={`min-w-0 font-semibold break-words ${dim ? 'text-text-muted' : ''}`}>{value} </span>
       {fresh && <span className="shrink-0 rounded-full bg-highlight text-on-highlight px-2 text-sm">{fresh}</span>}
     </span>
@@ -228,7 +229,7 @@ function Fields({ names, onChange }: { names: Names; onChange: Change }) {
   return (
     <>
       <label className="flex flex-col gap-1">
-        {t.sort.product}
+        <Levelled level="product">{t.sort.product}</Levelled>
         <input className={fieldClass} value={names.product} maxLength={60} onChange={(e) => onChange({ product: e.target.value })} placeholder={t.sort.productPlaceholder} aria-describedby={hint} enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
       </label>
       <div id={hint} className="-mt-2 flex flex-col gap-1 empty:hidden">
@@ -236,7 +237,7 @@ function Fields({ names, onChange }: { names: Names; onChange: Change }) {
         {names.product.trim() !== '' && <p className="text-text-muted">{names.known ? t.sort.joins : t.sort.creates}</p>}
       </div>
       <label className="flex flex-col gap-1">
-        {t.sort.family}
+        <Levelled level="family">{t.sort.family}</Levelled>
         <input className={`${fieldClass} read-only:bg-muted`} value={names.family} readOnly={names.known} maxLength={60} onChange={(e) => onChange({ family: e.target.value })} placeholder={t.sort.familyPlaceholder} list="families" enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
       </label>
       {names.similar.length > 0 && (
@@ -265,7 +266,7 @@ function Ignored({ inColumns, onRedo }: { inColumns: boolean; onRedo: (label: st
   if (!ignored.data?.length) return null
   return (
     <section>
-      <h2>{t.sort.ignored}</h2>
+      <h2><Levelled level="label" size={20}>{t.sort.ignored}</Levelled></h2>
       <ul className={`mt-1 ${inColumns ? columnsClass : ''}`}>
         {ignored.data.map((label) => (
           <li key={label} className="flex items-center justify-between gap-3 border-b border-border">

@@ -23,7 +23,7 @@
   --color-alert: #ff8a75; /* what runs out, errors */
   --color-shadow: #000000;
 
-  /* What is in the jars, one per family. */
+  /* What is in the jars, one per family. Its products have the same on the map. */
   --color-jar-1: #f6c945;
   --color-jar-2: #8fb98a;
   --color-jar-3: #a67c63;

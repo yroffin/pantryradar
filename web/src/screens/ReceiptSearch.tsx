@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type FoundLabel, type FoundPlace } from '../api/client'
 import { dayWithYear, money, t } from '../i18n'
+import { Levelled } from '../ui/Level'
 import { columnsClass, Failure, fieldClass, Icon, Loading } from '../ui/kit'
 
 /** The server refuses less than two letters or digits. */
@@ -76,10 +77,10 @@ function Place({ place: p }: { place: FoundPlace }) {
       <h2>
         {p.place === 'jar' ? (
           <Link to={`/habitudes/${encodeURIComponent(p.itemId)}`} className="flex min-h-11 items-center gap-3">
-            <span className="min-w-0 flex-1 break-words">{p.item}</span>
+            <span className="min-w-0 flex-1 break-words"><Levelled level="family" size={20} unsaid>{p.item}</Levelled></span>
             <Icon name="next" size={20} />
           </Link>
-        ) : t.receipts.places[p.place]}
+        ) : <Levelled level="label" size={20} unsaid>{t.receipts.places[p.place]}</Levelled>}
       </h2>
       <p className="text-text-muted">{t.receipts.foundIn(p.count, p.cents)}</p>
       <ul>

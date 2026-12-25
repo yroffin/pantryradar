@@ -5,6 +5,7 @@ import { FamilySketch, RhythmSketch, SpendingSketch, TripsSketch } from '../ui/H
 import { Hierarchy } from '../ui/Hierarchy'
 import { Jar } from '../ui/Jar'
 import { ButtonLink, Column, Screen } from '../ui/kit'
+import { Levelled, type Level } from '../ui/Level'
 import { MapMoves, MapParts, MapZoom } from '../ui/MapSketch'
 import { CollectSketch, InvalidateSketch, RailSketch } from '../ui/ReceiptsSketch'
 import { chip } from '../ui/ProductChoice'
@@ -37,7 +38,7 @@ export function Guide() {
 
         <Column>
           <Part part={g.data}>
-            <Beside><Hierarchy /><Terms terms={g.data.terms} /></Beside>
+            <Beside><Hierarchy /><Terms terms={g.data.terms} levels={['aisle', 'family', 'product', 'label']} /></Beside>
           </Part>
 
           <Part part={g.sort} to="/ranger">
@@ -159,15 +160,19 @@ function Beside({ children }: { children: ReactNode }) {
   return <div className="contents lg:grid lg:grid-cols-[repeat(2,minmax(0,32rem))] lg:items-start lg:gap-x-12">{children}</div>
 }
 
-function Terms({ terms }: { terms: { name: string; text: string }[] }) {
+/** `levels`: the level each term is, in the same order. */
+function Terms({ terms, levels = [] }: { terms: { name: string; text: string }[]; levels?: Level[] }) {
   return (
     <dl className="flex max-w-prose flex-col gap-3">
-      {terms.map(({ name, text }) => (
-        <div key={name}>
-          <dt className="font-semibold">{name}</dt>
-          <dd className="text-text-muted">{text}</dd>
-        </div>
-      ))}
+      {terms.map(({ name, text }, i) => {
+        const level = levels[i]
+        return (
+          <div key={name}>
+            <dt className="font-semibold">{level ? <Levelled level={level}>{name}</Levelled> : name}</dt>
+            <dd className="text-text-muted">{text}</dd>
+          </div>
+        )
+      })}
     </dl>
   )
 }

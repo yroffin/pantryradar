@@ -57,7 +57,7 @@ describe('Produit', () => {
     expect(page([x12], '', { aisle: 'crémerie', department: 'OEUFS' })).toContain('Famille du rayon Crémerie')
     expect(page([x12], '', { aisle: '', department: 'OEUFS' })).toContain('Famille du rayon Oeufs')
     expect(page([x12], '', { aisle: '', department: '' })).toContain('Famille sans rayon')
-    expect(page([x12])).toContain('>Famille</p>')
+    expect(page([x12])).toContain('>Famille</span>')
   })
   it('goes from the family to its products, their labels, then what was bought of one', () => {
     const html = page([x12, x6])

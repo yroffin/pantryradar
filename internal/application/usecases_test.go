@@ -194,4 +194,15 @@ func TestUpdateItem(t *testing.T) {
 	if _, err := h.sorting.Update(ctx, i); err == nil {
 		t.Error("an unknown kind must be refused")
 	}
+	// Its own name in another case is no conflict; the name of another family is.
+	i.Kind = domain.KindAlways
+	i.Name = "PAIN"
+	_, err = h.sorting.Update(ctx, i)
+	must(t, err)
+	must(t, h.shopping.AddByName(ctx, "crème"))
+	i.Name = "Creme"
+	var taken domain.TakenError
+	if _, err := h.sorting.Update(ctx, i); !errors.As(err, &taken) || taken.Name != "crème" {
+		t.Errorf("got %v", err)
+	}
 }

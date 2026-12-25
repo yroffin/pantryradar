@@ -316,7 +316,7 @@ func (u *Sorting) productNamed(ctx context.Context, name, itemName string) (doma
 	return u.purchases.Products.Save(ctx, domain.Product{Name: name, ItemID: item.ID})
 }
 
-// Update changes the name, the kind or the manual duration of an item.
+// Update changes the name, the kind or the manual duration of an item. The name of another one is refused.
 func (u *Sorting) Update(ctx context.Context, item domain.Item) (domain.Item, error) {
 	name, err := domain.CleanName(item.Name)
 	if err != nil {
@@ -332,6 +332,15 @@ func (u *Sorting) Update(ctx context.Context, item domain.Item) (domain.Item, er
 	before, err := findItem(ctx, u.items, item.ID)
 	if err != nil {
 		return domain.Item{}, err
+	}
+	all, err := u.items.List(ctx)
+	if err != nil {
+		return domain.Item{}, err
+	}
+	for _, i := range all {
+		if i.ID != item.ID && domain.SameName(i.Name, name) {
+			return domain.Item{}, domain.TakenError{Name: i.Name}
+		}
 	}
 	item.AisleID = before.AisleID // moved on the map only
 	return u.items.Save(ctx, item)

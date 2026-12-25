@@ -1,8 +1,17 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { t } from '../i18n'
+import { FullJar } from '../ui/Jar'
+import { Pack } from '../ui/Pack'
 import { Guide } from './Guide'
+
+/** How many times a drawing is there, told by its outline. */
+const outlineOf = (drawing: ReactNode) => / d="[^"]*"/.exec(renderToStaticMarkup(drawing))?.[0] ?? '?'
+const count = (part: string, drawing: ReactNode) => part.split(outlineOf(drawing)).length - 1
+const jar = <FullJar colour="" size={1} />
+const pack = <Pack colour="" size={1} />
 
 // Without a query client: the page would fail if it asked anything to the server.
 const html = renderToStaticMarkup(<MemoryRouter><Guide /></MemoryRouter>)
@@ -14,6 +23,8 @@ describe('the guide', () => {
     const { products, lines } = t.guide.example
     for (const p of products) expect(lines.map((l) => l.label)).toContain(p.label)
     expect(figure.match(/bg-highlight/g)).toHaveLength(products.length)
+    // One jar for the family, a box for each of its products.
+    expect([count(figure, jar), count(figure, pack)]).toEqual([1, products.length])
   })
   it('explains sorting, what to buy again, the list, the habits, the map and the receipts, in this order', () => {
     const at = [t.guide.data, t.guide.sort, t.guide.need, t.guide.list, t.guide.habits, t.guide.plan, t.guide.admin].map((part) => html.indexOf(`<section id="${part.id}"`))
@@ -25,6 +36,9 @@ describe('the guide', () => {
     const { parts, zoom, moves } = t.guide.plan
     for (const text of [...parts.map((p) => p.name), ...zoom, ...Object.values(moves).map((m) => m.name)]) expect(plan).toContain(text)
     expect(plan.match(/outline-highlight/g)).toHaveLength(Object.keys(moves).length)
+    expect(count(plan, jar)).toBe(0)
+    expect(count(plan, pack)).toBeGreaterThan(0)
+    expect(plan).not.toMatch(/boca(l|ux)/)
   })
   it('draws Habitudes: the months, the aisles with one unfolded, the rhythm and the page of a family', () => {
     const part = html.slice(html.indexOf('<section id="habitudes"'), html.indexOf('<section id="plan"'))

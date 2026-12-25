@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { api, takenName, type Aisle, type PantryShelf } from '../api/client'
 import { department, t } from '../i18n'
 import { Button, Failure, fieldClass, Icon, Loading, Screen } from '../ui/kit'
+import { Levelled, type Level } from '../ui/Level'
 import { drawPlan, familiesOf, find, freePlace, type Piece, type Plan, type Target } from './plan'
 
 // React Flow comes with this screen only (ADR 0021).
@@ -22,7 +23,7 @@ const useWide = () => useSyncExternalStore(
 )
 
 /** A name to give before a move that creates something. */
-interface Naming { title: string; name: string; save: (name: string) => Promise<Done> }
+interface Naming { level: Level; title: string; name: string; save: (name: string) => Promise<Done> }
 /** What was done, and how to undo it. */
 interface Done { text: string; undo?: () => Promise<unknown> }
 
@@ -91,7 +92,7 @@ export function StorePlan() {
         run(() => api.moveProduct(product.id, { itemId: target.itemId }).then(() => ({ text: t.plan.moved(product.name, to), undo })))
       } else if (target.kind === 'newFamily') {
         ask({
-          title: t.plan.nameFamily, name: product.family,
+          level: 'family', title: t.plan.nameFamily, name: product.family,
           save: (family) => api.moveProduct(product.id, { family, aisleId: target.aisleId }).then(() => ({ text: t.plan.moved(product.name, family), undo })),
         })
       }
@@ -110,7 +111,7 @@ export function StorePlan() {
         .then(() => ({ text: t.plan.placed(families.map((f) => f.item.name), to), undo: () => putBack(families) })))
     } else if (target.kind === 'place') {
       ask({
-        title: t.plan.nameAisle, name: (families[0]?.department ?? '').toLocaleLowerCase('fr'),
+        level: 'aisle', title: t.plan.nameAisle, name: (families[0]?.department ?? '').toLocaleLowerCase('fr'),
         save: (name) => createAisle({ name, column: target.column, rank: target.rank }, families),
       })
     }
@@ -128,7 +129,8 @@ export function StorePlan() {
     setChosen(piece)
     setLook((n) => n + 1)
   }
-  const failed = write.isError && !naming
+  // A name taken is told under its field.
+  const failed = write.isError && !naming && takenName(write.error) === null
 
   return (
     <main className="flex h-[calc(100dvh-var(--header))] flex-col pb-[env(safe-area-inset-bottom)]">
@@ -136,7 +138,7 @@ export function StorePlan() {
         <h1 className="text-xl">{t.plan.title}</h1>
         <div className="ml-auto flex gap-5">
           {isWide && (
-            <Button tone="quiet" disabled={write.isPending} onClick={() => ask({ title: t.plan.nameAisle, name: '', save: (name) => createAisle({ name, ...freePlace(plan) }, []) })}>
+            <Button tone="quiet" disabled={write.isPending} onClick={() => ask({ level: 'aisle', title: t.plan.nameAisle, name: '', save: (name) => createAisle({ name, ...freePlace(plan) }, []) })}>
               {t.plan.addAisle}
             </Button>
           )}
@@ -214,7 +216,7 @@ function NameDialog({ naming, busy, problem, onSave, onCancel }: { naming: Namin
     <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }} className="m-auto w-96 max-w-[90vw] rounded-card bg-surface p-6 text-text backdrop:bg-shadow/50">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-2 font-semibold">
-          {naming.title}
+          <Levelled level={naming.level}>{naming.title}</Levelled>
           <input autoFocus value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} className={`${fieldClass} font-normal`} />
         </label>
         <p role="alert" className="text-alert empty:hidden">{problem}</p>
@@ -276,19 +278,25 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
   const found = find(plan, piece)
   if (!found) return null
   const { block, bay, lid } = found
+  const name = lid?.product.name ?? bay?.shelf.item.name ?? department(block.kind === 'aisle' ? block.aisle.name : block.department)
+  // A crate is not an aisle yet.
+  const level = piece.kind === 'crate' ? undefined : piece.kind
   const standsIn = block.kind === 'aisle' ? department(block.aisle.name) : t.plan.inReserve
   const others = aisles.filter((a) => a.id !== block.id)
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="break-words">{lid?.product.name ?? bay?.shelf.item.name ?? (block.kind === 'aisle' ? department(block.aisle.name) : department(block.department))}</h2>
+        <h2 className="break-words">{level ? <Levelled level={level} size={22} unsaid>{name}</Levelled> : name}</h2>
         {bay ? (
           <dl className="mt-1 text-text-muted">
-            {lid && <div><dt className="inline">{t.plan.family}</dt> <dd className="inline text-text">{bay.shelf.item.name}</dd></div>}
-            <div><dt className="inline">{t.plan.aisle}</dt> <dd className="inline text-text">{standsIn}</dd></div>
+            {lid && <div><dt className="inline-flex align-top"><Levelled level="family">{t.plan.family}</Levelled></dt> <dd className="inline text-text">{bay.shelf.item.name}</dd></div>}
+            <div><dt className="inline-flex align-top"><Levelled level="aisle">{t.plan.aisle}</Levelled></dt> <dd className="inline text-text">{standsIn}</dd></div>
           </dl>
         ) : (
-          <p className="mt-1 text-text-muted">{t.plan.holds(block.bays.length, block.bays.reduce((n, b) => n + b.lids.length, 0))}</p>
+          <p className="mt-1 flex flex-wrap gap-x-4 text-text-muted">
+            <Levelled level="family">{t.plan.count(block.bays.length)}</Levelled>
+            <Levelled level="product">{t.plan.countProducts(block.bays.reduce((n, b) => n + b.lids.length, 0))}</Levelled>
+          </p>
         )}
         {bay && (
           <Link to={`/habitudes/${bay.shelf.item.id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
@@ -299,23 +307,30 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
       {editable && piece.kind === 'product' && (
         <>
           <Choice
-            label={t.plan.toFamily} action={t.plan.move} busy={busy}
+            level="family" label={t.plan.toFamily} action={t.plan.move} busy={busy}
             options={shelves.filter((s) => s.item.id !== bay?.shelf.item.id).map((s) => s.item).sort((a, b) => a.name.localeCompare(b.name, 'fr'))}
             onChoose={(itemId) => onMove(piece, { kind: 'family', itemId })}
           />
           {aisles.length > 0 && (
             <Choice
-              label={t.plan.toNewFamily} action={t.plan.createFamily} busy={busy} options={aisles.map((a) => ({ id: a.id, name: department(a.name) }))}
+              level="aisle" label={t.plan.toNewFamily} action={t.plan.createFamily} busy={busy} options={aisles.map((a) => ({ id: a.id, name: department(a.name) }))}
               onChoose={(aisleId) => onMove(piece, { kind: 'newFamily', aisleId })}
             />
           )}
         </>
       )}
+      {editable && piece.kind === 'family' && bay && (
+        <Rename
+          key={bay.shelf.item.name} level="family" label={t.item.name} current={bay.shelf.item.name} busy={busy} onWrite={onWrite}
+          save={(name) => api.updateItem({ ...bay.shelf.item, name })} done={t.plan.familyRenamed}
+          refused={(name) => t.plan.familyTaken(name, shelves.find((s) => s.item.name === name)?.aisle ?? '')}
+        />
+      )}
       {editable && (piece.kind === 'family' || piece.kind === 'crate') && (
         <>
           {others.length > 0 && (
             <Choice
-              label={t.plan.toAisle} action={t.plan.move} busy={busy} options={others.map((a) => ({ id: a.id, name: department(a.name) }))}
+              level="aisle" label={t.plan.toAisle} action={t.plan.move} busy={busy} options={others.map((a) => ({ id: a.id, name: department(a.name) }))}
               onChoose={(aisleId) => onMove(piece, { kind: 'aisle', aisleId })}
             />
           )}
@@ -329,13 +344,13 @@ export function Details({ plan, aisles, shelves, piece, editable, busy, onMove, 
   )
 }
 
-function Choice({ label, action, options, busy, onChoose }: { label: string; action: string; options: { id: string; name: string }[]; busy: boolean; onChoose: (id: string) => void }) {
+function Choice({ level, label, action, options, busy, onChoose }: { level: Level; label: string; action: string; options: { id: string; name: string }[]; busy: boolean; onChoose: (id: string) => void }) {
   const [id, setId] = useState('')
   const valid = options.some((o) => o.id === id)
   return (
     <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) onChoose(id) }}>
       <label className="flex flex-col gap-1 text-sm font-semibold">
-        {label}
+        <Levelled level={level}>{label}</Levelled>
         <select value={valid ? id : ''} onChange={(e) => setId(e.target.value)} className={`${fieldClass} font-normal`}>
           <option value="">{t.plan.choose}</option>
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -346,24 +361,43 @@ function Choice({ label, action, options, busy, onChoose }: { label: string; act
   )
 }
 
-function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: Aisle; aisles: Aisle[]; empty: boolean; busy: boolean; onMove: (column: number, rank: number) => void; onWrite: DetailsProps['onWrite'] }) {
-  const [name, setName] = useState(aisle.name)
+/** Names are kept in lower case: another case is no other name. */
+function Rename({ level, label, current, busy, save, done, refused, onWrite }: {
+  level: Level; label: string; current: string; busy: boolean; save: (name: string) => Promise<unknown>; done: string
+  /** Why a name that another one has is refused. */
+  refused: (name: string) => string; onWrite: DetailsProps['onWrite']
+}) {
+  const [name, setName] = useState(current)
   const [taken, setTaken] = useState('')
-  const last = aisles.filter((a) => a.column === aisle.column).length - 1
-  const rename = (event: FormEvent) => {
+  const wanted = name.trim()
+  const submit = (event: FormEvent) => {
     event.preventDefault()
     setTaken('')
     onWrite(async () => {
       try {
-        await api.updateAisle({ ...aisle, name: name.trim() })
+        await save(wanted)
       } catch (error) {
         const other = takenName(error)
-        if (other !== null) setTaken(t.plan.aisleTaken(other))
+        if (other !== null) setTaken(refused(other))
         throw error
       }
-      return { text: t.plan.renamed }
+      return { text: done }
     })
   }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        <Levelled level={level}>{label}</Levelled>
+        <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} font-normal`} />
+      </label>
+      <p role="alert" className="text-alert empty:hidden">{taken}</p>
+      <Button type="submit" tone="plain" disabled={busy || !wanted || wanted.toLocaleLowerCase('fr') === current}>{t.plan.rename}</Button>
+    </form>
+  )
+}
+
+function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: Aisle; aisles: Aisle[]; empty: boolean; busy: boolean; onMove: (column: number, rank: number) => void; onWrite: DetailsProps['onWrite'] }) {
+  const last = aisles.filter((a) => a.column === aisle.column).length - 1
   const steps = [
     { label: t.plan.left, off: aisle.column === 0, to: [aisle.column - 1, aisle.rank] },
     { label: t.plan.right, off: aisle.column >= 99, to: [aisle.column + 1, aisle.rank] },
@@ -372,14 +406,10 @@ function AisleActions({ aisle, aisles, empty, busy, onMove, onWrite }: { aisle: 
   ] as const
   return (
     <>
-      <form onSubmit={rename} className="flex flex-col gap-2">
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          {t.plan.aisleName}
-          <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className={`${fieldClass} font-normal`} />
-        </label>
-        <p role="alert" className="text-alert empty:hidden">{taken}</p>
-        <Button type="submit" tone="plain" disabled={busy || !name.trim() || name.trim() === aisle.name}>{t.plan.rename}</Button>
-      </form>
+      <Rename
+        key={aisle.name} level="aisle" label={t.plan.aisleName} current={aisle.name} busy={busy} onWrite={onWrite}
+        save={(name) => api.updateAisle({ ...aisle, name })} done={t.plan.renamed} refused={t.plan.aisleTaken}
+      />
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="mb-1 text-sm font-semibold">{t.plan.moveAisle}</legend>
         {steps.map((s) => <Button key={s.label} tone="plain" disabled={busy || s.off} onClick={() => onMove(s.to[0], s.to[1])}>{s.label}</Button>)}

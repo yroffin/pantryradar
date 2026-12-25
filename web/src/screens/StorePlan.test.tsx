@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import app from '../App.tsx?raw'
+import map from '../ui/StoreMap.tsx?raw'
 import screen from './StorePlan.tsx?raw'
 import type { Aisle, PantryShelf } from '../api/client'
 import { t } from '../i18n'
@@ -37,6 +38,34 @@ describe('the panel of the map', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.moveAisle)
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.rename)
   })
+  it('marks what is selected, then the levels around it', () => {
+    const icons = (piece: Piece) => [...panel(piece, false).matchAll(/data-icon="(\w+)"/g)].map((m) => m[1])
+    expect(icons({ kind: 'aisle', id: 'a' })).toEqual(['aisle', 'family', 'product'])
+    expect(icons({ kind: 'family', id: 'm' })).toEqual(['family', 'aisle'])
+    expect(icons({ kind: 'product', id: 'p' })).toEqual(['product', 'family', 'aisle'])
+    // Its title has none: it is not an aisle yet.
+    expect(icons({ kind: 'crate', id: 'crate:EAUX' })).toEqual(['family', 'product'])
+    expect(panel({ kind: 'aisle', id: 'a' }, false)).toMatch(/1 famille<.*1 produit</)
+  })
+  it('marks the level each field asks for', () => {
+    const product = panel({ kind: 'product', id: 'p' })
+    expect(product).toMatch(/data-icon="family"(?:(?!data-icon).)*Déplacer vers la famille/)
+    expect(product).toMatch(/data-icon="aisle"(?:(?!data-icon).)*En faire une famille du rayon/)
+    expect(panel({ kind: 'family', id: 'w' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Déplacer vers le rayon/)
+    expect(panel({ kind: 'aisle', id: 'a' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Nom du rayon/)
+  })
+  it('renames a family or an aisle, nothing else, and not on a phone', () => {
+    const field = (name: string) => new RegExp(`<input[^>]*value="${name}"`)
+    const family = panel({ kind: 'family', id: 'm' })
+    expect(family).toMatch(/data-icon="family"(?:(?!data-icon).)*Nom de la famille/)
+    expect(family).toMatch(field('lait'))
+    // Nothing to save until the name changes.
+    expect(family).toMatch(/<button type="submit"[^>]*disabled=""[^>]*>Renommer</)
+    expect(panel({ kind: 'aisle', id: 'a' })).toMatch(field('crémerie'))
+    for (const html of [panel({ kind: 'family', id: 'm' }, false), panel({ kind: 'product', id: 'p' }), panel({ kind: 'crate', id: 'crate:EAUX' })]) {
+      expect(html).not.toContain(t.plan.rename)
+    }
+  })
   it('deletes only an empty aisle', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).not.toContain(t.plan.deleteAisle)
     expect(panel({ kind: 'aisle', id: 'b' })).toContain(t.plan.deleteAisle)
@@ -56,6 +85,11 @@ it('says what a drop would do', () => {
   expect(t.plan.would(plan, { kind: 'product', id: 'p' }, { kind: 'newFamily', aisleId: 'b' })).toBe('Faire de « lait 1l » une nouvelle famille du rayon « cave »')
   expect(t.plan.would(plan, { kind: 'crate', id: 'crate:EAUX' }, { kind: 'place', column: 1, rank: 0 })).toBe('Créer un rayon ici avec 1 famille')
   expect(t.plan.would(plan, { kind: 'aisle', id: 'a' }, { kind: 'place', column: 1, rank: 0 })).toBe('Déplacer le rayon « crémerie » ici')
+})
+
+it('draws the products as boxes: a jar is a whole family', () => {
+  expect(map).toContain('<Pack ')
+  expect(map).not.toMatch(/<(Full)?Jar /)
 })
 
 it('leaves the drawing library out of the other screens', () => {
