@@ -23,6 +23,7 @@ type API struct {
 	Insights  *application.Insights
 	Import    *application.ImportReceipts
 	Collect   *application.Collect
+	Upload    *application.Upload
 	Archive   *application.Archive
 	Search    *application.Search
 	Items     domain.Items
@@ -32,6 +33,8 @@ type API struct {
 	ScanMaxDays int
 	// AcceptWithoutDMARC is told on screen: every collection then accepts these mails.
 	AcceptWithoutDMARC bool
+	// ForwardTo is where the household sends the receipts of the shops that send no mail, "" without mailbox.
+	ForwardTo string
 	// Ended receives the result of the collections started from the app.
 	Ended func(domain.ScanRun, error)
 	// Users is the auth collection; Allows says who belongs to the household.
@@ -80,6 +83,8 @@ func (a API) Register(se *core.ServeEvent) {
 	g.GET("/imports", a.imports)
 	g.POST("/scan", a.scan)
 	g.GET("/scans", a.scans)
+	g.POST("/uploads/analyse", a.analyseFiles).Bind(apis.BodyLimit(maxUploadBody))
+	g.POST("/uploads", a.loadFiles).Bind(apis.BodyLimit(maxUploadBody))
 	g.GET("/scans/{id}", a.scanRun)
 	g.GET("/receipts", a.receipts)
 	g.GET("/receipts/search", a.searchReceipts)
@@ -157,6 +162,7 @@ func (a API) me(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{
 		"email": e.Auth.Email(), "name": e.Auth.GetString("name"), "canScan": a.Collect.HasMailbox(),
 		"scanMaxDays": a.ScanMaxDays, "acceptWithoutDmarc": a.AcceptWithoutDMARC,
+		"forwardTo": a.ForwardTo,
 	})
 }
 
@@ -507,6 +513,12 @@ type scanJSON struct {
 	Removed      int        `json:"removed"`
 	Reread       int        `json:"reread"`
 	StillInvalid int        `json:"stillInvalid"`
+	Shops        []shopJSON `json:"shops"`
+}
+
+type shopJSON struct {
+	Retailer domain.Retailer `json:"retailer"`
+	Banner   domain.Banner   `json:"banner"`
 }
 
 var stepNames = [domain.ScanSteps]string{"open", "search", "read", "save", "settle"}
@@ -515,7 +527,10 @@ func toScan(r domain.ScanRun) scanJSON {
 	out := scanJSON{ID: r.ID, Origin: string(r.Origin), Status: string(r.Status), StartedAt: r.StartedAt.Format(time.RFC3339),
 		Error: r.Error, Found: r.Counts.Found, New: r.Counts.New, Read: r.Counts.Read, Unreadable: r.Counts.Unreadable,
 		Imported: r.Counts.Imported, Known: r.Counts.Known, Removed: r.Counts.Removed,
-		Reread: r.Counts.Reread, StillInvalid: r.Counts.StillInvalid}
+		Reread: r.Counts.Reread, StillInvalid: r.Counts.StillInvalid, Shops: []shopJSON{}}
+	for _, s := range r.Shops {
+		out.Shops = append(out.Shops, shopJSON(s))
+	}
 	if !r.EndedAt.IsZero() {
 		out.Ms = r.EndedAt.Sub(r.StartedAt).Milliseconds()
 	}

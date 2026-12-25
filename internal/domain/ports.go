@@ -169,7 +169,7 @@ type ReceiptReader interface {
 	// a setting now accepts it, or whoever starts the collection does (Mail.WithoutDMARC).
 	Reconsiders(reason string, withoutDMARC bool) bool
 	// Read returns the sources it reached, even when it fails. The receipt then tells only
-	// its channel, and its retailer when the format was recognised.
+	// its channel, and its retailer and banner when the format was recognised.
 	Read(ctx context.Context, mail Mail) (Receipt, Sources, error)
 	// ReadPDF reads a stored receipt again. It does not know the channel.
 	ReadPDF(ctx context.Context, pdf []byte) (Receipt, Sources, error)

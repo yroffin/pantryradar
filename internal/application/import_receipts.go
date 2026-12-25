@@ -89,7 +89,7 @@ func (u *ImportReceipts) read(ctx context.Context, mail domain.Mail) (readOutcom
 	out := readOutcome{trace: domain.MailImport{MessageID: mail.MessageID, ReaderVersion: u.reader.Version(), At: u.clock.Now()}}
 	receipt, sources, err := u.reader.Read(ctx, mail)
 	out.sources = sources
-	out.trace.Retailer, out.trace.Channel = receipt.Retailer, receipt.Channel
+	out.trace.Retailer, out.trace.Banner, out.trace.Channel = receipt.Retailer, receipt.Banner, receipt.Channel
 	if err != nil {
 		if ctx.Err() != nil {
 			return out, ctx.Err()

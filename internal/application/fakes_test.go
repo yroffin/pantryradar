@@ -286,6 +286,8 @@ func (f fakeScans) Prune(_ context.Context, keep int) error {
 type fakeReader struct {
 	version  int
 	receipts map[string]domain.Receipt
+	// failed holds what it recognises in some contents it cannot read.
+	failed map[string]domain.Receipt
 	// accepts is a reason a setting now accepts.
 	accepts string
 	// signed is a reason accepted on demand; asked notes the mails read that way.
@@ -306,7 +308,7 @@ func (f *fakeReader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, d
 func (f *fakeReader) ReadPDF(_ context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {
 	r, ok := f.receipts[string(pdf)]
 	if !ok {
-		return r, domain.Sources{PDF: pdf}, fmt.Errorf("cannot read %s", pdf)
+		return f.failed[string(pdf)], domain.Sources{PDF: pdf}, fmt.Errorf("cannot read %.20s", pdf)
 	}
 	return r, domain.Sources{PDF: pdf}, nil
 }

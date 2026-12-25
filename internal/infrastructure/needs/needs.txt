@@ -136,9 +136,14 @@ pâte à tartiner: pate tartiner | pate à tartiner
 
 # Drinks
 eau: eau min | eau minerale | eau source | eau de source | eau gazeuse
-cola: cola | breizh cola | c cola | coca
+cola: cola | le cola | breizh cola | c cola | coca
 soda: breizh agrum | breizh thé | limonade | lipton | oasis | orangina
 sirop: sirop | pulco
+jus de pomme: jus de pomme | pur jus de pomme
+citronnade: citronnade
+thé glacé: thé glacé
+kombucha: kombucha
+cidre: cidre
 jus d'orange: jus d'orange | jus orange | pur jus d'orange | pur jus orange
 bière: bière
 bière sans alcool: desperad virg | desperados punch

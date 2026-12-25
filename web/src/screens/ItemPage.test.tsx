@@ -75,7 +75,7 @@ describe('Produit', () => {
     expect(html).toContain('href="/administration/tickets/carrefour-1"')
     expect(html).toContain('Carrefour, 1 achat, dernier ticket le 1 décembre 2026')
     expect(html).toContain('href="/administration/tickets/u-1"')
-    expect(html).toContain('Magasins U, 2 achats, dernier ticket le 1 novembre 2026')
+    expect(html).toContain('Super U, 2 achats, dernier ticket le 1 novembre 2026')
   })
   it('names the only product, without a choice', () => {
     const html = page([x12])

@@ -27,6 +27,17 @@ const useWide = () => useSyncExternalStore(
   () => true,
 )
 
+/** How many times wider than high the map is, beside its panel (320 px) and under the bars. By steps: the
+ *  crates do not move at each pixel of a window being resized. */
+const useRatio = () => useSyncExternalStore(
+  (changed) => {
+    window.addEventListener('resize', changed)
+    return () => window.removeEventListener('resize', changed)
+  },
+  () => Math.max(1, Math.round(((window.innerWidth - 320) / Math.max(window.innerHeight - 118, 1)) * 4) / 4),
+  () => 1,
+)
+
 /** A name to give before a move that creates something. */
 interface Naming { level: Level; title: string; name: string; save: (name: string) => Promise<Done> }
 /** What was done, and how to undo it. */
@@ -35,11 +46,18 @@ interface Done { text: string; undo?: () => Promise<unknown> }
 export function StorePlan() {
   const client = useQueryClient()
   const isWide = useWide()
+  const ratio = useRatio()
   const pantry = useQuery({ queryKey: ['pantry'], queryFn: api.pantry })
   const aisles = useQuery({ queryKey: ['aisles'], queryFn: api.aisles })
-  const plan = useMemo(() => drawPlan(aisles.data ?? [], pantry.data ?? [], !isWide), [aisles.data, pantry.data, isWide])
+  const plan = useMemo(() => drawPlan(aisles.data ?? [], pantry.data ?? [], !isWide, ratio), [aisles.data, pantry.data, isWide, ratio])
   const [chosen, setChosen] = useState<Piece | null>(null)
   const [look, setLook] = useState(0)
+  // The crates took another shape: the view follows.
+  const shape = useRef(ratio)
+  useEffect(() => {
+    if (shape.current !== ratio && isWide) setLook((n) => n + 1)
+    shape.current = ratio
+  }, [ratio, isWide])
   const [version, setVersion] = useState(0)
   const [naming, setNaming] = useState<Naming | null>(null)
   const [done, setDone] = useState<Done | null>(null)

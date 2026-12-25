@@ -68,19 +68,9 @@ func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, asked ask
 	if u.mailbox == nil {
 		return domain.ScanRun{}, domain.ErrNoMailbox
 	}
-	if u.life.Err() != nil {
-		return domain.ScanRun{}, domain.ErrInterrupted
-	}
-	if !u.running.TryLock() {
-		return domain.ScanRun{}, domain.ErrBusy
-	}
-	run, err := u.scans.Save(ctx, domain.NewScanRun(origin, u.clock.Now()))
-	if err == nil {
-		err = u.scans.Prune(ctx, domain.ScanHistory)
-	}
+	run, err := u.begin(ctx, domain.NewScanRun(origin, u.clock.Now()))
 	if err != nil {
-		u.running.Unlock()
-		return domain.ScanRun{}, fmt.Errorf("start a collection: %w", err)
+		return run, err
 	}
 	u.active.Go(func() {
 		defer u.running.Unlock()
@@ -93,6 +83,25 @@ func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, asked ask
 			ended(c.run, c.saveErr)
 		}
 	})
+	return run, nil
+}
+
+// begin saves a run and keeps the others out, until running is unlocked.
+func (u *Collect) begin(ctx context.Context, run domain.ScanRun) (domain.ScanRun, error) {
+	if u.life.Err() != nil {
+		return domain.ScanRun{}, domain.ErrInterrupted
+	}
+	if !u.running.TryLock() {
+		return domain.ScanRun{}, domain.ErrBusy
+	}
+	run, err := u.scans.Save(ctx, run)
+	if err == nil {
+		err = u.scans.Prune(ctx, domain.ScanHistory)
+	}
+	if err != nil {
+		u.running.Unlock()
+		return domain.ScanRun{}, fmt.Errorf("start a collection: %w", err)
+	}
 	return run, nil
 }
 
@@ -146,7 +155,10 @@ type collection struct {
 	saveErr error
 }
 
-func (c *collection) collect(ctx context.Context) {
+func (c *collection) collect(ctx context.Context) { c.perform(ctx, c.readMails) }
+
+// perform reads receipts, updates the list and closes the run.
+func (c *collection) perform(ctx context.Context, read func(context.Context)) {
 	// A bug met on one mail must not take the whole app down.
 	defer func() {
 		if r := recover(); r != nil {
@@ -154,7 +166,7 @@ func (c *collection) collect(ctx context.Context) {
 			c.save(ctx)
 		}
 	}()
-	c.readMails(ctx)
+	read(ctx)
 	// Receipts saved before a failure are kept: the list must reflect them.
 	if c.run.Error == "" || c.run.Counts.Imported > 0 || c.run.Counts.Reread > 0 {
 		_ = c.step(context.WithoutCancel(ctx), domain.StepSettle, func(ctx context.Context) error {
@@ -215,6 +227,11 @@ func (c *collection) readMails(ctx context.Context) {
 			return
 		}
 	}
+	c.allRead(ctx)
+}
+
+// allRead ends the two steps that go together.
+func (c *collection) allRead(ctx context.Context) {
 	for _, step := range []domain.ScanStep{domain.StepRead, domain.StepSave} {
 		c.run.Steps[step].State = domain.StepDone
 	}
@@ -254,6 +271,7 @@ func (c *collection) importMail(ctx context.Context, session domain.MailSession,
 		}
 		if outcome.trace.Status == domain.ImportFailed {
 			c.run.Counts.Unreadable++
+			c.run.Met(domain.Shop{Retailer: outcome.trace.Retailer, Banner: outcome.trace.Banner})
 			return nil
 		}
 		c.run.Counts.Read++
@@ -267,16 +285,23 @@ func (c *collection) importMail(ctx context.Context, session domain.MailSession,
 		if err != nil {
 			return err
 		}
-		switch what {
-		case savedNew:
-			c.run.Counts.Imported++
-		case savedAgain:
-			c.run.Counts.Reread++
-		case savedKnown:
-			c.run.Counts.Known++
-		}
+		c.count(what, outcome.receipt)
 		return nil
 	})
+}
+
+// count notes what became of a receipt.
+func (c *collection) count(what saved, receipt domain.Receipt) {
+	switch what {
+	case savedNew:
+		c.run.Counts.Imported++
+	case savedAgain:
+		c.run.Counts.Reread++
+	case savedKnown:
+		c.run.Counts.Known++
+		return
+	}
+	c.run.Met(domain.Shop{Retailer: receipt.Retailer, Banner: receipt.Banner})
 }
 
 // step runs a part of a step: it notes its state, its duration and its failure.

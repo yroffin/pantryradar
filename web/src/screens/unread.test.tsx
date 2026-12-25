@@ -5,10 +5,10 @@ import { t } from '../i18n'
 import { Unreadable } from './Receipts'
 import { byReason, detailsOf, expected, whyOf } from './unread'
 
-const server = Object.entries(import.meta.glob<string>('../../../internal/infrastructure/**/*.go', { query: '?raw', import: 'default', eager: true }))
+const server = Object.entries(import.meta.glob<string>(['../../../internal/infrastructure/**/*.go', '../../../internal/application/*.go'], { query: '?raw', import: 'default', eager: true }))
   .filter(([path]) => !path.endsWith('_test.go')).map(([, source]) => source).join('\n')
 const mail = (id: string, error: string, sentAt = ''): MailTrace => ({
-  id, messageId: `<${id}>`, subject: sentAt && `Ticket ${id}`, sentAt, error, at: '2026-12-25T17:55:00Z', readerVersion: 5, retailer: '', channel: 'shop_mail', kept: ['mail'],
+  id, messageId: `<${id}>`, subject: sentAt && `Ticket ${id}`, sentAt, error, at: '2026-12-25T17:55:00Z', readerVersion: 5, retailer: '', banner: '', channel: 'shop_mail', kept: ['mail'],
 })
 const unsigned = 'signed by the shop, but without dmarc verdict (dmarc=none, dkim=pass, spf=pass)'
 
@@ -19,6 +19,7 @@ describe('the reason of an unreadable mail', () => {
     ['unknown line "REMISE"', 'line'], ['2 x 3,00 is not 5,00, line "2 x 3,00"', 'line'], ['weight without article, line "x"', 'line'],
     ['lines add up to 1200 cents, the total says 1250', 'sum'], ['read 3 lines and 4 pieces, the receipt says 5 and 6', 'count'],
     ['no article', 'incomplete'], ['two dates: a and b', 'incomplete'], ['read attachments: too many levels', 'file'], ['something new', 'other'],
+    ['deposits are not known yet, line "Consigne"', 'deposit'], ['VAT of 5.5% is 100 cents, the invoice says 101', 'sum'], ['the file is too big', 'file'],
   ])('%s is %s', (error, why) => { expect(whyOf(error)).toBe(why) })
   it('tells the line, the gap, the counts and the verdicts', () => {
     const told = (error: string) => t.receipts.details(detailsOf(error)).join().replace(/[\u00a0\u202f]/g, ' ')

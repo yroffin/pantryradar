@@ -85,6 +85,9 @@ func wire(se *core.ServeEvent, s settings.Settings) error {
 	}
 	api := buildAPI(app, mailbox, s, vocabulary)
 	api.Allows, api.ScanMaxDays, api.AcceptWithoutDMARC = s.Allows, s.ScanMaxDays, s.AcceptWithoutDMARC
+	if mailbox != nil {
+		api.ForwardTo = s.ForwardAddress()
+	}
 	api.Ended = func(run domain.ScanRun, err error) {
 		if err != nil {
 			app.Logger().Error("receipt collection", "error", err)
@@ -136,6 +139,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabul
 	aisles := store.Aisles{App: app}
 	sorting := application.NewSorting(purchases, items, signals, list, settle, vocabulary)
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: s.Allows, AcceptWithoutDMARC: s.AcceptWithoutDMARC}, receipts, receipts, imports, settle, now)
+	collect := application.NewCollect(mailbox, importer, store.Scans{App: app}, now)
 	return httpapi.API{
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
@@ -143,7 +147,8 @@ func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings, vocabul
 		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
-		Collect:   application.NewCollect(mailbox, importer, store.Scans{App: app}, now),
+		Collect:   collect,
+		Upload:    application.NewUpload(collect, labels),
 		Archive:   application.NewArchive(receipts, imports),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items,

@@ -335,6 +335,7 @@ func toMailImport(r *core.Record) domain.MailImport {
 		Error:         r.GetString("error"),
 		ReceiptNumber: r.GetString("receipt_number"),
 		Retailer:      domain.Retailer(r.GetString("retailer")),
+		Banner:        domain.Banner(r.GetString("banner")),
 		Channel:       domain.Channel(r.GetString("channel")),
 		ReaderVersion: r.GetInt("reader_version"),
 		At:            at(r, "at"),
@@ -360,6 +361,7 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport, sources doma
 	record.Set("error", trace.Error)
 	record.Set("receipt_number", trace.ReceiptNumber)
 	record.Set("retailer", string(trace.Retailer))
+	record.Set("banner", string(trace.Banner))
 	record.Set("channel", string(trace.Channel))
 	record.Set("reader_version", trace.ReaderVersion)
 	record.Set("at", trace.At.UTC())
@@ -407,6 +409,12 @@ type stepRecord struct {
 	Ms    int64  `json:"ms"`
 }
 
+// shopRecord is a shop as stored.
+type shopRecord struct {
+	Retailer domain.Retailer `json:"retailer"`
+	Banner   domain.Banner   `json:"banner"`
+}
+
 // newestFirst breaks a tie of dates by the order of creation.
 const newestFirst = "-started_at,-@rowid"
 
@@ -429,6 +437,11 @@ func (s Scans) Save(_ context.Context, run domain.ScanRun) (domain.ScanRun, erro
 	for _, p := range run.Steps {
 		steps = append(steps, stepRecord{State: string(p.State), Ms: p.Duration.Milliseconds()})
 	}
+	shops := make([]shopRecord, 0, len(run.Shops))
+	for _, s := range run.Shops {
+		shops = append(shops, shopRecord(s))
+	}
+	record.Set("shops", shops)
 	record.Set("origin", string(run.Origin))
 	record.Set("status", string(run.Status))
 	record.Set("started_at", run.StartedAt.UTC())
@@ -508,6 +521,13 @@ func toScanRun(r *core.Record) (domain.ScanRun, error) {
 	for i := range min(len(steps), len(run.Steps)) {
 		run.Steps[i] = domain.StepProgress{State: domain.StepState(steps[i].State),
 			Duration: time.Duration(steps[i].Ms) * time.Millisecond}
+	}
+	var shops []shopRecord
+	if err := r.UnmarshalJSONField("shops", &shops); err != nil {
+		return run, fmt.Errorf("shops of the collection %s: %w", r.Id, err)
+	}
+	for _, s := range shops {
+		run.Shops = append(run.Shops, domain.Shop(s))
 	}
 	return run, nil
 }

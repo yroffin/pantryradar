@@ -118,6 +118,7 @@ func build(app core.App, box domain.Mailbox) API {
 	aisles := store.Aisles{App: app}
 	sorting := application.NewSorting(purchases, items, signals, list, settle, domain.Needs{})
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
+	collect := application.NewCollect(box, importer, store.Scans{App: app}, now)
 	return API{
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
@@ -125,7 +126,8 @@ func build(app core.App, box domain.Mailbox) API {
 		Arranging: application.NewArranging(aisles, items, products, store.Arrangement{App: app}, sorting, settle),
 		Insights:  application.NewInsights(purchases, items, aisles, signals, list, now),
 		Import:    importer,
-		Collect:   application.NewCollect(box, importer, store.Scans{App: app}, now),
+		Collect:   collect,
+		Upload:    application.NewUpload(collect, labels),
 		Archive:   application.NewArchive(receipts, imports),
 		Search:    application.NewSearch(receipts, labels, products, items),
 		Items:     items, Products: products, Imports: imports, Users: store.UsersCollection,
@@ -141,7 +143,7 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 		{"POST", "items/x/signals"}, {"GET", "list"}, {"POST", "list"}, {"PATCH", "list/x"}, {"DELETE", "list/x"},
 		{"GET", "labels"}, {"POST", "labels"}, {"POST", "labels/batch"}, {"GET", "labels/ignored"}, {"POST", "labels/forget"}, {"GET", "products"},
 		{"GET", "aisles"}, {"POST", "aisles"}, {"PATCH", "aisles/x"}, {"DELETE", "aisles/x"}, {"POST", "items/place"}, {"PATCH", "products/x"}, {"POST", "reset"}, {"POST", "products/x/move"},
-		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"},
+		{"GET", "overview"}, {"GET", "imports"}, {"POST", "scan"}, {"POST", "uploads"}, {"POST", "uploads/analyse"},
 		{"GET", "scans"}, {"GET", "scans/x"}, {"GET", "receipts"}, {"GET", "receipts/search?q=beurre"}, {"GET", "receipts/1"}, {"GET", "receipts/1/pdf"},
 		{"POST", "receipts/1/invalidate"}, {"POST", "receipts/reread"}, {"GET", "imports/x/pdf"}, {"GET", "imports/x/text"}, {"GET", "imports/x/mail"},
 	} {
@@ -163,7 +165,7 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
-	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`)
+	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`, `"forwardTo":""`)
 }
 
 func TestThePantryNamesTheProducts(t *testing.T) {

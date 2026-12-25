@@ -55,13 +55,13 @@ export interface ListEntry {
 }
 
 /** The shop of a receipt. Empty when it is not known. */
-export type Retailer = '' | 'u' | 'carrefour'
+export type Retailer = '' | 'u' | 'carrefour' | 'fourgon'
 
 /** The kind of shop of a retailer. Empty when there is none. */
 export type Banner = '' | 'contact' | 'market' | 'express'
 
-/** How a receipt came: sent by the shop, or by the household. */
-export type Channel = '' | 'shop_mail' | 'forwarded'
+/** How a receipt came: a mail of the shop, a mail of the household, or a file given in the app. */
+export type Channel = '' | 'shop_mail' | 'forwarded' | 'upload'
 
 export interface LabelUse {
   label: string
@@ -171,6 +171,8 @@ export interface Me {
   scanMaxDays: number
   /** The server accepts them at each collection: nothing to choose. */
   acceptWithoutDmarc: boolean
+  /** Where to send the receipts of the shops that send no mail. Empty without mailbox. */
+  forwardTo: string
 }
 
 export interface ScanStep {
@@ -181,7 +183,8 @@ export interface ScanStep {
 
 export interface Scan {
   id: string
-  origin: 'app' | 'schedule'
+  /** An upload is not a collection of mails: files were loaded. */
+  origin: 'app' | 'schedule' | 'upload'
   status: 'running' | 'done' | 'incomplete' | 'failed'
   startedAt: string
   ms: number
@@ -196,6 +199,8 @@ export interface Scan {
   removed: number
   reread: number
   stillInvalid: number
+  /** Those of what was imported, or could not be read. */
+  shops: { retailer: Retailer; banner: Banner }[]
 }
 
 export type SourceKind = 'pdf' | 'text' | 'mail'
@@ -210,6 +215,7 @@ export interface MailTrace {
   at: string
   readerVersion: number
   retailer: Retailer
+  banner: Banner
   channel: Channel
   kept: SourceKind[]
 }
@@ -250,6 +256,17 @@ export interface ReceiptDetail extends Receipt {
   mails: MailTrace[]
 }
 
+/** What was read in a file. The receipt of a refused file only tells its shop. */
+export interface Uploaded {
+  state: 'ready' | 'loaded' | 'known' | 'refused' | 'unknown'
+  reason: string
+  receipt: Receipt
+  lines: ReceiptLine[]
+  /** It takes the place of an invalidated receipt. */
+  replaces: boolean
+  newLabels: string[]
+}
+
 /** A line of a receipt found by a search. */
 export interface FoundPurchase extends ReceiptLine {
   number: string
@@ -288,6 +305,32 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     if (error instanceof ClientResponseError && (error.status === 401 || error.status === 403)) pb.authStore.clear()
     throw error
   }
+}
+
+/** In order, without their names: the server has no use for them. */
+function sendFiles(path: string, files: File[]): Promise<Uploaded[]> {
+  const body = new FormData()
+  files.forEach((content, i) => body.append('files', content, `${i + 1}.pdf`))
+  return send<Uploaded[]>('POST', path, body)
+}
+
+const tooBig = (): Uploaded => ({
+  state: 'refused', reason: 'the file is too big', lines: [], replaces: false, newLabels: [],
+  receipt: {
+    number: '', purchasedAt: '', store: '', retailer: '', banner: '', channel: '', totalCents: 0, lineCount: 0, pieces: 0,
+    invalidated: false, problem: '', departments: [],
+  },
+})
+
+/** The limits of the server, told before sending. */
+export const maxFiles = 20
+const maxSize = 5 * 1024 * 1024
+
+/** What is too big for the server is refused here, without being sent. */
+async function analyse(files: File[]): Promise<Uploaded[]> {
+  const small = files.filter((f) => f.size <= maxSize)
+  const read = small.length > 0 ? await sendFiles('uploads/analyse', small) : []
+  return files.map((f) => read[small.indexOf(f)] ?? tooBig())
 }
 
 /** The routes want the session in a header, which a plain link cannot send. */
@@ -338,6 +381,8 @@ export const api = {
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
   rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
+  analyse,
+  load: (files: File[]) => sendFiles('uploads', files),
   scan: (withoutDmarc: boolean) => send<{ id: string }>('POST', 'scan', { withoutDmarc }),
   scans: () => send<Scan[]>('GET', 'scans'),
   scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),

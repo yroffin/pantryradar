@@ -60,11 +60,11 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	var sorted []domain.SortedLabel
 	for _, label := range slices.Sorted(maps.Keys(h.labels)) {
 		if id := h.labels[label]; id != "" {
-			department := ""
+			department, text := "", label
 			if use, ok := uses[label]; ok {
-				department = use.Department
+				department, text = use.Department, domain.WithoutBrand(label, use.Retailers)
 			}
-			sorted = append(sorted, domain.SortedLabel{Label: label, Department: department, ProductID: id})
+			sorted = append(sorted, domain.SortedLabel{Label: text, Department: department, ProductID: id})
 		}
 	}
 	catalog := domain.NewCatalog(h.products, items, sorted, u.needs)
@@ -73,7 +73,7 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 		if _, done := h.labels[use.Label]; !done {
 			slices.Sort(use.Retailers)
 			mayBeCut := slices.ContainsFunc(use.Retailers, func(r domain.Retailer) bool { return r.MayCut(use.Label) })
-			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(use.Label, use.Department, mayBeCut)})
+			out = append(out, Unsorted{LabelUse: *use, Suggestion: catalog.Suggest(domain.WithoutBrand(use.Label, use.Retailers), use.Department, mayBeCut)})
 		}
 	}
 	slices.SortFunc(out, func(a, b Unsorted) int {

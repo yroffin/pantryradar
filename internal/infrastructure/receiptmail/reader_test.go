@@ -212,7 +212,7 @@ func pdfOf(text string) []byte {
 	var page strings.Builder
 	page.WriteString("BT /F1 8 Tf 10 TL 20 770 Td\n")
 	for _, line := range strings.Split(text, "\n") {
-		line = strings.NewReplacer("€", "\\200", "à", "\\340", "é", "\\351", "(", "\\(", ")", "\\)").Replace(line)
+		line = strings.NewReplacer("€", "\\200", "à", "\\340", "é", "\\351", "’", "\\222", "(", "\\(", ")", "\\)").Replace(line)
 		fmt.Fprintf(&page, "(%s) Tj T*\n", line)
 	}
 	page.WriteString("ET")
@@ -300,7 +300,7 @@ func TestReadAForwardedReceipt(t *testing.T) {
 	}
 }
 
-func TestReadAForwardedReceiptOfMagasinsU(t *testing.T) {
+func TestReadAForwardedReceiptOfSuperU(t *testing.T) {
 	r, _, err := household().Read(t.Context(), domain.Mail{Raw: forwardedMail("ann@example.com", "", pdfOf(fixture(t, "../uticket/testdata/ticket.txt"))), Sent: true})
 	if err != nil || r.Number != "00001-20261218-009-12345" || r.Retailer != domain.RetailerU || r.Channel != domain.ChannelForwarded {
 		t.Errorf("got %+v, %v", r, err)
@@ -369,6 +369,30 @@ func TestReadRefusesForwardedMails(t *testing.T) {
 func TestReadAPDFAgain(t *testing.T) {
 	r, _, err := household().ReadPDF(t.Context(), pdfOf(carrefourText(t)))
 	if err != nil || r.Number != "carrefour-0001-20261218-2-34" || r.Retailer != domain.RetailerCarrefour {
+		t.Errorf("got %+v, %v", r, err)
+	}
+}
+
+func TestAFileMayHoldAnInvoiceThatMailsDoNot(t *testing.T) {
+	text := fixture(t, "../fourgon/testdata/invoice.txt")
+	r, sources, err := household().ReadPDF(t.Context(), pdfOf(text))
+	if err != nil || r.Number != "lefourgon-LF-2026-12-15-1000042" || r.Retailer != domain.RetailerFourgon || r.TotalCents != 4043 || sources.Text == "" {
+		t.Errorf("got %+v, %v", r, err)
+	}
+	for name, mail := range map[string][]byte{
+		"alone":        forwardedMail("ann@example.com", "", pdfOf(text)),
+		"with another": forwardedMail("ann@example.com", "", pdfOf(text), pdfOf("private")),
+	} {
+		r, _, err := household().Read(t.Context(), domain.Mail{Raw: mail, Sent: true})
+		if !errors.Is(err, errUnknown) || r.Retailer != "" {
+			t.Errorf("%s: got %+v, %v", name, r, err)
+		}
+	}
+}
+
+func TestAnUnreadableReceiptTellsItsBanner(t *testing.T) {
+	r, _, err := household().ReadPDF(t.Context(), pdfOf(strings.Replace(carrefourText(t), "9.33", "9.34", 1)))
+	if err == nil || r.Retailer != domain.RetailerCarrefour || r.Banner != domain.BannerContact || r.Number != "" || r.Lines != nil {
 		t.Errorf("got %+v, %v", r, err)
 	}
 }

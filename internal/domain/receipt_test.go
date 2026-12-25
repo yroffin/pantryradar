@@ -15,3 +15,21 @@ func TestDepartmentsAddUpInPrintedOrder(t *testing.T) {
 		t.Errorf("got %+v, %d pieces", got, r.Pieces())
 	}
 }
+
+func TestOnlyTheLabelsOfLeFourgonLoseTheirBrand(t *testing.T) {
+	fourgon := []Retailer{RetailerFourgon}
+	for label, want := range map[string]string{
+		"Penne [350g] [Le Fourgon]":            "Penne [350g]",
+		"Limonade [75cl] - Bio [Marque - Mai]": "Limonade [75cl] - Bio",
+		"Gourde 230 ml [Le Fourgon]":           "Gourde 230 ml",
+		"Penne [350g]":                         "Penne [350g]", // its size, not a brand
+		"[Le Fourgon]":                         "[Le Fourgon]",
+	} {
+		if got := WithoutBrand(label, fourgon); got != want {
+			t.Errorf("%s: got %q", label, got)
+		}
+		if got := WithoutBrand(label, []Retailer{RetailerU}); got != label {
+			t.Errorf("another shop: got %q", got)
+		}
+	}
+}

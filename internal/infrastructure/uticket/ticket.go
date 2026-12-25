@@ -1,4 +1,4 @@
-// Package uticket reads the text of the till receipts of "Magasins U". No I/O.
+// Package uticket reads the text of the till receipts of "Super U". No I/O.
 package uticket
 
 import (
@@ -23,7 +23,7 @@ var (
 
 const saleMark = "*** VENTE ***"
 
-// Recognises tells whether this text is a receipt of Magasins U.
+// Recognises tells whether this text is a receipt of Super U.
 func Recognises(text string) bool {
 	return strings.Contains(text, saleMark) && count.MatchString(text)
 }
