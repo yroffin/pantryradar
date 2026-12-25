@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import { colourOf } from './Jar'
 import { Icon } from './kit'
+import { Levelled } from './Level'
 import { Pack } from './Pack'
 import { Legend, Mark } from './sketch'
 
@@ -23,7 +24,7 @@ function Family({ name, products = 1, received = false }: { name: string; produc
   return (
     <span className={`flex flex-col items-center gap-1 rounded-lg border-2 border-dashed border-text-muted/50 px-2 py-1.5 ${received ? lit : ''}`}>
       <span className="flex gap-1">{Array.from({ length: products }, (_, i) => <PackOf key={i} family={name} size={26} />)}</span>
-      <span className="text-xs leading-none font-semibold">{name}</span>
+      <Levelled level="family" size={12} className="text-xs leading-none font-semibold">{name}</Levelled>
     </span>
   )
 }
@@ -32,7 +33,7 @@ function Aisle({ name, received = false, children }: { name: string; received?: 
   return (
     <span className={`relative flex min-w-0 flex-col gap-2 rounded-xl p-2.5 ring-2 ring-border ${received ? lit : 'bg-surface'}`}>
       <span className="absolute top-2.5 left-0 h-4 w-1 rounded-r-full bg-primary" />
-      <span className="pl-1 text-sm leading-tight font-bold">{name}</span>
+      <Levelled level="aisle" size={14} className="pl-1 text-sm leading-tight font-bold">{name}</Levelled>
       {children && <span className="flex flex-wrap gap-1.5">{children}</span>}
     </span>
   )
@@ -68,7 +69,7 @@ export function MapParts() {
         </span>
         <span className="relative grid"><Mark n={4} /><Free /></span>
       </div>
-      <Legend parts={t.guide.plan.parts} />
+      <Legend parts={t.guide.plan.parts} levels={[undefined, 'aisle', 'family']} />
     </figure>
   )
 }
@@ -107,7 +108,7 @@ export function MapZoom() {
     <ul className="grid grid-cols-3 gap-3 text-center text-sm">
       <li className="flex flex-col gap-2">
         <span aria-hidden="true" className={frame}>
-          <span className="font-bold">{e.aisle}</span>
+          <Levelled level="aisle" size={16} className="font-bold">{e.aisle}</Levelled>
           <span className="flex gap-1">{[e.family, e.family, e.other].map((name, i) => <PackOf key={i} family={name} size={14} />)}</span>
         </span>
         {far}

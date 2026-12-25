@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { PlaceSpend } from '../api/client'
 import { about, department, t } from '../i18n'
 import { Icon } from '../ui/kit'
+import { Levelled, type Level } from '../ui/Level'
 
 const maxPlaces = 5
 
@@ -19,7 +20,7 @@ export function Spending({ cents, places }: { cents: number; places: PlaceSpend[
       <ul>
         {places.slice(0, maxPlaces).map((p) => <Place key={p.name} place={p} most={most} />)}
         {others.length > 0 && (
-          <Fold name={t.habits.otherPlaces(others.length)} cents={sum(others)}>
+          <Fold level="aisle" name={t.habits.otherPlaces(others.length)} cents={sum(others)}>
             {others.map((p) => <Place key={p.name} place={p} most={most} />)}
           </Fold>
         )}
@@ -31,24 +32,24 @@ export function Spending({ cents, places }: { cents: number; places: PlaceSpend[
 function Place({ place: p, most }: { place: PlaceSpend; most: number }) {
   const share = Math.min(100, Math.max(0, (p.cents / most) * 100))
   return (
-    <Fold name={department(p.name)} cents={p.cents} bar={<span className="mt-1 block h-3 rounded-full bg-muted"><span className="block h-full rounded-full bg-highlight" style={{ width: `${share}%` }} /></span>}>
-      {p.families.map((f) => <Part key={f.itemId} to={`/habitudes/${encodeURIComponent(f.itemId)}`} name={f.name} cents={f.cents} />)}
-      {p.unsortedCents !== 0 && <Part to="/ranger" name={t.habits.unsorted} cents={p.unsortedCents} />}
-      {p.ignoredCents !== 0 && <Part name={t.habits.ignored} cents={p.ignoredCents} />}
+    <Fold level={p.name === '' ? undefined : 'aisle'} unsaid name={department(p.name)} cents={p.cents} bar={<span className="mt-1 block h-3 rounded-full bg-muted"><span className="block h-full rounded-full bg-highlight" style={{ width: `${share}%` }} /></span>}>
+      {p.families.map((f) => <Part key={f.itemId} to={`/habitudes/${encodeURIComponent(f.itemId)}`} level="family" unsaid name={f.name} cents={f.cents} />)}
+      {p.unsortedCents !== 0 && <Part to="/ranger" level="label" name={t.habits.unsorted} cents={p.unsortedCents} />}
+      {p.ignoredCents !== 0 && <Part level="label" name={t.habits.ignored} cents={p.ignoredCents} />}
     </Fold>
   )
 }
 
 /** The browser unfolds it, by touch or with the keyboard. */
-function Fold({ name, cents, bar, children }: { name: string; cents: number; bar?: ReactNode; children: ReactNode }) {
+function Fold({ level, unsaid = false, name, cents, bar, children }: { level: Level | undefined; unsaid?: boolean; name: string; cents: number; bar?: ReactNode; children: ReactNode }) {
   return (
     <li>
       <details>
-        <summary className="min-h-11 cursor-pointer list-none py-2 [&::-webkit-details-marker]:hidden [details[open]>&_svg]:rotate-180">
+        <summary className="min-h-11 cursor-pointer list-none py-2 [&::-webkit-details-marker]:hidden [details[open]>&_.fold]:rotate-180">
           <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 break-words">{name}</span>
+            <span className="min-w-0 flex-1 break-words">{level ? <Levelled level={level} unsaid={unsaid}>{name}</Levelled> : name}</span>
             <span className="font-semibold tabular-nums">{about(cents)}</span>
-            <Icon name="down" size={18} />
+            <span className="fold"><Icon name="down" size={18} /></span>
           </span>
           {bar}
         </summary>
@@ -58,11 +59,11 @@ function Fold({ name, cents, bar, children }: { name: string; cents: number; bar
   )
 }
 
-function Part({ to, name, cents }: { to?: string; name: string; cents: number }) {
+function Part({ to, level, unsaid = false, name, cents }: { to?: string; level: Level; unsaid?: boolean; name: string; cents: number }) {
   const row = 'flex min-h-11 items-center gap-2 border-b border-border'
   const text = (
     <>
-      <span className="min-w-0 flex-1 break-words">{name}</span>
+      <span className="min-w-0 flex-1 break-words"><Levelled level={level} size={16} unsaid={unsaid}>{name}</Levelled></span>
       <span className="tabular-nums">{about(cents)}</span>
     </>
   )

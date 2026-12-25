@@ -291,10 +291,26 @@ func TestStaticFiles(t *testing.T) {
 	run(t, "", "GET", "/api/nothing", http.StatusNotFound, `"status":404`)
 }
 
+func mustCollection(tb testing.TB, app core.App, name string) *core.Collection {
+	tb.Helper()
+	collection, err := app.FindCollectionByNameOrId(name)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return collection
+}
+
 func TestTheMapOverHTTP(t *testing.T) {
 	prepare := func(tb testing.TB, app core.App) {
 		item, err := (store.Items{App: app}).Save(tb.Context(), domain.Item{Name: "beurre", Kind: domain.KindCyclic})
 		if err != nil {
+			tb.Fatal(err)
+		}
+		honey := core.NewRecord(mustCollection(tb, app, "item"))
+		honey.Id = "honey0000000001"
+		honey.Set("name", "miel")
+		honey.Set("kind", "cyclic")
+		if err := app.Save(honey); err != nil {
 			tb.Fatal(err)
 		}
 		if err := (store.Aisles{App: app}).Change(tb.Context(), domain.AisleChange{
@@ -315,5 +331,7 @@ func TestTheMapOverHTTP(t *testing.T) {
 	play("POST", "items/place", `{"itemIds":[]}`, 400, `"status":400`)
 	play("POST", "items/place", `{"itemIds":["x"],"aisle":{"name":"eaux"}}`, 404, `"status":404`)
 	play("POST", "products/x/move", `{"family":"BEURRE"}`, 409, `"taken":"beurre"`)
-	play("POST", "products/x/move", `{"family":"miel"}`, 404, `"status":404`)
+	play("PATCH", "items/honey0000000001", `{"name":"Miel de fleurs","kind":"cyclic"}`, 200, `"name":"miel de fleurs"`)
+	play("PATCH", "items/honey0000000001", `{"name":"BEURRE","kind":"cyclic"}`, 409, `"taken":"beurre"`)
+	play("POST", "products/x/move", `{"family":"sirop"}`, 404, `"status":404`)
 }

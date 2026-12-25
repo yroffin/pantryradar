@@ -2,6 +2,7 @@ import { about, t } from '../i18n'
 import { MonthBars } from './charts'
 import { colourOf, FullJar } from './Jar'
 import { cardClass, Icon } from './kit'
+import { Levelled } from './Level'
 import { Legend, Mark } from './sketch'
 
 // Small drawings of Habitudes and of the page of a family for the guide, with invented figures.
@@ -20,13 +21,13 @@ export function SpendingSketch() {
       {e.places.map((p) => (
         <div key={p.name}>
           <div className="flex items-center gap-2">
-            <span className="flex-1">{p.name}</span>
+            <span className="flex-1"><Levelled level="aisle">{p.name}</Levelled></span>
             <span className="font-semibold tabular-nums">{about(p.cents)}</span>
             <span className={p.families.length > 0 ? 'rotate-180' : ''}><Icon name="down" size={18} /></span>
           </div>
           <div className="mt-1 h-3 rounded-full bg-muted"><div className="h-full rounded-full bg-highlight" style={{ width: `${(p.cents / most) * 100}%` }} /></div>
           {p.families.map((f) => (
-            <div key={f.name} className="ml-4 flex gap-2 border-b border-border py-2 text-sm"><span className="flex-1">{f.name}</span><span className="tabular-nums">{about(f.cents)}</span></div>
+            <div key={f.name} className="ml-4 flex gap-2 border-b border-border py-2 text-sm"><span className="flex-1"><Levelled level="family" size={16}>{f.name}</Levelled></span><span className="tabular-nums">{about(f.cents)}</span></div>
           ))}
         </div>
       ))}
@@ -69,7 +70,7 @@ export function FamilySketch() {
           <Mark n={1} />
           <FullJar colour={colourOf(f.name)} size={40} />
           <span className="leading-tight">
-            <span className="block text-xs text-text-muted">{t.item.level(f.aisle)}</span>
+            <span className="block text-xs text-text-muted"><Levelled level="family" size={14}>{t.item.level(f.aisle)}</Levelled></span>
             <span className="block text-lg font-bold">{f.name}</span>
             <span className="block text-xs text-text-muted">{t.item.rhythm(21)}</span>
           </span>
@@ -86,8 +87,8 @@ export function FamilySketch() {
         </div>
         <div className={block}>
           <Mark n={4} />
-          <span className="block font-semibold">{f.product}</span>
-          <span className="block font-mono text-xs text-text-muted">{f.label}</span>
+          <span className="block font-semibold"><Levelled level="product" size={16}>{f.product}</Levelled></span>
+          <span className="block font-mono text-xs text-text-muted"><Levelled level="label" size={14}>{f.label}</Levelled></span>
         </div>
         <div className={block}>
           <Mark n={5} />

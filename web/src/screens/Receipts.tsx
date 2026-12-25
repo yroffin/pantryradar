@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, type MailTrace, type Receipt, type ReceiptDetail, type ReceiptLine, type SourceKind } from '../api/client'
 import { useScans } from '../api/scans'
 import { dayWithYear, department, money, t } from '../i18n'
+import { Levelled } from '../ui/Level'
 import { BackLink, Button, ButtonLink, Column, Columns, columnsClass, Failure, fieldClass, Icon, Loading, Problem, Screen } from '../ui/kit'
 import { Rail } from '../ui/Rail'
 import { FoundPurchases, searchable, SearchField, useSearchWords } from './ReceiptSearch'
@@ -51,7 +52,7 @@ export function Receipts() {
               <section className="flex flex-col gap-4" aria-label={t.receipts.rail}>
                 <Rail receipts={all} department={picked?.name ?? ''} />
                 <label className="flex flex-col gap-1 lg:w-96">
-                  {t.receipts.highlight}
+                  <Levelled level="aisle">{t.receipts.highlight}</Levelled>
                   <select className={fieldClass} value={picked?.name ?? ''} onChange={(e) => setChosen(e.target.value)}>
                     <option value="">{t.receipts.noDepartment}</option>
                     {departments.filter((d) => d.name).map((d) => <option key={d.name} value={d.name}>{department(d.name)}</option>)}

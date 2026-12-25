@@ -127,10 +127,11 @@ export function drawPlan(aisles: Aisle[], shelves: PantryShelf[], reserveUnder =
   return { blocks, floor, columns, reserve }
 }
 
-/** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high. */
-export function nameSize(name: string, width: number, height: number, most: number): number {
+/** The largest size, in steps of 2, at which a name fits in full: a letter is about 0.6 as wide as high.
+ *  `before`: what the icon in front of it takes, in letters. */
+export function nameSize(name: string, width: number, height: number, most: number, before = 0): number {
   for (let size = most; size > 10; size -= 2) {
-    const perLine = Math.floor(width / (size * 0.6))
+    const perLine = Math.floor(width / (size * 0.6) - before)
     let [lines, used, whole] = [1, 0, true]
     for (const { length } of name.split(' ')) {
       if (length > perLine) whole = false
@@ -140,6 +141,12 @@ export function nameSize(name: string, width: number, height: number, most: numb
     if (whole && lines * size * 1.1 <= height) return size
   }
   return 10
+}
+
+/** The size of the name of a family, so that its longest word stays whole beside the icon. */
+export function familySize(name: string, width: number, most: number): number {
+  const longest = Math.max(...name.split(' ').map((word) => word.length))
+  return Math.max(10, Math.min(most, Math.floor(width / (longest * 0.55 + 1.4))))
 }
 
 /** Everything there is to see, with the titles above. */

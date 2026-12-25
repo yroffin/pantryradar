@@ -35,7 +35,8 @@ in it, from 0 without gap. It only places things, and the spending of Habitudes
 - The former family is deleted when it has no other product, unless a person put something in it, as when
   labels are sorted again (receipts.md). Its aisle does not count.
 - A family on the list that receives a product bought since leaves the list, as after a sorting.
-- A name already given to another aisle, or family, is refused (409), with that name (`taken`).
+- A name already given to another aisle, or family, is refused (409), with that name (`taken`), also when renaming
+  (`PATCH /items/{id}`).
 
 ## Units
 - The content of a product is read in its name: `x12` is 12 pieces, `2x25cl` 500 millilitres. A

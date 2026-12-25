@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Aisle, PantryShelf } from '../api/client'
-import { drawPlan, dropAt, familiesOf, find, freeColumn, freePlace, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Piece, type Plan, type Rect } from './plan'
+import { drawPlan, dropAt, familiesOf, find, freeColumn, freePlace, familySize, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Piece, type Plan, type Rect } from './plan'
 
 const family = (name: string, products: number, at: Partial<PantryShelf> = {}): PantryShelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 0, daysLeft: 0, level: 0, lastPurchase: '',
@@ -65,6 +65,17 @@ describe('the map', () => {
     // The longest word is never cut.
     expect(nameSize('Surgelés', 8 * tile.width, 100, 28)).toBe(28)
     expect(8 * 0.6 * nameSize('Surgelés', 100, 100, 96)).toBeLessThanOrEqual(100)
+  })
+  it('leaves room for the icon of an aisle and of a family', () => {
+    expect(nameSize('Produits laitiers', 300, 60, 40, 2.5)).toBeLessThan(nameSize('Produits laitiers', 300, 60, 40))
+    // Under one jar: a short name keeps its size, a long word stays whole.
+    const width = tile.width + 12
+    expect(familySize('lait', width, 18)).toBe(18)
+    for (const name of ['roquefort', 'champignons de paris']) {
+      const size = familySize(name, width, 18)
+      expect(size).toBeLessThan(18)
+      expect(size * (1.4 + 0.55 * (name.split(' ')[0] ?? '').length)).toBeLessThanOrEqual(width)
+    }
   })
   it('keeps the place of the other columns when an aisle grows', () => {
     const before = drawPlan([aisle('a'), aisle('b', 0, 1), aisle('c', 1)], [])

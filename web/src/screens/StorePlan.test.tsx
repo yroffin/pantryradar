@@ -38,6 +38,34 @@ describe('the panel of the map', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.moveAisle)
     expect(panel({ kind: 'aisle', id: 'a' })).toContain(t.plan.rename)
   })
+  it('marks what is selected, then the levels around it', () => {
+    const icons = (piece: Piece) => [...panel(piece, false).matchAll(/data-icon="(\w+)"/g)].map((m) => m[1])
+    expect(icons({ kind: 'aisle', id: 'a' })).toEqual(['aisle', 'family', 'product'])
+    expect(icons({ kind: 'family', id: 'm' })).toEqual(['family', 'aisle'])
+    expect(icons({ kind: 'product', id: 'p' })).toEqual(['product', 'family', 'aisle'])
+    // Its title has none: it is not an aisle yet.
+    expect(icons({ kind: 'crate', id: 'crate:EAUX' })).toEqual(['family', 'product'])
+    expect(panel({ kind: 'aisle', id: 'a' }, false)).toMatch(/1 famille<.*1 produit</)
+  })
+  it('marks the level each field asks for', () => {
+    const product = panel({ kind: 'product', id: 'p' })
+    expect(product).toMatch(/data-icon="family"(?:(?!data-icon).)*Déplacer vers la famille/)
+    expect(product).toMatch(/data-icon="aisle"(?:(?!data-icon).)*En faire une famille du rayon/)
+    expect(panel({ kind: 'family', id: 'w' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Déplacer vers le rayon/)
+    expect(panel({ kind: 'aisle', id: 'a' })).toMatch(/data-icon="aisle"(?:(?!data-icon).)*Nom du rayon/)
+  })
+  it('renames a family or an aisle, nothing else, and not on a phone', () => {
+    const field = (name: string) => new RegExp(`<input[^>]*value="${name}"`)
+    const family = panel({ kind: 'family', id: 'm' })
+    expect(family).toMatch(/data-icon="family"(?:(?!data-icon).)*Nom de la famille/)
+    expect(family).toMatch(field('lait'))
+    // Nothing to save until the name changes.
+    expect(family).toMatch(/<button type="submit"[^>]*disabled=""[^>]*>Renommer</)
+    expect(panel({ kind: 'aisle', id: 'a' })).toMatch(field('crémerie'))
+    for (const html of [panel({ kind: 'family', id: 'm' }, false), panel({ kind: 'product', id: 'p' }), panel({ kind: 'crate', id: 'crate:EAUX' })]) {
+      expect(html).not.toContain(t.plan.rename)
+    }
+  })
   it('deletes only an empty aisle', () => {
     expect(panel({ kind: 'aisle', id: 'a' })).not.toContain(t.plan.deleteAisle)
     expect(panel({ kind: 'aisle', id: 'b' })).toContain(t.plan.deleteAisle)

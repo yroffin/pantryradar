@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, type PantryShelf, type Shelf } from '../api/client'
 import { department, t } from '../i18n'
 import { Jar } from '../ui/Jar'
+import { Levelled } from '../ui/Level'
 import { ProductsTip } from '../ui/ProductsTip'
 import { ButtonLink, cardClass, columnsClass, Failure, Icon, Loading, Screen } from '../ui/kit'
 import { byDepartment } from './departments'
@@ -40,7 +41,7 @@ export function Pantry() {
       <div className="contents lg:grid lg:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] lg:gap-6">
         {byDepartment(shelves).map((d) => (
           <section key={d.name} className={`${cardClass} flex flex-col gap-4 px-3 py-4`}>
-            <h2 className="break-words">{d.name === '' ? t.pantry.noDepartment : department(d.name)}</h2>
+            <h2 className="break-words">{d.name === '' ? t.pantry.noDepartment : <Levelled level="aisle" size={20} unsaid>{department(d.name)}</Levelled>}</h2>
             <Shelves shelves={d.shelves} />
           </section>
         ))}

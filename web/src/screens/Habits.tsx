@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import { every, t } from '../i18n'
 import { MonthBars } from '../ui/charts'
+import { Levelled } from '../ui/Level'
 import { columnsClass, Failure, Icon, Loading, Screen } from '../ui/kit'
 import { Spending } from './Spending'
 
@@ -28,7 +29,7 @@ export function Habits() {
       </div>
       {items.length > 0 && (
         <section>
-          <h2>{t.habits.families}</h2>
+          <h2><Levelled level="family" size={20}>{t.habits.families}</Levelled></h2>
           <ul className={columnsClass}>
             {items.map((s) => (
               <li key={s.item.id} className="border-b border-border">

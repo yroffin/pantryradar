@@ -20,7 +20,7 @@ describe('where the money goes', () => {
   })
   it('puts the others in one line, with their number and their sum, and keeps them inside', () => {
     const html = shown(letters(7))
-    expect(html).toMatch(/Autres rayons \(2\)<\/span><span[^>]*>9 €</)
+    expect(html).toMatch(/Autres rayons \(2\)(<\/span>)+<span[^>]*>9 €</)
     expect(html.match(/<details/g)).toHaveLength(8)
     expect(html.indexOf('>G<')).toBeGreaterThan(html.indexOf('Autres rayons'))
   })

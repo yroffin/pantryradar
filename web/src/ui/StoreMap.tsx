@@ -2,8 +2,9 @@ import { ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useViewportS
 import '@xyflow/react/dist/base.css'
 import { memo, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { department, t } from '../i18n'
-import { dropAt, familyRow, farDrop, freeColumn, inner, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Bay, type Block, type Piece, type Plan, type Rect, type Target } from '../screens/plan'
+import { dropAt, familyRow, familySize, farDrop, freeColumn, inner, packRow, nameSize, rectOf, targetRect, tile, title, wholeOf, type Bay, type Block, type Piece, type Plan, type Rect, type Target } from '../screens/plan'
 import { colourOf } from './Jar'
+import { Levelled } from './Level'
 import { Pack } from './Pack'
 
 // The only module that knows React Flow (ADR 0021). What a drop means is decided in plan.ts.
@@ -60,9 +61,11 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
   const aisle = block.kind === 'aisle'
   const name = department(aisle ? block.aisle.name : block.department)
   const width = block.width - 2 * inner
+  // An aisle has its icon. A crate is not one yet.
+  const icon = aisle ? 2.5 : 0
   const sizes = {
-    '--near': `${nameSize(name, aisle ? width - 110 : width, title - 10, aisle ? 28 : 22)}px`,
-    '--wide': `${nameSize(name, width, title + farDrop - 12, 72)}px`,
+    '--near': `${nameSize(name, aisle ? width - 110 : width, title - 10, aisle ? 28 : 22, icon)}px`,
+    '--wide': `${nameSize(name, width, title + farDrop - 12, 72, icon)}px`,
     '--title': `${title + farDrop - 4}px`,
     height: title,
   } as CSSProperties
@@ -70,7 +73,9 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
     <div title={name} className={`relative size-full rounded-2xl bg-surface ring-2 ring-border group-data-[level=far]/map:ring-5 ${aisle ? 'shadow-card' : ''}`}>
       {aisle && <span className="absolute top-4 left-0 h-7 w-1.5 rounded-r-full bg-primary group-data-[level=far]/map:hidden" />}
       <div style={sizes} className="flex items-center gap-3 px-3.5 group-data-[level=far]/map:h-(--title)! group-data-[level=far]/map:justify-center group-data-[level=far]/map:text-center">
-        <span className={`min-w-0 text-[length:var(--near)] leading-[1.1] font-bold group-data-[level=far]/map:text-[length:min(var(--far),var(--wide))] ${aisle ? '' : 'text-text-muted'}`}>{name}</span>
+        <span className={`min-w-0 text-[length:var(--near)] leading-[1.1] font-bold group-data-[level=far]/map:text-[length:min(var(--far),var(--wide))] ${aisle ? '' : 'text-text-muted'}`}>
+          {aisle ? <Levelled level="aisle" size="1em" unsaid>{name}</Levelled> : name}
+        </span>
         {aisle && <span className="ml-auto shrink-0 text-base text-text-muted group-data-[level=far]/map:hidden">{t.plan.count(block.bays.length)}</span>}
       </div>
       {block.boards.map((y) => (
@@ -82,15 +87,16 @@ const BlockView = memo(function BlockView({ data: { block } }: NodeProps<BlockNo
 
 const BayView = memo(function BayView({ data: { bay } }: NodeProps<BayNode>) {
   const { name } = bay.shelf.item
+  const sizes = { '--near': `${familySize(name, bay.width - 8, 14)}px`, '--middle': `${familySize(name, bay.width - 8, 18)}px` } as CSSProperties
   // On each of its shelves, when it has several.
   const rows = [...new Set([0, ...bay.lids.map((lid) => lid.y)])]
   return (
-    <div title={name} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
+    <div title={name} style={sizes} className={`size-full rounded-xl hover:bg-muted/50 [.dragging>&]:bg-muted ${bay.shelf.status === 'forgotten' ? 'opacity-50' : ''}`}>
       {/* From afar, it goes down with the products, clear of the name of the aisle. */}
       <span className="absolute inset-x-0 top-(--drop) bottom-0 rounded-xl border-2 border-dashed border-text-muted/50 group-data-[level=far]/map:border-4" />
       {rows.map((y) => (
-        <span key={y} style={{ top: y + packRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:text-lg group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:text-sm group-data-[level=near]/map:leading-none">
-          <span className="line-clamp-2 break-words">{name}</span>
+        <span key={y} style={{ top: y + packRow + 4, '--row': `${familyRow}px` } as CSSProperties} className="absolute inset-x-0 flex h-(--row) items-center justify-center px-1 text-center leading-none font-semibold group-data-[level=far]/map:hidden group-data-[level=middle]/map:h-14 group-data-[level=middle]/map:text-[length:var(--middle)] group-data-[level=middle]/map:leading-tight group-data-[level=near]/map:text-[length:var(--near)] group-data-[level=near]/map:leading-none">
+          <Levelled level="family" size="1em" unsaid textClass="line-clamp-2">{name}</Levelled>
         </span>
       ))}
     </div>

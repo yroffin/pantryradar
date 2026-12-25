@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { countedIn, hasCurve, lastYear, pricePoints, purchaseDays, today } from '../ui/history'
 import { HistoryChart } from '../ui/HistoryChart'
 import { Jar } from '../ui/Jar'
+import { Levelled } from '../ui/Level'
 import { BackLink, Button, Column, Columns, Failure, fieldClass, Loading, Problem, Screen } from '../ui/kit'
 import { chip, ProductChoice } from '../ui/ProductChoice'
 import { priceText, productShown, productToOrder } from './products'
@@ -34,7 +35,7 @@ export function ItemPage() {
           <div className="flex items-end gap-5">
             <Jar shelf={shelf} size={92} />
             <div className="flex flex-col gap-2 pb-1">
-              <p className="text-sm font-semibold text-text-muted">{t.item.level(jar && (jar.aisle || jar.department))}</p>
+              <p className="text-sm font-semibold text-text-muted"><Levelled level="family" size={16}>{t.item.level(jar && (jar.aisle || jar.department))}</Levelled></p>
               <h1>{shelf.item.name}</h1>
               <p className="text-text-muted">{shelf.unitDays > 0 ? t.item.rhythm(shelf.unitDays) : t.item.unknown}</p>
             </div>
@@ -42,7 +43,7 @@ export function ItemPage() {
           {trend && <p className="font-semibold">{trend === 'faster' ? t.item.faster : t.item.slower}</p>}
           {toOrder && (
             <ProductChoice name="order" products={products} chosen={toOrder} choose={setChosen}>
-              <legend className="mb-2 text-lg font-semibold">{t.item.toOrder}</legend>
+              <legend className="mb-2 text-lg font-semibold"><Levelled level="product">{t.item.toOrder}</Levelled></legend>
             </ProductChoice>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -69,11 +70,11 @@ function History({ products }: { products: ProductInsight[] }) {
     <>
       {products.length > 1 ? (
         <ProductChoice name="shown" products={products} chosen={shown.id} choose={setChosen}>
-          <legend className="mb-2 text-lg font-semibold">{t.item.productShown}</legend>
+          <legend className="mb-2 text-lg font-semibold"><Levelled level="product">{t.item.productShown}</Levelled></legend>
         </ProductChoice>
       ) : (
         <div>
-          <h2>{t.item.productShown}</h2>
+          <h2><Levelled level="product" size={20}>{t.item.productShown}</Levelled></h2>
           <p className="text-text-muted">{shown.name}</p>
         </div>
       )}
@@ -126,7 +127,7 @@ function Products({ products }: { products: ProductInsight[] }) {
   )
   return (
     <section className="flex flex-col gap-2">
-      <h2>{t.item.products}</h2>
+      <h2><Levelled level="product" size={20}>{t.item.products}</Levelled></h2>
       <p className="text-text-muted">{t.item.redoText}</p>
       <ul>
         {products.map((p) => (
@@ -135,7 +136,7 @@ function Products({ products }: { products: ProductInsight[] }) {
               <span className="min-w-0 font-semibold break-words">{p.name}</span>
               {button(p.name, p.labels)}
             </div>
-            <p className="text-sm text-text-muted">{t.item.labels}</p>
+            <p className="text-sm text-text-muted"><Levelled level="label" size={14}>{t.item.labels}</Levelled></p>
             <ul className="pl-4 text-text-muted">
               {p.labels.map((l) => (
                 <li key={l}>
@@ -181,7 +182,7 @@ function Edit({ item }: { item: Item }) {
         </div>
       </fieldset>
       <label className="flex flex-col gap-1">
-        {t.item.name}
+        <Levelled level="family">{t.item.name}</Levelled>
         <input className={fieldClass} required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
       </label>
       <label className="flex flex-col gap-1">

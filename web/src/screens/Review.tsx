@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api, type PantryShelf, type Shelf } from '../api/client'
 import { t } from '../i18n'
 import { Jar } from '../ui/Jar'
+import { Levelled } from '../ui/Level'
 import { BackLink, Button, ButtonLink, Failure, Loading, Problem, Screen } from '../ui/kit'
 import { ProductChoice } from '../ui/ProductChoice'
 import { productToOrder, saveAnswer, type Answer } from './products'
@@ -69,7 +70,7 @@ function Deck({ initial }: { initial: PantryShelf[] }) {
           key={card.item.id} name="order" products={card.products} chosen={toOrder} choose={setChosen}
           disabled={answer.isPending} listClass="-mx-1 max-h-[30dvh] overflow-y-auto p-1"
         >
-          <legend className="mb-1 text-lg font-semibold">{t.item.toOrder}</legend>
+          <legend className="mb-1 text-lg font-semibold"><Levelled level="product">{t.item.toOrder}</Levelled></legend>
         </ProductChoice>
       )}
       <div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-2 bg-background px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">

@@ -21,6 +21,11 @@ Only Plan du magasin needs a wider screen, to rearrange.
 
 - **Words**: one per level, the same on every screen: "rayon", "famille" (what runs out, a jar), "produit" (what is bought, a box,
   with its price), "libellé" (as printed on the receipts).
+- **Icons of the levels**: shelves for "rayon", a jar for "famille", a box for "produit", a tag for "libellé", as lines in the
+  main colour. One stands before a title, a field or a name that designates a level, on every screen, and before the
+  counts in the panel of the map. Not in a sentence, a message or a button, nor on each row of a list whose title has it, nor
+  in the native lists, which hold text only. "Sans rayon" and the crates of the reserve have none: they are not
+  aisles. Where the word is not written, a screen reader still gets it ("Rayon Crémerie").
 - **Look**: Geist, served by the app; thin borders, cards, a dotted ground behind the title. The app is dark,
   whatever the system asks for. A button of the bar switches to light and back; this browser remembers
   it, also after a sign-out. The bar of the browser follows. The font and every colour of both themes are in
@@ -100,16 +105,18 @@ Only Plan du magasin needs a wider screen, to rearrange.
     are faded. An aisle keeps its place: at most, it slides down its column. The last column is always free.
   - The reserve, beside it, tells how many families are to place: a crate per department with those nobody placed,
     "Sans rayon" last. It is not there when everything is placed. Without any aisle, a sentence tells how to start.
+  - The name of an aisle and the one of a family follow their icon. A product has none: its box is enough.
   - From afar, only aisles and crates have their name, in full and never over a product; closer, the families, then
     the products. "Tout voir" shows everything. The background moves the map, the wheel zooms.
   - "Chercher sur le plan" lists every aisle, crate, family and product, and brings the one chosen into view.
-    What is selected shows its family and its aisle, with a link to Famille.
+    What is selected shows its icon, its family and its aisle with theirs, and a link to Famille.
   - Dragging: a product onto a family joins it; onto an aisle, beside its families, it makes a new family
     there. A family or a crate goes to an aisle, or makes a new one on a free place of the shop. An aisle moves
     to another place. Meanwhile, the place that receives is lit and a sentence says what would happen. A
     drop elsewhere changes nothing.
   - A new family or aisle asks for its name, suggested. One already used is refused, with where the family is.
-  - The panel does every move without dragging, with the keyboard. It also adds and renames an aisle, and deletes an empty one.
+  - The panel does every move without dragging, with the keyboard. It also adds an aisle, deletes an empty one, and renames
+    an aisle or a family. A name already used is refused under its field, with where the family is.
   - "Annuler" undoes the last move. What left the list with it does not come back.
   - Under 1024 px wide, the map is read only: one finger moves it, two zoom, a tap selects. The reserve is
     under the shop, the panel under the map.
