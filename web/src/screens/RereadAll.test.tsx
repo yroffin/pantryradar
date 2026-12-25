@@ -7,7 +7,7 @@ import { ReceiptPage, RereadAll } from './Receipts'
 
 function shown(canScan: boolean, status: 'running' | 'done') {
   const client = new QueryClient()
-  client.setQueryData(['me'], { email: '', name: '', canScan, scanMaxDays: 0 })
+  client.setQueryData(['me'], { email: '', name: '', canScan, scanMaxDays: 0, acceptWithoutDmarc: false })
   client.setQueryData(['scans'], [{ id: 's', status }])
   return renderToStaticMarkup(<QueryClientProvider client={client}><MemoryRouter><RereadAll /></MemoryRouter></QueryClientProvider>)
 }

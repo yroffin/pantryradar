@@ -286,10 +286,21 @@ func (f fakeScans) Prune(_ context.Context, keep int) error {
 type fakeReader struct {
 	version  int
 	receipts map[string]domain.Receipt
+	// accepts is a reason a setting now accepts.
+	accepts string
+	// signed is a reason accepted on demand; asked notes the mails read that way.
+	signed string
+	asked  []string
 }
 
 func (f *fakeReader) Version() int { return f.version }
+func (f *fakeReader) Reconsiders(reason string, withoutDMARC bool) bool {
+	return f.accepts != "" && f.accepts == reason || withoutDMARC && f.signed == reason
+}
 func (f *fakeReader) Read(ctx context.Context, m domain.Mail) (domain.Receipt, domain.Sources, error) {
+	if m.WithoutDMARC {
+		f.asked = append(f.asked, m.MessageID)
+	}
 	return f.ReadPDF(ctx, m.Raw)
 }
 func (f *fakeReader) ReadPDF(_ context.Context, pdf []byte) (domain.Receipt, domain.Sources, error) {

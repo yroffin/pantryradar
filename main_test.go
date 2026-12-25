@@ -8,6 +8,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 
 	"github.com/yroffin/placard/internal/domain"
+	"github.com/yroffin/placard/internal/infrastructure/settings"
 )
 
 type closedBox struct{}
@@ -20,7 +21,7 @@ func TestSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
-	api := buildAPI(app, closedBox{}, nil)
+	api := buildAPI(app, closedBox{}, settings.Settings{})
 	find := func() func() {
 		for _, j := range app.Cron().Jobs() {
 			if j.Id() == "scan-receipts" {

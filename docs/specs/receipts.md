@@ -11,7 +11,10 @@
   neither read nor recorded: they are collected once the limit is raised or removed.
 - The mailbox is `IMAP_MAILBOX`, else the folder the server marks as "all mail", else INBOX.
   It is opened read-only.
-- A mail is refused when its sender is not authenticated by Gmail (ADR 0004). A mail found in the folder
+- A mail is refused when its sender is not authenticated by Gmail (ADR 0004). With `ACCEPT_WITHOUT_DMARC=1`, a
+  mail of Magasins U that Gmail gave no DMARC verdict is accepted when it holds a valid DKIM signature of the
+  very domain of the shop (ADR 0025). So
+  it is for one collection started with `withoutDmarc`. A DMARC verdict other than `pass` always refuses it. A mail found in the folder
   the server marks as `\Sent` needs no verdict: the owner of the mailbox sent it (ADR 0017). Nor does a
   file given to `placard import` that has none, when its sender is in `ALLOWED_EMAILS`.
 - In a mail of Magasins U, the receipt is the attachment named `Ticket de caisse*`, and must be one of
@@ -22,11 +25,15 @@
 - The import of a receipt is all or nothing, and happens once per receipt number.
 - A receipt already there is not changed by another import, unless it was invalidated.
 - An unreadable mail does not stop the collection. It is recorded in `mail_import` with the reason,
-  and read again only when the version of the reader grows.
+  and read again only when the version of the reader grows, or when `ACCEPT_WITHOUT_DMARC=1` or
+  `withoutDmarc` now accepts it.
+- A refused sender is told with the verdicts of Gmail: `dmarc`, `dkim` (of the domain of the sender only) and `spf`,
+  `none` when one is missing.
 
 ## Sources
 - Each mail read, successfully or not, keeps in `mail_import` its PDF, the text the parser
   received and the mail itself. A failed reading keeps what it reached.
+- Its subject, 200 characters at most, and its date are kept too. The oldest mails have none.
 - The PDF of an unknown format is kept when it is the only one of its mail.
 - The stored mail has its headers, its texts and the receipt. Any other attachment, the card slip
   first, keeps its headers but not its content.
@@ -84,7 +91,7 @@
 
 ## Collection
 - Starts on `SCAN_CRON` (every hour by default, `off` for never) and on demand (`POST /scan`,
-  which answers 202 with its id at once). It runs in the server, whatever becomes of the request.
+  which answers 202 with its id at once; `{"withoutDmarc": true}` accepts, this time, the mails signed without DMARC verdict). It runs in the server, whatever becomes of the request.
 - One at a time: another start is refused (409), a scheduled one is skipped. 30 minutes at most.
 - Steps: open the mailbox, search, read, save, update the list. Each has a state and a duration.
   Mails are read and saved one by one: these two steps go together.

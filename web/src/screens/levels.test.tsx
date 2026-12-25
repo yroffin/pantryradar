@@ -66,7 +66,7 @@ describe('the levels', () => {
   })
   it('Tickets: marks the choice of an aisle, then the places of a search', () => {
     const receipt: Receipt = { number: 'r', purchasedAt: '2026-12-01T10:00:00Z', store: '', retailer: 'u', banner: '', channel: 'forwarded', totalCents: 100, lineCount: 0, pieces: 0, invalidated: false, problem: '', departments: [] }
-    expect(marked(shown(<Receipts />, [[['receipts'], [receipt]], [['imports'], { failed: [] }], [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0 }], [['scans'], []]]))).toEqual(['aisle: Repérer un rayon'])
+    expect(marked(shown(<Receipts />, [[['receipts'], [receipt]], [['imports'], { failed: [] }], [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0, acceptWithoutDmarc: false }], [['scans'], []]]))).toEqual(['aisle: Repérer un rayon'])
     const place = (kind: FoundPlace['place'], item = ''): FoundPlace => ({ place: kind, itemId: item, item, count: 1, cents: 1, labels: [] })
     expect(marked(shown(<FoundPurchases words="lait" />, [[['receipts', 'search', 'lait'], [place('jar', 'lait'), place('unsorted'), place('ignored')]]])))
       .toEqual(['family: lait', 'label: À ranger', 'label: Ignorés'])

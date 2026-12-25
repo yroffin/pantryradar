@@ -60,14 +60,15 @@ func (u *ImportReceipts) ImportMails(ctx context.Context, mails []domain.Mail) (
 	return result, err
 }
 
-func (u *ImportReceipts) settledMails(ctx context.Context) (map[string]bool, error) {
+func (u *ImportReceipts) settledMails(ctx context.Context, withoutDMARC bool) (map[string]bool, error) {
 	traces, err := u.imports.List(ctx)
 	if err != nil {
 		return nil, err
 	}
 	settled := make(map[string]bool, len(traces))
 	for _, t := range traces {
-		settled[t.MessageID] = t.Settled(u.reader.Version())
+		retry := t.Status == domain.ImportFailed && u.reader.Reconsiders(t.Error, withoutDMARC)
+		settled[t.MessageID] = t.Settled(u.reader.Version()) && !retry
 	}
 	return settled, nil
 }

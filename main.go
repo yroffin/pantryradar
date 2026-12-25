@@ -78,8 +78,8 @@ func wire(se *core.ServeEvent, s settings.Settings) error {
 		mailbox = mail.IMAP{Address: s.IMAPAddress, User: s.IMAPUser, Password: s.IMAPPassword,
 			Folder: s.IMAPMailbox, Sender: receiptmail.ShopSender, Forward: s.ForwardAddress(), Allows: s.Allows, MaxDays: s.ScanMaxDays}
 	}
-	api := buildAPI(app, mailbox, s.Allows)
-	api.Allows, api.ScanMaxDays = s.Allows, s.ScanMaxDays
+	api := buildAPI(app, mailbox, s)
+	api.Allows, api.ScanMaxDays, api.AcceptWithoutDMARC = s.Allows, s.ScanMaxDays, s.AcceptWithoutDMARC
 	api.Ended = func(run domain.ScanRun, err error) {
 		if err != nil {
 			app.Logger().Error("receipt collection", "error", err)
@@ -120,7 +120,7 @@ func schedule(app core.App, api httpapi.API, cron string) error {
 	})
 }
 
-func buildAPI(app core.App, mailbox domain.Mailbox, allows func(email string) bool) httpapi.API {
+func buildAPI(app core.App, mailbox domain.Mailbox, s settings.Settings) httpapi.API {
 	receipts, imports := store.Receipts{App: app}, store.Imports{App: app}
 	items, labels := store.Items{App: app}, store.Labels{App: app}
 	signals, list := store.Signals{App: app}, store.ShoppingList{App: app}
@@ -130,7 +130,7 @@ func buildAPI(app core.App, mailbox domain.Mailbox, allows func(email string) bo
 	settle := application.NewSettleList(list, purchases)
 	aisles := store.Aisles{App: app}
 	sorting := application.NewSorting(purchases, items, signals, list, settle)
-	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: allows}, receipts, receipts, imports, settle, now)
+	importer := application.NewImportReceipts(receiptmail.Reader{Location: now.Location(), Allows: s.Allows, AcceptWithoutDMARC: s.AcceptWithoutDMARC}, receipts, receipts, imports, settle, now)
 	return httpapi.API{
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
 		Shopping:  application.NewShopping(purchases, items, list, signals, now),
@@ -168,7 +168,7 @@ func importCommand(app core.App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			api := buildAPI(app, nil, household.Allows)
+			api := buildAPI(app, nil, household)
 			result, err := api.Import.ImportMails(cmd.Context(), mails)
 			if err != nil {
 				return err

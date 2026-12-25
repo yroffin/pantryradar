@@ -129,6 +129,8 @@ Only Plan du magasin needs a wider screen, to rearrange.
 - **Administration** (`/administration`), "Chercher les tickets" in the menu: the button that collects the receipts, the outcome of the
   last collection or that one is running, the number of unreadable mails, a link to the receipts, the last 20
   collections.
+  Under the button, a box, "Forcer l'acceptation sans DMARC", is for the next collection only. It is ticked and locked when
+  `ACCEPT_WITHOUT_DMARC=1`.
   It tells the age limit when there is one, and the variables to set when there is no mailbox.
   "Réinitialiser", under "Repartir de zéro", forgets all that was sorted and arranged (receipts.md). It asks first, with the
   number of families, products and aisles, what goes and what stays; the keyboard starts on "Annuler". It then leads to
@@ -149,7 +151,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
     again;
   - "Relire tous les tickets", after confirmation, starts the collection that does it (receipts.md) and opens it.
     It waits while a collection runs, and is replaced by the variables to set without mailbox;
-  - the unreadable mails: date, source, reason as received, identifier, files kept.
+  - the unreadable mails, by reason, the most frequent first: how many, the reason in plain words and what to do.
+    Each group unfolds its mails, newest first: subject, date, what is at fault (the line, the two sums or counts that differ, the
+    verdicts of Gmail), source, reason as received, identifier, files kept.
 - **Ticket** (`/administration/tickets/:number`): the receipt as printed, the text extracted from
   its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
   button invalidates it, after confirmation. What is missing is told, and so is the reason when the last

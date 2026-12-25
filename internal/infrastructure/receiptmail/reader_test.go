@@ -108,6 +108,85 @@ func TestAFailedReadingKeepsItsSources(t *testing.T) {
 	}
 }
 
+// withoutVerdict is the header of a mail sent before the shop published a DMARC policy.
+func withoutVerdict(t *testing.T) []byte {
+	t.Helper()
+	raw := mailFile(t)
+	changed := bytes.Replace(raw, []byte("; dmarc=pass (p=REJECT\n sp=REJECT dis=NONE) header.from=eticket.cooperative-u.fr"), nil, 1)
+	if bytes.Equal(changed, raw) {
+		changed = bytes.Replace(raw, []byte("; dmarc=pass (p=REJECT\r\n sp=REJECT dis=NONE) header.from=eticket.cooperative-u.fr"), nil, 1)
+	}
+	if bytes.Contains(changed, []byte("dmarc")) {
+		t.Fatal("the fixture did not change")
+	}
+	return changed
+}
+
+func TestAMailWithoutDMARCIsAcceptedOnDemand(t *testing.T) {
+	raw := withoutVerdict(t)
+	strict, open := Reader{Location: paris}, Reader{Location: paris, AcceptWithoutDMARC: true}
+	_, sources, err := strict.Read(t.Context(), domain.Mail{Raw: raw})
+	if err == nil || err.Error() != "signed by the shop, but without dmarc verdict (dmarc=none, dkim=pass, spf=pass)" {
+		t.Fatalf("got %v", err)
+	}
+	if sources.Subject != "Votre ticket de caisse" || !sources.SentAt.Equal(time.Date(2026, 12, 18, 17, 11, 14, 0, time.UTC)) {
+		t.Errorf("a refused mail tells its subject and date, got %q, %v", sources.Subject, sources.SentAt)
+	}
+	if strict.Reconsiders(err.Error(), false) || !strict.Reconsiders(err.Error(), true) || !open.Reconsiders(err.Error(), false) || open.Reconsiders(errNoPDF.Error(), true) {
+		t.Error("only the setting, or the choice of a person, makes this mail read again")
+	}
+	for name, read := range map[string]func() (domain.Receipt, domain.Sources, error){
+		"setting": func() (domain.Receipt, domain.Sources, error) {
+			return open.Read(t.Context(), domain.Mail{Raw: raw})
+		},
+		"choice": func() (domain.Receipt, domain.Sources, error) {
+			return strict.Read(t.Context(), domain.Mail{Raw: raw, WithoutDMARC: true})
+		},
+	} {
+		r, _, err := read()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		check(t, r)
+	}
+}
+
+func TestTheOptionStillRefusesTheOthers(t *testing.T) {
+	open := Reader{Location: paris, AcceptWithoutDMARC: true, Allows: func(email string) bool { return email == "ann@example.com" }}
+	unsigned := withoutVerdict(t)
+	for name, c := range map[string]struct {
+		raw    []byte
+		reason string
+	}{
+		"dmarc failed":       {bytes.Replace(mailFile(t), []byte("dmarc=pass"), []byte("dmarc=fail"), 1), "(dmarc=fail, dkim=pass, spf=pass)"},
+		"signature failed":   {bytes.Replace(unsigned, []byte("dkim=pass"), []byte("dkim=fail"), 1), "(dmarc=none, dkim=fail, spf=pass)"},
+		"signed by another":  {bytes.Replace(unsigned, []byte("header.i=@"), []byte("header.i=@not"), 1), "(dmarc=none, dkim=none, spf=pass)"},
+		"signed by a parent": {bytes.Replace(unsigned, []byte("header.i=@eticket."), []byte("header.i=@"), 1), "(dmarc=none, dkim=none, spf=pass)"},
+		"other server":       {bytes.Replace(unsigned, []byte("mx.google.com"), []byte("mx.example.com"), 1), errUnchecked.Error()},
+		// The option is about the shops: the household has its own proof (ADR 0017).
+		"household": {forwardedMail("ann@example.com", "Authentication-Results: mx.google.com; dkim=pass header.i=@example.com\r\n", pdfOf(carrefourText(t))),
+			"(dmarc=none, dkim=pass, spf=none)"},
+	} {
+		_, _, err := open.Read(t.Context(), domain.Mail{Raw: c.raw})
+		if err == nil || !strings.Contains(err.Error(), c.reason) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestTheSubjectIsDecodedAndCut(t *testing.T) {
+	for written, want := range map[string]string{
+		"=?utf-8?q?Re=C3=A7u?=": "Reçu", "=?unknown?q?x?=": "=?unknown?q?x?=", "": "", strings.Repeat("é", 300): strings.Repeat("é", 200),
+	} {
+		if got := subject(map[string][]string{"Subject": {written}}); got != want {
+			t.Errorf("%q: got %q", written, got)
+		}
+	}
+	if !sentAt(map[string][]string{"Date": {"someday"}}).IsZero() {
+		t.Error("a wrong date is no date")
+	}
+}
+
 func TestReadRefusesForgedMails(t *testing.T) {
 	raw := mailFile(t)
 	for name, change := range map[string][2]string{
@@ -239,8 +318,8 @@ func TestReadTheOtherShopsOfCarrefour(t *testing.T) {
 			t.Errorf("%s: got %+v, %v", file, r, err)
 		}
 	}
-	// The mails version 3 could not read are read again.
-	if trace := (domain.MailImport{Status: domain.ImportFailed, ReaderVersion: 3}); trace.Settled(household().Version()) {
+	// The mails an older version could not read are read again.
+	if trace := (domain.MailImport{Status: domain.ImportFailed, ReaderVersion: 4}); trace.Settled(household().Version()) {
 		t.Error("the version of the reader must grow")
 	}
 }

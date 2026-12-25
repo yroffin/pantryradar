@@ -338,6 +338,8 @@ func toMailImport(r *core.Record) domain.MailImport {
 		Channel:       domain.Channel(r.GetString("channel")),
 		ReaderVersion: r.GetInt("reader_version"),
 		At:            at(r, "at"),
+		Subject:       r.GetString("subject"),
+		SentAt:        at(r, "sent_at"),
 	}
 	// The fields have the names of the sources.
 	for _, kind := range []domain.SourceKind{domain.SourcePDF, domain.SourceText, domain.SourceMail} {
@@ -363,6 +365,12 @@ func (s Imports) Record(_ context.Context, trace domain.MailImport, sources doma
 	record.Set("at", trace.At.UTC())
 	if sources.Text != "" {
 		record.Set("text", sources.Text)
+	}
+	if sources.Subject != "" {
+		record.Set("subject", sources.Subject)
+	}
+	if !sources.SentAt.IsZero() {
+		record.Set("sent_at", sources.SentAt.UTC())
 	}
 	if err := attach(record, "pdf", sources.PDF, "receipt.pdf"); err != nil {
 		return err

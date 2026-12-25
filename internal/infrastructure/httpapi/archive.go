@@ -42,6 +42,8 @@ type lineJSON struct {
 type mailJSON struct {
 	ID            string              `json:"id"`
 	MessageID     string              `json:"messageId"`
+	Subject       string              `json:"subject"`
+	SentAt        string              `json:"sentAt"` // "" when unknown
 	Error         string              `json:"error"`
 	At            string              `json:"at"`
 	ReaderVersion int                 `json:"readerVersion"`
@@ -67,7 +69,11 @@ func toLine(l domain.Line) lineJSON {
 }
 
 func toMail(t domain.MailImport) mailJSON {
-	return mailJSON{ID: t.ID, MessageID: t.MessageID, Error: t.Error, At: t.At.Format(time.RFC3339),
+	sent := ""
+	if !t.SentAt.IsZero() {
+		sent = t.SentAt.Format(time.RFC3339)
+	}
+	return mailJSON{ID: t.ID, MessageID: t.MessageID, Subject: t.Subject, SentAt: sent, Error: t.Error, At: t.At.Format(time.RFC3339),
 		ReaderVersion: t.ReaderVersion, Retailer: t.Retailer, Channel: t.Channel, Kept: append([]domain.SourceKind{}, t.Kept...)}
 }
 

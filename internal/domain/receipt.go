@@ -119,6 +119,9 @@ type Sources struct {
 	PDF  []byte
 	// Text is what the parser received.
 	Text string
+	// Subject and SentAt are those written in the mail. SentAt is zero when there is none.
+	Subject string
+	SentAt  time.Time
 }
 
 // SourceKind names one of the sources.
@@ -180,6 +183,9 @@ type MailImport struct {
 	Channel       Channel
 	ReaderVersion int
 	At            time.Time
+	// Subject and SentAt come from the sources. Filled by the storage, empty on the oldest mails.
+	Subject string
+	SentAt  time.Time
 	// Kept lists the sources stored. Filled by the storage.
 	Kept []SourceKind
 }

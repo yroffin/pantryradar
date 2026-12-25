@@ -42,16 +42,29 @@ func (u *Collect) HasMailbox() bool { return u.mailbox != nil }
 // Start begins a collection and returns at once. ended, when given, receives its result,
 // and the error met while saving its history.
 func (u *Collect) Start(ctx context.Context, origin domain.ScanOrigin, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
-	return u.start(ctx, origin, false, ended)
+	return u.start(ctx, origin, asked{}, ended)
+}
+
+// StartWithoutDMARC begins a collection that accepts the mails signed by their shop without DMARC
+// verdict, those already refused included (ADR 0025). The next ones follow the setting again.
+func (u *Collect) StartWithoutDMARC(ctx context.Context, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
+	return u.start(ctx, domain.ScanFromApp, asked{withoutDMARC: true}, ended)
 }
 
 // StartRereadingAll begins a collection that first reads every receipt again (ADR 0018). A receipt
 // counts as before until its new reading takes its place.
 func (u *Collect) StartRereadingAll(ctx context.Context, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
-	return u.start(ctx, domain.ScanFromApp, true, ended)
+	return u.start(ctx, domain.ScanFromApp, asked{everyReceipt: true}, ended)
 }
 
-func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, everyReceipt bool, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
+// asked is what one collection does more than the others.
+type asked struct {
+	// everyReceipt asks to read the valid receipts again too.
+	everyReceipt bool
+	withoutDMARC bool
+}
+
+func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, asked asked, ended func(domain.ScanRun, error)) (domain.ScanRun, error) {
 	if u.mailbox == nil {
 		return domain.ScanRun{}, domain.ErrNoMailbox
 	}
@@ -74,7 +87,7 @@ func (u *Collect) start(ctx context.Context, origin domain.ScanOrigin, everyRece
 		// The request that started it may end: only the server and the clock stop it.
 		ctx, cancel := context.WithTimeoutCause(u.life, collectTimeout, errCollectTimeout)
 		defer cancel()
-		c := collection{Collect: u, run: run, everyReceipt: everyReceipt}
+		c := collection{Collect: u, run: run, asked: asked}
 		c.collect(ctx)
 		if ended != nil {
 			ended(c.run, c.saveErr)
@@ -128,10 +141,9 @@ func (u *Collect) Get(ctx context.Context, id string) (domain.ScanRun, error) {
 // collection is a collection in progress.
 type collection struct {
 	*Collect
-	run domain.ScanRun
-	// everyReceipt asks to read the valid receipts again too.
-	everyReceipt bool
-	saveErr      error
+	run     domain.ScanRun
+	asked   asked
+	saveErr error
 }
 
 func (c *collection) collect(ctx context.Context) {
@@ -169,11 +181,11 @@ func (c *collection) readMails(ctx context.Context) {
 	var toRead []domain.MailRef
 	var toReread []string
 	err = c.step(ctx, domain.StepSearch, func(ctx context.Context) error {
-		settled, err := c.importer.settledMails(ctx)
+		settled, err := c.importer.settledMails(ctx, c.asked.withoutDMARC)
 		if err != nil {
 			return err
 		}
-		if toReread, err = c.importer.toReread(ctx, c.everyReceipt); err != nil {
+		if toReread, err = c.importer.toReread(ctx, c.asked.everyReceipt); err != nil {
 			return err
 		}
 		found, err := session.Search(ctx)
@@ -235,6 +247,7 @@ func (c *collection) importMail(ctx context.Context, session domain.MailSession,
 			return err
 		}
 		present = true
+		mail.WithoutDMARC = c.asked.withoutDMARC
 		outcome, err = c.importer.read(ctx, mail)
 		if err != nil {
 			return err

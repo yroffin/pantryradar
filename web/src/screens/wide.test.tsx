@@ -41,7 +41,7 @@ const entries = [{ item: eggs.item, product: '', done: false }]
 const cache: [unknown[], unknown][] = [
   [['pantry'], [eggs, jar('riz', 'Epicerie')]], [['labels'], []], [['imports'], { failed: [] }], [['overview'], overview], [['insight', 'x'], insight],
   [['list'], entries], [['items'], []], [['products'], []], [['receipts'], [receipt]], [['receipts', 'x'], detail], [['ignored'], []],
-  [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0 }], [['scans'], [scan]], [['scans', 'x'], scan],
+  [['me'], { email: '', name: '', canScan: true, scanMaxDays: 0, acceptWithoutDmarc: false }], [['scans'], [scan]], [['scans', 'x'], scan],
 ]
 
 function shown(screen: ReactElement, more: [unknown[], unknown][] = []) {

@@ -75,7 +75,8 @@ reverse proxy.
 
 ### 5. Premier import
 Administration, « Chercher les tickets », puis le bouton du même nom importe tout l'historique ; la collecte se
-suit étape par étape. Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
+suit étape par étape. Les anciens mails de Magasins U n'ont pas de verdict DMARC et sont refusés : `ACCEPT_WITHOUT_DMARC=1`
+dans `.env` accepte ceux que l'enseigne a signés ; une case d'Administration fait de même pour une seule collecte ([ADR 0025](docs/decisions/0025-mails-without-dmarc.md)). Elle repart ensuite toute seule, toutes les heures (`SCAN_CRON`). Ranger ensuite les
 libellés, les plus achetés d'abord : les bocaux apparaissent.
 
 **À sauvegarder** : le volume `placard-data`. Il contient toute la base, et le secret OIDC.

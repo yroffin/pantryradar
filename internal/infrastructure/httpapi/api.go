@@ -30,6 +30,8 @@ type API struct {
 	Imports   domain.Imports
 	// ScanMaxDays is told on screen: older mails are not collected. 0: no limit.
 	ScanMaxDays int
+	// AcceptWithoutDMARC is told on screen: every collection then accepts these mails.
+	AcceptWithoutDMARC bool
 	// Ended receives the result of the collections started from the app.
 	Ended func(domain.ScanRun, error)
 	// Users is the auth collection; Allows says who belongs to the household.
@@ -154,7 +156,7 @@ func answer(e *core.RequestEvent, body any, err error) error {
 func (a API) me(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{
 		"email": e.Auth.Email(), "name": e.Auth.GetString("name"), "canScan": a.Collect.HasMailbox(),
-		"scanMaxDays": a.ScanMaxDays,
+		"scanMaxDays": a.ScanMaxDays, "acceptWithoutDmarc": a.AcceptWithoutDMARC,
 	})
 }
 
@@ -523,6 +525,16 @@ func toScan(r domain.ScanRun) scanJSON {
 
 // scan starts a collection and answers at once: the app follows it with scanRun.
 func (a API) scan(e *core.RequestEvent) error {
+	var in struct {
+		WithoutDMARC bool `json:"withoutDmarc"`
+	}
+	if err := e.BindBody(&in); err != nil {
+		return e.BadRequestError("", err)
+	}
+	if in.WithoutDMARC {
+		run, err := a.Collect.StartWithoutDMARC(e.Request.Context(), a.Ended)
+		return started(e, run, err)
+	}
 	run, err := a.Collect.Start(e.Request.Context(), domain.ScanFromApp, a.Ended)
 	return started(e, run, err)
 }

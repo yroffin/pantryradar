@@ -34,6 +34,7 @@
 | `IMAP_MAILBOX` | found by itself | Folder to read |
 | `SCAN_CRON` | `7 * * * *` | When to collect the receipts (UTC). `off`: only from the app |
 | `SCAN_MAX_DAYS` | none | Collect only the mails received in the last N days, a whole number above 0 |
+| `ACCEPT_WITHOUT_DMARC` | `0` | `1`: accept the mails of a shop without DMARC verdict, when it signed them (ADR 0025). Used by `placard import` too |
 | `DEMO` | off | `1`: password sign-in with invented data. Refused together with `OIDC_CLIENT_ID` |
 
 - `serve` stops with a message naming the variable that is missing or wrong. `CHANGE_ME`

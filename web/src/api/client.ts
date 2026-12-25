@@ -167,6 +167,8 @@ export interface Me {
   canScan: boolean
   /** 0 when the age of the mails is not limited. */
   scanMaxDays: number
+  /** The server accepts them at each collection: nothing to choose. */
+  acceptWithoutDmarc: boolean
 }
 
 export interface ScanStep {
@@ -199,6 +201,9 @@ export type SourceKind = 'pdf' | 'text' | 'mail'
 export interface MailTrace {
   id: string
   messageId: string
+  /** '' when the mail gives none, or was read before they were kept. */
+  subject: string
+  sentAt: string
   error: string
   at: string
   readerVersion: number
@@ -331,7 +336,7 @@ export const api = {
   invalidate: (number: string) => send<void>('POST', `receipts/${id(number)}/invalidate`),
   rereadAll: () => send<{ id: string }>('POST', 'receipts/reread'),
   file,
-  scan: () => send<{ id: string }>('POST', 'scan'),
+  scan: (withoutDmarc: boolean) => send<{ id: string }>('POST', 'scan', { withoutDmarc }),
   scans: () => send<Scan[]>('GET', 'scans'),
   scanRun: (scanId: string) => send<Scan>('GET', `scans/${id(scanId)}`),
 }

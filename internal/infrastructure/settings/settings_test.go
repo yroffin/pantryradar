@@ -67,6 +67,21 @@ func TestLoadTheCollectionSettings(t *testing.T) {
 	}
 }
 
+func TestMailsWithoutDMARCAreAcceptedOnDemand(t *testing.T) {
+	for raw, want := range map[string]bool{"": false, "0": false, "CHANGE_ME": false, "1": true} {
+		get := env("ACCEPT_WITHOUT_DMARC", raw, "ALLOWED_EMAILS", "a@example.com", "OIDC_ISSUER", issuer,
+			"OIDC_CLIENT_ID", "id", "OIDC_CLIENT_SECRET", "dummy")
+		for name, read := range map[string]func(func(string) string) (Settings, error){"serve": Load, "import": Household} {
+			if s, err := read(get); err != nil || s.AcceptWithoutDMARC != want {
+				t.Errorf("%s, %q: got %v, %v", name, raw, s.AcceptWithoutDMARC, err)
+			}
+			if _, err := read(env("ACCEPT_WITHOUT_DMARC", "yes", "ALLOWED_EMAILS", "a@example.com")); err == nil || !strings.Contains(err.Error(), "ACCEPT_WITHOUT_DMARC") {
+				t.Errorf("%s: a wrong value gives %v", name, err)
+			}
+		}
+	}
+}
+
 func TestForwardAddress(t *testing.T) {
 	for user, want := range map[string]string{"ann@example.com": "ann+tickets@example.com", "ann": "", "": "", "@example.com": ""} {
 		if got := (Settings{IMAPUser: user}).ForwardAddress(); got != want {

@@ -1,10 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -160,7 +163,7 @@ func TestAnswers(t *testing.T) {
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")
 	run(t, ann, "GET", "/api/placard/scans", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/scans/ghost", http.StatusNotFound, `"status":404`)
-	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`)
+	run(t, ann, "GET", "/api/placard/me", http.StatusOK, `"canScan":false`, `"scanMaxDays":0`, `"acceptWithoutDmarc":false`)
 }
 
 func TestThePantryNamesTheProducts(t *testing.T) {
@@ -239,10 +242,10 @@ func TestSourceAnswers(t *testing.T) {
 	}, nil, "", ann, "GET", at, http.StatusOK, `"sources":[{"label":"BEURRE","retailer":"carrefour","count":1,"number":"1","at":"`)
 	runPrepared(t, func(tb testing.TB, app core.App) {
 		if err := (store.Imports{App: app}).Record(tb.Context(), domain.MailImport{MessageID: "m", Status: domain.ImportFailed, Error: "why",
-			Channel: domain.ChannelForwarded, At: time.Now()}, domain.Sources{}); err != nil {
+			Channel: domain.ChannelForwarded, At: time.Now()}, domain.Sources{Subject: "Mon ticket", SentAt: time.Date(2026, 12, 18, 17, 0, 0, 0, time.UTC)}); err != nil {
 			tb.Fatal(err)
 		}
-	}, nil, "", ann, "GET", "/api/placard/imports", http.StatusOK, `"retailer":""`, `"channel":"forwarded"`)
+	}, nil, "", ann, "GET", "/api/placard/imports", http.StatusOK, `"subject":"Mon ticket","sentAt":"2026-12-18T17:00:00Z"`, `"retailer":""`, `"channel":"forwarded"`)
 }
 
 func TestDownload(t *testing.T) {
@@ -256,6 +259,51 @@ func TestDownload(t *testing.T) {
 	if answer.Body.String() != "%PDF" || h.Get("Content-Disposition") != "attachment; filename=1.pdf" ||
 		h.Get("Content-Type") != "application/pdf" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Cache-Control") != "private, no-store" {
 		t.Errorf("got %q, %v", answer.Body, h)
+	}
+}
+
+// oneMail holds the same mail for every collection.
+type oneMail struct{ raw []byte }
+
+func (b oneMail) Open(context.Context) (domain.MailSession, error) { return b, nil }
+func (oneMail) Close() error                                       { return nil }
+func (oneMail) Search(context.Context) ([]domain.MailRef, error) {
+	return []domain.MailRef{{MessageID: "m"}}, nil
+}
+func (b oneMail) Read(context.Context, domain.MailRef) (domain.Mail, bool, error) {
+	return domain.Mail{MessageID: "m", Raw: b.raw}, true, nil
+}
+
+func TestScanAcceptsMailsWithoutDMARCWhenAsked(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext is not installed (poppler-utils)")
+	}
+	raw, err := os.ReadFile("../receiptmail/testdata/receipt.eml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := tests.NewTestApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+	api := build(app, oneMail{bytes.Replace(raw, []byte("dmarc=pass"), []byte("other=pass"), 1)})
+	for _, c := range []struct {
+		body string
+		want domain.ImportStatus
+	}{{"", domain.ImportFailed}, {`{"withoutDmarc":false}`, domain.ImportFailed}, {`{"withoutDmarc":true}`, domain.ImportDone}} {
+		e := &core.RequestEvent{App: app}
+		e.Request = httptest.NewRequest("POST", "/api/placard/scan", strings.NewReader(c.body))
+		e.Request.Header.Set("Content-Type", "application/json")
+		answer := httptest.NewRecorder()
+		e.Response = answer
+		if err := api.scan(e); err != nil || answer.Code != http.StatusAccepted {
+			t.Fatalf("%q: got %d, %v", c.body, answer.Code, err)
+		}
+		api.Collect.Wait()
+		if trace, err := api.Imports.Find(t.Context(), "m"); err != nil || trace.Status != c.want {
+			t.Errorf("%q: got %+v, %v", c.body, trace, err)
+		}
 	}
 }
 
