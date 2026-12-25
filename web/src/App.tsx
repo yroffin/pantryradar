@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { pb } from './api/client'
 import { useRefreshAfterScans } from './api/scans'
 import { Administration, ScanPage } from './screens/Administration'
+import { Guide } from './screens/Guide'
 import { Habits } from './screens/Habits'
 import { ItemPage } from './screens/ItemPage'
 import { List } from './screens/List'
@@ -31,6 +32,7 @@ export function App() {
           <Route path="habitudes" element={<Habits />} />
           <Route path="habitudes/:id" element={<ItemPage />} />
           <Route path="plan" element={<StorePlan />} />
+          <Route path="guide" element={<Guide />} />
           <Route path="administration" element={<Administration />} />
           <Route path="administration/collectes/:id" element={<ScanPage />} />
           <Route path="administration/tickets" element={<Receipts />} />

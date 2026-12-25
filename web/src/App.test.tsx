@@ -23,7 +23,7 @@ describe('the frame of the screens', () => {
   it('keeps every address', () => {
     const paths = [...app.matchAll(/<Route path="([^"]*)"/g)].map((m) => m[1])
     expect(paths).toEqual([
-      '/auth/callback', 'revue', 'ranger', 'liste', 'habitudes', 'habitudes/:id', 'plan', 'administration',
+      '/auth/callback', 'revue', 'ranger', 'liste', 'habitudes', 'habitudes/:id', 'plan', 'guide', 'administration',
       'administration/collectes/:id', 'administration/tickets', 'administration/tickets/:number', '*', '*',
     ])
   })

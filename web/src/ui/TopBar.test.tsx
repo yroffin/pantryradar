@@ -21,7 +21,7 @@ const links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) =>
 const selected = (html: string) => links((html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []).join(''))
 
 describe('the menu', () => {
-  const all = ['/', '/liste', '/habitudes', '/plan', '/administration', '/administration/tickets']
+  const all = ['/', '/liste', '/habitudes', '/plan', '/administration', '/administration/tickets', '/guide']
 
   it('follows the icon and the title, in the order asked', () => {
     const html = signedIn()
@@ -44,6 +44,7 @@ describe('the menu', () => {
     ['/liste', '/liste'],
     ['/habitudes/i1', '/habitudes'],
     ['/plan', '/plan'],
+    ['/guide', '/guide'],
     ['/administration', '/administration'],
     ['/administration/collectes/s1', '/administration'],
     ['/administration/tickets', '/administration/tickets'],

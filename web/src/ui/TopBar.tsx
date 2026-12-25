@@ -28,13 +28,15 @@ const adminScreens: Entry[] = [
   { to: '/administration/tickets', label: t.menu.receipts, selected: inReceipts },
 ]
 
+const guide: Entry = { to: '/guide', label: t.menu.guide, selected: under('/guide') }
+
 /** The bar at the top of every screen. What follows the title depends on who is there. */
 function Bar({ children }: { children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 h-(--header) border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
       <div className="flex h-full items-center gap-2 px-4">
         <img src="/icon.svg" alt="" width={34} height={34} className="shrink-0" />
-        <p className="min-w-0 truncate text-lg font-extrabold tracking-tight">{t.appName}</p>
+        <p className="min-w-0 truncate lg:shrink-0 text-lg font-extrabold tracking-tight">{t.appName}</p>
         {children}
       </div>
     </header>
@@ -59,6 +61,7 @@ export function SignedInBar() {
       <nav aria-label={t.menu.title} className="ml-4 hidden shrink-0 items-center gap-1 lg:flex">
         {screens.map((entry) => <EntryLink key={entry.to} entry={entry} />)}
         <AdminMenu />
+        <EntryLink entry={guide} />
       </nav>
       <div className="ml-auto flex min-w-0 items-center gap-3">
         <ThemeButton />
@@ -133,6 +136,7 @@ function PhoneMenu() {
           <div className="pl-4">
             {adminScreens.map((entry) => <EntryLink key={entry.to} entry={entry} onClick={close} />)}
           </div>
+          <EntryLink entry={guide} onClick={close} />
         </nav>
         <div className="mt-2 flex items-center gap-3 border-t border-border pt-3"><Account /></div>
       </div>
@@ -152,7 +156,8 @@ function Account() {
           <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-on-primary">
             {[...shownName][0]?.toLocaleUpperCase('fr')}
           </span>
-          <p className="min-w-0 leading-tight">
+          {/* The menu needs the room in a bar under 1280 px. */}
+          <p className="min-w-0 leading-tight lg:max-xl:sr-only">
             <span className="block truncate font-semibold">{shownName}</span>
             {me.data.name && <span className="block truncate text-xs text-text-muted">{me.data.email}</span>}
           </p>

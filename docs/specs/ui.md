@@ -17,10 +17,10 @@ Only Plan du magasin needs a wider screen, to rearrange.
   1 second is given up. With reduced motion, it is still.
 - **Bar**: on every screen, it stays at the top while scrolling. It shows the icon, "Pantry Radar", the menu, the
   button of the theme, then the initial, the name and the email of the person signed in, or the email
-  alone without a name, cut when too long, and "Se déconnecter", which leads to the sign-in screen, even
+  alone without a name, cut when too long (the initial only from 1024 to 1280 px wide), and "Se déconnecter", which leads to the sign-in screen, even
   without the server.
   - The menu: Placard, Liste, Habitudes, Plan, then Administration, which only unfolds "Chercher les tickets"
-    (the screen Administration) and "Tous les tickets" (Tickets). The entry of the current screen is marked,
+    (the screen Administration) and "Tous les tickets" (Tickets), and Guide. The entry of the current screen is marked,
     also from Famille, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
   - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
     "Se déconnecter". It closes the same way.
@@ -120,6 +120,11 @@ Only Plan du magasin needs a wider screen, to rearrange.
   its PDF to compare with, the PDF, its number, its source (shop with its banner, and who sent it), its readings and its mails with their files. A
   button invalidates it, after confirmation. What is missing is told, and so is the reason when the last
   reading failed.
+- **Guide** (`/guide`), "Comment ça marche": a drawing of the hierarchy, from an aisle to a line of a receipt, then how to
+  sort the labels, how the app knows what to buy again, the list, Habitudes, the map and Administration, each with a link to its screen. Three
+  parts are drawn too, with invented data. Habitudes: the months, the aisles, the rhythm, the page of a family. The map: its
+  parts, what shows at each distance, each move with what receives it. Administration: the steps of a collection, the
+  strips of the receipts, one invalidated then read again. The page asks nothing to the server. A rule that changes there changes here too.
 - While a collection runs, Administration and Collecte refresh every second. When it
   ends, every screen is refreshed.
 - A failed request is told, with a way to try again. A failed write leaves the screen as it was.
