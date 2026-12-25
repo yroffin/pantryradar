@@ -1,8 +1,8 @@
 # Spec: Pantry
 
 An item is a family of products ("beurre"), whatever their brand and size: it is what runs out. Its
-stock is estimated each time, never stored. A family may be as wide as a department of the shop
-("laits et derives"): its products then share one stock and one rhythm. A product ("beurre doux 250g") is what is bought: it
+stock is estimated each time, never stored. It is meant to be one need, what replaces what at home: the products of
+a family share one stock and one rhythm, however wide a person makes it. A product ("beurre doux 250g") is what is bought: it
 belongs to one family and carries the labels and the prices.
 
 The products followed in a family are those bought at least once, on receipts that count. The usual

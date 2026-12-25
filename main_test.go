@@ -21,7 +21,7 @@ func TestSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
-	api := buildAPI(app, closedBox{}, settings.Settings{})
+	api := buildAPI(app, closedBox{}, settings.Settings{}, domain.Needs{})
 	find := func() func() {
 		for _, j := range app.Cron().Jobs() {
 			if j.Id() == "scan-receipts" {

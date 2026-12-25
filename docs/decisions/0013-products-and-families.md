@@ -1,6 +1,6 @@
 # ADR 0013: Precise products grouped in families, named by rules
 
-Status: accepted (2026-12-24). Completes ADR 0001.
+Status: accepted (2026-12-24). Completes ADR 0001. Completed by ADR 0026.
 
 ## Context
 Prices only make sense for one brand and one size. Stock only makes sense for what the household

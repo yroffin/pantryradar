@@ -17,12 +17,13 @@ type Sorting struct {
 	signals   domain.Signals
 	list      domain.ShoppingList
 	settle    *SettleList
+	needs     domain.Needs
 }
 
 // NewSorting builds the use case.
 func NewSorting(purchases Purchases, items domain.Items, signals domain.Signals, list domain.ShoppingList,
-	settle *SettleList) *Sorting {
-	return &Sorting{purchases: purchases, items: items, signals: signals, list: list, settle: settle}
+	settle *SettleList, needs domain.Needs) *Sorting {
+	return &Sorting{purchases: purchases, items: items, signals: signals, list: list, settle: settle, needs: needs}
 }
 
 // Unsorted is a label waiting for its names, with those proposed.
@@ -66,7 +67,7 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 			sorted = append(sorted, domain.SortedLabel{Label: label, Department: department, ProductID: id})
 		}
 	}
-	catalog := domain.NewCatalog(h.products, items, sorted)
+	catalog := domain.NewCatalog(h.products, items, sorted, u.needs)
 	out := []Unsorted{}
 	for _, use := range uses {
 		if _, done := h.labels[use.Label]; !done {
@@ -78,14 +79,14 @@ func (u *Sorting) Unsorted(ctx context.Context) ([]Unsorted, error) {
 	slices.SortFunc(out, func(a, b Unsorted) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Label, b.Label))
 	})
-	// Two shops may sell one new product in two departments: a batch gives it one family.
-	families := map[string]string{}
+	// The department may give two needs to one new product, sold by two shops: a batch gives it one family.
+	families := map[string]domain.Suggestion{}
 	for i, l := range out {
 		product := domain.Fold(l.Product)
-		if family, twin := families[product]; twin {
-			out[i].Family = family
+		if first, twin := families[product]; twin {
+			out[i].Family, out[i].FamilyToCheck = first.Family, first.FamilyToCheck
 		} else if l.Product != "" && l.Family != "" {
-			families[product] = l.Family
+			families[product] = l.Suggestion
 		}
 	}
 	return out, nil

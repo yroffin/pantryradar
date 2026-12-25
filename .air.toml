@@ -11,7 +11,8 @@ include_dir = ["internal", "migrations", "web"]
 include_file = ["main.go"]
 # Vite looks after the web app: here, only web/embed.go counts.
 exclude_dir = ["web/node_modules", "web/dist", "web/public", "web/src"]
-include_ext = ["go"]
+# txt: the needs embedded in the binary.
+include_ext = ["go", "txt"]
 exclude_regex = ["_test\\.go$"]
 delay = 200
 stop_on_error = true

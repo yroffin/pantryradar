@@ -42,7 +42,7 @@ func TestNamesReadInLabels(t *testing.T) {
 		if got := read.String(); got != tt.product || strings.Join(read.ToCheck, " ") != tt.toCheck {
 			t.Errorf("%s: got %q, to check %v", tt.label, got, read.ToCheck)
 		}
-		if got := (NewCatalog(nil, nil, nil)).Suggest(tt.label, tt.department, false); got.Product != tt.product || len(got.Similar) != 0 {
+		if got := (NewCatalog(nil, nil, nil, Needs{})).Suggest(tt.label, tt.department, false); got.Product != tt.product || len(got.Similar) != 0 {
 			t.Errorf("%s: suggested %+v", tt.label, got)
 		}
 		if got := FamilyName(tt.product); got != tt.family {
@@ -107,7 +107,7 @@ func TestSuggestFromWhatIsFollowed(t *testing.T) {
 	c := NewCatalog(
 		[]Product{{"p1", "beurre de table 250g", "f1"}, {"p2", "œufs x6", "f2"}, {"p3", "sauce soja 150ml", "f3"}},
 		[]Item{{ID: "f1", Name: "beurre"}, {ID: "f2", Name: "œufs"}, {ID: "f3", Name: "sauce soja"}, {ID: "f4", Name: "crème"}},
-		[]SortedLabel{{"BEURRE DX PLAQ.250G", dairy, "p1"}, {"OEUFS X6", "OEUFS", "p2"}, {"SAC", "DIVERS", ""}})
+		[]SortedLabel{{"BEURRE DX PLAQ.250G", dairy, "p1"}, {"OEUFS X6", "OEUFS", "p2"}, {"SAC", "DIVERS", ""}}, Needs{})
 	for _, tt := range []struct {
 		label, product, family string
 		similar                []Followed
@@ -115,10 +115,10 @@ func TestSuggestFromWhatIsFollowed(t *testing.T) {
 		{"BEURRE DX PLAQ.250G (T)", "beurre de table 250g", "beurre", nil},
 		{"BEURRE DX PLAQ.500G", "beurre doux 500g", "beurre", []Followed{{"beurre de table 250g", "beurre"}}},
 		{"OEUFS X12", "œufs x12", "œufs", []Followed{{"œufs x6", "œufs"}}},
-		{"SAUCE POIVRE 120G", "sauce poivre 120g", "laits et derives", []Followed{{"sauce soja 150ml", "sauce soja"}}},
+		{"SAUCE POIVRE 120G", "sauce poivre 120g", "sauce poivre", []Followed{{"sauce soja 150ml", "sauce soja"}}},
 		{"CREME ENT.25CL", "crème entière 25cl", "crème", nil},
 		// An ignored label suggests nothing.
-		{"SAC X2", "sac x2", "laits et derives", nil},
+		{"SAC X2", "sac x2", "sac", nil},
 	} {
 		got := c.Suggest(tt.label, dairy, false)
 		if got.Product != tt.product || got.Family != tt.family || !slices.Equal(got.Similar, tt.similar) {
@@ -127,31 +127,8 @@ func TestSuggestFromWhatIsFollowed(t *testing.T) {
 	}
 }
 
-func TestTheDepartmentIsTheFirstFamily(t *testing.T) {
-	const butter, dairy = "BEURRE DX PLAQ.250G", "LAITS ET DERIVES"
-	for _, tt := range []struct{ label, department, existing, family string }{
-		{butter, dairy, "", "laits et derives"},
-		{butter, dairy, "beurre", "beurre"},
-		{butter, dairy, "laits et dérivés", "laits et dérivés"},
-		{"SAUCE POIVRE 120G MARQUE", "BOUCH.LS (UVCI)", "", "bouch.ls (uvci)"},
-		{butter, "", "", "beurre"},
-		// Too long for a name.
-		{butter, strings.Repeat("RAYON ", 12), "", "beurre"},
-		// Without any word, nothing is suggested.
-		{"PLAQ.250G (T)", dairy, "", ""},
-	} {
-		var families []Item
-		if tt.existing != "" {
-			families = []Item{{ID: "f", Name: tt.existing}}
-		}
-		if got := NewCatalog(nil, families, nil).Suggest(tt.label, tt.department, false); got.Family != tt.family {
-			t.Errorf("%s in %q with %q: got %q", tt.label, tt.department, tt.existing, got.Family)
-		}
-	}
-}
-
 func TestTheFamilyFollowsTheSameProductInAnotherSize(t *testing.T) {
-	c := NewCatalog([]Product{{"p", "gouda jeune 200g", "f"}}, []Item{{ID: "f", Name: "fromage à croque"}, {ID: "g", Name: "gouda"}}, nil)
+	c := NewCatalog([]Product{{"p", "gouda jeune 200g", "f"}}, []Item{{ID: "f", Name: "fromage à croque"}, {ID: "g", Name: "gouda"}}, nil, Needs{})
 	if got := c.Suggest("GOUDA JEUNE 400G", "FROMAGE LS", false); got.Family != "fromage à croque" {
 		t.Errorf("another size: got %+v", got)
 	}

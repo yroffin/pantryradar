@@ -116,7 +116,7 @@ func build(app core.App, box domain.Mailbox) API {
 	purchases := application.Purchases{Receipts: receipts, Labels: labels, Products: products}
 	settle := application.NewSettleList(list, purchases)
 	aisles := store.Aisles{App: app}
-	sorting := application.NewSorting(purchases, items, signals, list, settle)
+	sorting := application.NewSorting(purchases, items, signals, list, settle, domain.Needs{})
 	importer := application.NewImportReceipts(receiptmail.Reader{Location: clock.Paris}, receipts, receipts, imports, settle, now)
 	return API{
 		Pantry:    application.NewPantry(purchases, items, aisles, signals, list, now),
@@ -151,13 +151,13 @@ func TestEveryRouteNeedsTheHousehold(t *testing.T) {
 }
 
 func TestAnswers(t *testing.T) {
-	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`, `"product":"beurre"`, `"family":"beurre"`, `"toCheck":[]`, `"similar":[]`, `"retailers":["carrefour"]`)
+	run(t, ann, "GET", "/api/placard/labels", http.StatusOK, `"label":"BEURRE"`, `"count":1`, `"product":"beurre"`, `"family":"beurre"`, `"toCheck":[]`, `"familyToCheck":true`, `"similar":[]`, `"retailers":["carrefour"]`)
 	run(t, ann, "GET", "/api/placard/labels/ignored", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/products", http.StatusOK, "[]")
 	run(t, ann, "POST", "/api/placard/labels/forget", http.StatusBadRequest, `"status":400`)
 	run(t, ann, "GET", "/api/placard/pantry", http.StatusOK, "[]")
 	run(t, ann, "GET", "/api/placard/overview", http.StatusOK, `"receipts":1`, `"averageBasketCents":265`,
-		`"spending":{"cents":265,"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
+		`"spending":{`, `"cents":265`, `"places":[{"name":`, `"families":[]`, `"unsortedCents":265`, `"ignoredCents":0`)
 	run(t, ann, "GET", "/api/placard/items/ghost/insight", http.StatusNotFound, `"status":404`)
 	run(t, ann, "POST", "/api/placard/scan", http.StatusConflict, "mailbox")
 	run(t, ann, "POST", "/api/placard/receipts/reread", http.StatusConflict, "mailbox")

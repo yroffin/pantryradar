@@ -151,10 +151,28 @@
   is told as to check.
 - 60 characters at most: words are dropped from the end, never the quantity.
 - Suggested product: that of a sorted label giving the same name, else the name read.
-- Suggested family: that of the product; else of the same product in another quantity; else the
-  family whose words are all in the name; else the department of the latest purchase, as printed but
-  in lower case, or the family already of this name whatever its accents. Without department, or when
-  it is too long for a name: the first word of the name, or two when the first is too vague (sauce,
-  pain). Linking words and numbers do not count.
+- Suggested family, the first that applies:
+  - that of the product, else of the same product in another quantity;
+  - when its need is known (Needs), the family that holds the most products of this need, whatever its name; else
+    the family named like the need, created when there is none;
+  - the family whose words begin the name of the product;
+  - else the name of the product without its quantity, told as a family to check (`familyToCheck`).
+  The department is never suggested. It only tells which terms of the needs count: that of the latest purchase.
 - The products of the suggested family, then those with the same first word, are given with it.
 - Suggestions are computed on each request. Ignored labels are not used.
+
+## Needs
+- A need is what the household runs out of ("croissants"), with the terms that begin the names of its products.
+- A term is compared with the name read in the label, without accents, plural nor quantity. Only sizes and
+  numbers may come before it: "mini pizza" is a pizza, "salade de riz" is not "riz".
+- A term may be limited to the departments whose name contains a word. The longest term wins, then the most
+  precise department.
+- When the shop may have cut the label, its last word also stands for a word it begins, from 4 letters, unless
+  two needs could be meant.
+- The base is in the app (`internal/infrastructure/needs/needs.txt`). `needs.txt`, in the data directory, completes it
+  when it is there: a new name adds a need, a name of the base replaces its terms, a name without term removes it, and
+  a term already in another need leaves it. Removing a need the base does not have changes nothing.
+- One need per line, `name: term | term @department`; `#` starts a comment line. Both files are read at startup.
+  A line that cannot be read, a name given twice, or a term given to two needs for the same department stops the app,
+  with the file and the line.
+- They only change the suggestions, never what is sorted. `POST /reset` leaves the file alone.

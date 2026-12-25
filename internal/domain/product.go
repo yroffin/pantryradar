@@ -2,6 +2,7 @@ package domain
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -27,6 +28,9 @@ type Catalog struct {
 	products []catalogued
 	families []catalogued
 	labels   []catalogued
+	needs    Needs
+	// needOf gives the need of each product that has one, by its ID.
+	needOf map[string]string
 }
 
 // catalogued is a name ready to be compared. id is that of the product or of the family,
@@ -41,8 +45,8 @@ func entry(id, parent, name string) catalogued {
 }
 
 // NewCatalog reads every name once: suggesting for hundreds of labels stays quick.
-func NewCatalog(products []Product, families []Item, labels []SortedLabel) Catalog {
-	var c Catalog
+func NewCatalog(products []Product, families []Item, labels []SortedLabel, needs Needs) Catalog {
+	c := Catalog{needs: needs, needOf: map[string]string{}}
 	for _, p := range products {
 		c.products = append(c.products, entry(p.ID, p.ItemID, p.Name))
 	}
@@ -50,7 +54,16 @@ func NewCatalog(products []Product, families []Item, labels []SortedLabel) Catal
 		c.families = append(c.families, entry(f.ID, "", f.Name))
 	}
 	for _, l := range labels {
-		c.labels = append(c.labels, entry(l.ProductID, "", ReadLabel(l.Label, l.Department).String()))
+		read := entry(l.ProductID, "", ReadLabel(l.Label, l.Department).String())
+		c.labels = append(c.labels, read)
+		if need := needs.find(read.words, l.Department, ""); need != "" && c.needOf[l.ProductID] == "" {
+			c.needOf[l.ProductID] = need
+		}
+	}
+	for _, p := range c.products {
+		if need := needs.find(p.words, "", ""); need != "" && c.needOf[p.id] == "" {
+			c.needOf[p.id] = need
+		}
 	}
 	return c
 }
@@ -66,6 +79,8 @@ type Suggestion struct {
 	Product string
 	Family  string
 	ToCheck []string
+	// FamilyToCheck tells that no need was recognised: the family is only the name of the product.
+	FamilyToCheck bool
 	// Similar lists the products already followed, those of the suggested family first.
 	Similar []Followed
 }
@@ -81,8 +96,12 @@ func (c Catalog) Suggest(label, department string, mayBeCut bool) Suggestion {
 	if known, ok := c.known(name); ok {
 		out.Product, out.Family, out.ToCheck = known.name, c.familyName(known.parent), nil
 	} else {
-		out.Family = c.family(name, department)
-		if last := read.Words[len(read.Words)-1]; mayBeCut && !slices.Contains(out.ToCheck, last) {
+		last, cut := read.Words[len(read.Words)-1], ""
+		if mayBeCut {
+			cut = last
+		}
+		out.Family, out.FamilyToCheck = c.family(read, department, cut)
+		if mayBeCut && !slices.Contains(out.ToCheck, last) {
 			out.ToCheck = append(out.ToCheck, last)
 		}
 	}
@@ -120,41 +139,61 @@ func (c Catalog) familyName(id string) string {
 	return f.name
 }
 
-// family finds the family of a product by its name, else takes the department where it is sold
-// (ADR 0014), else a word of the name.
-func (c Catalog) family(name, department string) string {
-	words := comparable(name)
+// family finds the family of a new product (ADR 0026): that of the same product in another quantity, else
+// that of its need, else one whose name begins its own. Otherwise it is its own family, to check.
+func (c Catalog) family(read LabelName, department, cut string) (name string, toCheck bool) {
+	words := comparable(read.String())
 	for _, p := range c.products {
 		if slices.Equal(p.words, words) {
-			return c.familyName(p.parent)
+			return c.familyName(p.parent), false
 		}
 	}
 	for _, l := range c.labels {
 		if slices.Equal(l.words, words) {
 			if p, ok := withID(c.products, l.id); ok {
-				return c.familyName(p.parent)
+				return c.familyName(p.parent), false
 			}
 		}
 	}
+	if need := c.needs.find(words, department, cut); need != "" {
+		return c.familyOfNeed(need), false
+	}
 	best, most := "", 0
 	for _, f := range c.families {
-		theirs := f.words
-		inside := !slices.ContainsFunc(theirs, func(w string) bool { return !slices.Contains(words, w) })
-		if inside && (len(theirs) > most || len(theirs) == most && most > 0 && f.name < best) {
-			best, most = f.name, len(theirs)
+		if long := len(f.words); beginsAt(words, f.words) >= 0 && (long > most || long == most && f.name < best) {
+			best, most = f.name, long
 		}
 	}
 	if best != "" {
-		return best
+		return best, false
 	}
-	if own, err := CleanName(department); err == nil {
-		i := slices.IndexFunc(c.families, func(f catalogued) bool { return f.folded == Fold(own) })
-		if i >= 0 {
-			return c.families[i].name
+	return c.named(LabelName{Words: read.Words}.String()), true
+}
+
+// familyOfNeed is the family that holds the most products of this need, whatever a person called it. When
+// equal, the one with the name of the need goes first. Without any, it is the name of the need.
+func (c Catalog) familyOfNeed(need string) string {
+	best, count := c.named(need), map[string]int{}
+	for _, p := range c.products {
+		if c.needOf[p.id] == need {
+			count[c.familyName(p.parent)]++
 		}
-		return own
 	}
-	return FamilyName(name)
+	for _, family := range slices.Sorted(maps.Keys(count)) {
+		if count[family] > count[best] {
+			best = family
+		}
+	}
+	return best
+}
+
+// named gives the family already of this name, as it is written, else the name.
+func (c Catalog) named(name string) string {
+	i := slices.IndexFunc(c.families, func(f catalogued) bool { return f.folded == Fold(name) })
+	if i < 0 {
+		return name
+	}
+	return c.families[i].name
 }
 
 // FamilyName gives the first word of a product name, or two when the first is too vague. A

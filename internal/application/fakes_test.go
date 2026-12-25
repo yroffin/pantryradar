@@ -375,6 +375,19 @@ type house struct {
 	insights  *Insights
 }
 
+// testNeeds is a small vocabulary: the real one is a file.
+var testNeeds = domain.MergeNeeds([]domain.Need{need("lait", "lait"), need("beurre", "beurre"),
+	need("roquette", "roq @legume"), need("roquefort", "roq @fromage"),
+	need("steak haché", "sh @bouch")}, nil)
+
+func need(name string, terms ...string) domain.Need {
+	n, err := domain.NewNeed(name, terms)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
 func newHouse(today int, receipts ...domain.Receipt) *house {
 	s := &store{receipts: receipts, labels: map[string]string{},
 		archived: map[string]domain.ArchivedReceipt{}, pdfs: map[string]string{}}
@@ -386,7 +399,7 @@ func newHouse(today int, receipts ...domain.Receipt) *house {
 	h.collect = NewCollect(h.mailbox, h.importer, fakeScans{s}, h.clock)
 	h.pantry = NewPantry(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	h.shopping = NewShopping(purchases, fakeItems{s}, fakeList{s}, fakeSignals{s}, h.clock)
-	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle)
+	h.sorting = NewSorting(purchases, fakeItems{s}, fakeSignals{s}, fakeList{s}, settle, testNeeds)
 	h.arranging = NewArranging(fakeAisles{s}, fakeItems{s}, fakeProducts{s}, fakeArrangement{s}, h.sorting, settle)
 	h.insights = NewInsights(purchases, fakeItems{s}, fakeAisles{s}, fakeSignals{s}, fakeList{s}, h.clock)
 	return h

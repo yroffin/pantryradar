@@ -89,13 +89,13 @@ Only Plan du magasin needs a wider screen, to rearrange.
   - they load when the screen opens, their place kept. If they cannot, a sentence says so and the list
     stays.
 - **Ranger** (`/ranger`): with two ready labels or more (both names suggested), a batch of all of them,
-  ticked: those with a word to check first, told on their row, then the others, the most bought first. Each row shows the label and its shops, then the product and the family
+  ticked: those with a word or a family to check first, told on their row, then the others, the most bought first. Each row shows the label and its shops, then the product and the family
   suggested, each under its own title and marked when it would be created; it opens to correct its names or to ignore it. One button, always in
   sight, sorts all the ticked rows at once. An unticked row is in no more batch until the screen is left. A refresh keeps
   the rows, ticks and corrections; only what was sorted meanwhile leaves.
   Otherwise, by choice, or for the label "Refaire" asks for, one label at a time, with its product and
   family already filled in: one tap sorts it. After each tap, "Annuler" sends its labels back.
-  The screen tells the words to check and whether a product is created or joined. The products
+  The screen tells the words and the family to check, the latter until a person types one, and whether a product is created or joined. The products
   already followed fill both fields when tapped, without sorting. What a person typed survives a
   refresh. The ignored labels are at the bottom, with "Refaire".
 - **Plan du magasin** (`/plan`), "Plan" in the menu: the shop, its aisles side by side.

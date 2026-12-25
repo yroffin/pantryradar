@@ -73,6 +73,8 @@ export interface LabelUse {
   family: string
   /** Words of the product that may be cut short. */
   toCheck: string[]
+  /** No need was recognised: the family is only the name of the product. */
+  familyToCheck: boolean
   similar: Followed[]
   /** The shops that printed it. */
   retailers: Retailer[]

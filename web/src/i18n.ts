@@ -614,6 +614,7 @@ export const t = {
     family: 'Famille',
     familyPlaceholder: 'beurre',
     toCheck: (words: string[]) => `À vérifier, peut-être abrégé : ${enumerate(words)}`,
+    familyToCheck: 'Famille à vérifier : ce produit n’est pas reconnu.',
     joins: 'Ce libellé rejoindra un produit déjà suivi, dans sa famille.',
     creates: 'Un nouveau produit sera créé.',
     similar: 'Déjà suivis',

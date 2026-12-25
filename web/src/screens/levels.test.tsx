@@ -31,7 +31,7 @@ const jar = (name: string, aisle: string): PantryShelf => ({
   item: { id: name, name, kind: 'cyclic', manualDays: 0 }, status: 'ok', unitDays: 7, daysLeft: 9, level: 1, lastPurchase: '2026-12-01',
   purchases: 3, onList: false, review: false, products: [], department: '', aisleId: aisle, aisle, placed: aisle !== '',
 })
-const label = (name: string): LabelUse => ({ label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: 'riz 1kg', family: 'riz', toCheck: [], similar: [] })
+const label = (name: string): LabelUse => ({ label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: 'riz 1kg', family: 'riz', toCheck: [], familyToCheck: false, similar: [] })
 const sorting = (labels: string[]) => marked(shown(<SortLabels />, [[['labels'], labels.map(label)], [['items'], []], [['products'], []], [['ignored'], ['SAC']]]))
 
 describe('the levels', () => {
@@ -58,6 +58,11 @@ describe('the levels', () => {
     expect(html.match(/À vérifier, peut-être abrégé : lg/g)).toHaveLength(1)
     expect(html.indexOf('RIZ LG.')).toBeLessThan(html.indexOf('>RIZ<'))
     expect(html.match(/checked=""/g)).toHaveLength(2)
+  })
+  it('Ranger: tells the family to check on its row', () => {
+    const html = shown(<SortLabels />, [[['labels'], [label('RIZ'), { ...label('MIEL'), familyToCheck: true }]], [['items'], []], [['products'], []], [['ignored'], []]])
+    expect(html.match(/Famille à vérifier/g)).toHaveLength(1)
+    expect(html.indexOf('MIEL')).toBeLessThan(html.indexOf('>RIZ<'))
   })
   it('Habitudes: marks the aisles and what they unfold', () => {
     const place = (name: string) => ({ name, cents: 100, families: [{ itemId: 'i', name: 'lait', cents: 50 }], unsortedCents: 30, ignoredCents: 20 })

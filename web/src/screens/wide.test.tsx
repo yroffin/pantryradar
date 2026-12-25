@@ -34,7 +34,7 @@ const receipt: Receipt = {
 const detail: ReceiptDetail = { ...receipt, lines: [], text: 'as extracted', hasPdf: true, readerVersion: 1, readAt: '', mails: [] }
 const scan = { id: 's-1', status: 'done', origin: 'manual', startedAt: '2026-12-01T10:00:00Z', ms: 1, steps: [] } as unknown as Scan
 const label = (name: string): LabelUse => ({
-  label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: name, family: name, toCheck: [], similar: [],
+  label: name, count: 1, department: '', last: '2026-12-01', retailers: ['u'], product: name, family: name, toCheck: [], familyToCheck: false, similar: [],
 })
 const entries = [{ item: eggs.item, product: '', done: false }]
 

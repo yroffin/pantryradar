@@ -201,6 +201,7 @@ function Row({ use, names, newFamily, ticked, refused, busy, onTick, onChange, o
           <Proposal level="product" title={t.sort.product} value={names.product} fresh={names.known ? '' : t.sort.newProduct} dim={!ticked} />
           <Proposal level="family" title={t.sort.family} value={names.family} fresh={!names.known && newFamily ? t.sort.newFamily : ''} dim={!ticked} />
           {!open && names.toCheck.length > 0 && <span className="mt-1 block text-sm font-semibold break-words text-alert">{t.sort.toCheck(names.toCheck)}</span>}
+          {!open && names.familyToCheck && <span className="mt-1 block text-sm font-semibold break-words text-alert">{t.sort.familyToCheck}</span>}
         </button>
       </div>
       {open && (
@@ -227,6 +228,7 @@ function Proposal({ level, title, value, fresh, dim }: { level: Level; title: st
 /** The two names of a label, and the products they may join. */
 function Fields({ names, onChange }: { names: Names; onChange: Change }) {
   const hint = useId()
+  const familyHint = useId()
   return (
     <>
       <label className="flex flex-col gap-1">
@@ -239,8 +241,9 @@ function Fields({ names, onChange }: { names: Names; onChange: Change }) {
       </div>
       <label className="flex flex-col gap-1">
         <Levelled level="family">{t.sort.family}</Levelled>
-        <input className={`${fieldClass} read-only:bg-muted`} value={names.family} readOnly={names.known} maxLength={60} onChange={(e) => onChange({ family: e.target.value })} placeholder={t.sort.familyPlaceholder} list="families" enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
+        <input className={`${fieldClass} read-only:bg-muted`} value={names.family} readOnly={names.known} maxLength={60} onChange={(e) => onChange({ family: e.target.value })} placeholder={t.sort.familyPlaceholder} list="families" aria-describedby={familyHint} enterKeyHint="done" autoComplete="off" autoCapitalize="none" />
       </label>
+      <p id={familyHint} className="-mt-2 font-semibold text-alert empty:hidden">{names.familyToCheck && t.sort.familyToCheck}</p>
       {names.similar.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg">{t.sort.similar}</h2>

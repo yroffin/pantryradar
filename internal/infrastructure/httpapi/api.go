@@ -290,15 +290,17 @@ func (a API) products(e *core.RequestEvent) error {
 
 func (a API) labels(e *core.RequestEvent) error {
 	type use struct {
-		Label      string            `json:"label"`
-		Department string            `json:"department"`
-		Count      int               `json:"count"`
-		Last       string            `json:"last"`
-		Product    string            `json:"product"`
-		Family     string            `json:"family"`
-		ToCheck    []string          `json:"toCheck"`
-		Similar    []followedJSON    `json:"similar"`
-		Retailers  []domain.Retailer `json:"retailers"`
+		Label      string   `json:"label"`
+		Department string   `json:"department"`
+		Count      int      `json:"count"`
+		Last       string   `json:"last"`
+		Product    string   `json:"product"`
+		Family     string   `json:"family"`
+		ToCheck    []string `json:"toCheck"`
+		// FamilyToCheck tells that no need was recognised in the label.
+		FamilyToCheck bool              `json:"familyToCheck"`
+		Similar       []followedJSON    `json:"similar"`
+		Retailers     []domain.Retailer `json:"retailers"`
 	}
 	uses, err := a.Sorting.Unsorted(e.Request.Context())
 	out := make([]use, 0, len(uses))
@@ -308,7 +310,7 @@ func (a API) labels(e *core.RequestEvent) error {
 			similar = append(similar, followedJSON{Product: s.Product, Family: s.Family})
 		}
 		out = append(out, use{Label: u.Label, Department: u.Department, Count: u.Count, Last: u.Last.Format(time.RFC3339),
-			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), Similar: similar,
+			Product: u.Product, Family: u.Family, ToCheck: append([]string{}, u.ToCheck...), FamilyToCheck: u.FamilyToCheck, Similar: similar,
 			Retailers: append([]domain.Retailer{}, u.Retailers...)})
 	}
 	return answer(e, out, err)

@@ -23,6 +23,8 @@ export interface Names {
   /** The product exists: its family is not chosen here. */
   known: boolean
   toCheck: string[]
+  /** The family suggested is a guess, that nobody corrected yet. */
+  familyToCheck: boolean
   similar: Followed[]
 }
 
@@ -40,6 +42,7 @@ export function namesOf(label: LabelUse, draft: Draft, products: Followed[]): Na
     family: known ? known.family : (mine.family ?? label.family),
     known: known !== undefined,
     toCheck: typed ? [] : label.toCheck,
+    familyToCheck: !known && mine.family === undefined && label.familyToCheck,
     similar: typed && fold(product) !== '' ? products.filter((p) => p !== known && near(p)) : label.similar.filter((p) => fold(p.product) !== fold(product)),
   }
 }
@@ -50,10 +53,11 @@ export const currentLabel = (labels: LabelUse[], asked: string | null) => labels
 /** Both names are suggested, even with a word to check. */
 export const isReady = (l: LabelUse) => l.product !== '' && l.family !== ''
 
-/** All the labels to sort together: those with a word to check, then the others, the most bought first. None when one is left. */
+/** All the labels to sort together: those with a name to check, then the others, the most bought first. None when one is left. */
 export function nextBatch(labels: LabelUse[], aside: ReadonlySet<string>): string[] {
   const ready = labels.filter((l) => isReady(l) && !aside.has(l.label))
-  const [doubtful, sure] = [ready.filter((l) => l.toCheck.length > 0), ready.filter((l) => l.toCheck.length === 0)]
+  const doubt = (l: LabelUse) => l.toCheck.length > 0 || l.familyToCheck
+  const [doubtful, sure] = [ready.filter(doubt), ready.filter((l) => !doubt(l))]
   return ready.length < 2 ? [] : [...doubtful, ...sure].map((l) => l.label)
 }
 
