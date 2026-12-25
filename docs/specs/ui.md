@@ -31,7 +31,7 @@ Only Plan du magasin needs a wider screen, to rearrange.
   app: after each sign-in, and once per opening of the tab or of the installed app when already signed in.
   Not on the sign-in screen, on a reload nor after "Se déconnecter". A picture not there after
   1 second is given up. With reduced motion, it is still.
-- **Bar**: on every screen, it stays at the top while scrolling. It shows the icon, "Pantry Radar", the menu, the
+- **Bar**: on every screen, it stays at the top while scrolling. It shows the icon, "Pantry Radar", the version, the menu, the
   button of the theme, then the initial, the name and the email of the person signed in, or the email
   alone without a name, cut when too long (the initial only from 1024 to 1280 px wide), and "Se déconnecter", which leads to the sign-in screen, even
   without the server.
@@ -40,7 +40,9 @@ Only Plan du magasin needs a wider screen, to rearrange.
     also from Famille, Collecte and Ticket. Choosing, a click elsewhere or Escape folds it.
   - Under 1024 px wide, a "Menu" button opens a panel with the menu, all unfolded, the person signed in and
     "Se déconnecter". It closes the same way.
-  - Signed out: the icon, the title, the theme and "Se connecter", which does the same as the button of the page.
+  - The version, small and muted, is the one of the web app this browser runs: "v1.0.3", "v1.0.3-dev" when built with
+    changes not committed, "dev" when the build did not know it.
+  - Signed out: the icon, the title, the version, the theme and "Se connecter", which does the same as the button of the page.
     The demo, which asks for a password, does not have it in the bar.
 - **Placard** (`/`): a sentence naming what runs out, in the main colour; buttons to the review and to the labels
   to sort when there are some; a card of jars per aisle, else per department (pantry.md), in alphabetical order, "Sans

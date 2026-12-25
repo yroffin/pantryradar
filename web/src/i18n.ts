@@ -61,6 +61,7 @@ export const enumerate = (names: string[]) => new Intl.ListFormat('fr', { type: 
 
 export const t = {
   appName: 'Pantry Radar',
+  version: (version: string) => (version === 'dev' ? version : `v${version}`),
   menu: {
     title: 'Menu', pantry: 'Placard', list: 'Liste', habits: 'Habitudes', plan: 'Plan',
     admin: 'Administration', collect: 'Chercher les tickets', receipts: 'Tous les tickets', guide: 'Guide',

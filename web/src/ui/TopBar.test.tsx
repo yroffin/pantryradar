@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signOut } from '../api/auth'
 import { pb, type Me } from '../api/client'
 import { Callback, SignIn } from '../screens/SignIn'
@@ -53,6 +53,20 @@ describe('the menu', () => {
     const html = signedIn(path)
     expect(menus(html).map(selected)).toEqual([[entry], [entry]])
     expect(html.includes('aria-current="true"')).toBe(path.startsWith('/administration'))
+  })
+})
+
+describe('the version', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('follows the title, signed in or not', () => {
+    vi.stubEnv('VITE_APP_VERSION', '1.4.2')
+    expect(signedIn()).toMatch(/Pantry Radar<\/p><p[^>]*>v1\.4\.2<.*<nav/)
+    expect(render(<SignIn />, '/', {})).toMatch(/Pantry Radar<\/p><p[^>]*>v1\.4\.2</)
+  })
+  it('says dev when the build was not given one', () => {
+    vi.stubEnv('VITE_APP_VERSION', '')
+    expect(signedIn()).toMatch(/Pantry Radar<\/p><p[^>]*>dev</)
   })
 })
 

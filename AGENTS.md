@@ -17,6 +17,14 @@ Copilot...). CLAUDE.md only imports it.
   land in the same commit.
 - Specs describe what the system does, not its history.
 - New technical decision -> new ADR in docs/decisions/.
+- Version (ADR 0024): `VERSION` holds MAJOR.MINOR, the patch counts the commits by itself. Judge
+  the impact of the change, edit `VERSION` in the same commit if needed, and tell me the choice
+  and why. The highest that applies:
+  - major (`2.0`): deploying needs an action (a new required setting), the previous image can no
+    longer run on the data, or a feature is removed;
+  - minor (`1.1`): the household can do something new (a screen, a shop, an action), or the
+    schema grows and the previous image still runs;
+  - otherwise leave `VERSION` alone, even for a `feat` that improves what exists.
 - Run `make check`. Do not hand work back until it passes.
 
 ## Git

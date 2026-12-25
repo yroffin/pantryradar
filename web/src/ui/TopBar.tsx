@@ -37,6 +37,8 @@ function Bar({ children }: { children?: ReactNode }) {
       <div className="flex h-full items-center gap-2 px-4">
         <img src="/icon.svg" alt="" width={34} height={34} className="shrink-0" />
         <p className="min-w-0 truncate lg:shrink-0 text-lg font-extrabold tracking-tight">{t.appName}</p>
+        {/* Set at the build (ADR 0024): the version this browser runs, even behind the server. */}
+        <p className="shrink-0 text-xs text-text-muted">{t.version(import.meta.env.VITE_APP_VERSION || 'dev')}</p>
         {children}
       </div>
     </header>

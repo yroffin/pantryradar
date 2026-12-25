@@ -61,7 +61,7 @@ dans Administration, « Tous les tickets ».
 
 ### 4. Démarrer
 ```sh
-docker compose up -d --build
+APP_VERSION=$(scripts/version.sh) docker compose up -d --build
 ```
 L'appli écoute sur `127.0.0.1:8090` ; le reverse proxy ajoute le HTTPS. Au premier démarrage,
 créer le compte administrateur de PocketBase :
@@ -96,6 +96,9 @@ un `.env` rempli ; une valeur qui contient des espaces s'y écrit entre guilleme
 part que du bouton d'Administration et se limite aux mails des 90 derniers jours ; `SCAN_CRON` et
 `SCAN_MAX_DAYS` dans `.env` changent cela. Un rechargement du serveur interrompt la collecte en
 cours : la relancer reprend où elle en était.
+
+La version affichée dans la barre vient de `scripts/version.sh` : `VERSION` contient majeur.mineur, et chaque
+commit fait avancer le correctif ([ADR 0024](docs/decisions/0024-version-by-impact.md)).
 
 ## Structure
 

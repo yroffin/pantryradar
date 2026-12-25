@@ -1,5 +1,8 @@
 .PHONY: setup build run demo dev dev-server dev-front dev-web check check-go check-web
 
+# The version shown in the bar (ADR 0024), given to Vite.
+WITH_VERSION = version=$$(../scripts/version.sh) && VITE_APP_VERSION="$$version"
+
 AIR = go run github.com/air-verse/air@v1.68.0
 
 setup: ## once, after cloning
@@ -7,7 +10,7 @@ setup: ## once, after cloning
 	cd web && npm ci
 
 build: ## web app, then the binary that embeds it
-	cd web && npm run build
+	cd web && $(WITH_VERSION) npm run build
 	go build -o bin/placard .
 
 run: build ## with the settings of .env
@@ -28,15 +31,15 @@ dev-server: # part of `make dev`: collects on demand only, within 90 days, unles
 	$(AIR) -c .air.toml
 
 dev-front: # part of `make dev`; keeps the messages of the server on screen
-	cd web && npm run dev -- --clearScreen false
+	cd web && $(WITH_VERSION) npm run dev -- --clearScreen false
 
 dev-web: ## hot reload on http://localhost:5173, next to `make run` or `make demo`
-	cd web && npm run dev
+	cd web && $(WITH_VERSION) npm run dev
 
 check: check-go check-web
 
 check-go:
-	@test -z "$$(gofmt -l main.go internal migrations web/embed.go)" || { gofmt -l main.go internal migrations web/embed.go; exit 1; }
+	@test -z "$$(gofmt -l main.go internal migrations scripts web/embed.go)" || { gofmt -l main.go internal migrations scripts web/embed.go; exit 1; }
 	go vet ./...
 	go test ./...
 
